@@ -1,0 +1,17 @@
+import type { NextConfig } from "next";
+
+const apiBase = process.env.API_BASE_URL ?? "http://localhost:8010";
+const isLive = process.env.NEXT_PUBLIC_API_MODE === "live";
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  poweredByHeader: false,
+  reactStrictMode: true,
+  async rewrites() {
+    // In live mode the browser talks to one origin and Next forwards /api to the backend.
+    if (!isLive) return [];
+    return [{ source: "/api/:path*", destination: `${apiBase}/api/:path*` }];
+  },
+};
+
+export default nextConfig;
