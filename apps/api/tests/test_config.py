@@ -9,6 +9,7 @@ PROD = {
     "payments_provider": "mpesa",
     "r2_bucket": "lily-prod",
     "payment_callback_secret": "a-real-secret",
+    "secret_key": "k" * 40,
 }
 
 
@@ -40,6 +41,11 @@ def test_production_needs_real_storage() -> None:
 def test_production_needs_callback_secret() -> None:
     with pytest.raises(ValidationError, match="PAYMENT_CALLBACK_SECRET"):
         make(payment_callback_secret="dev-callback-secret")
+
+
+def test_production_needs_secret_key() -> None:
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        make(secret_key="short")
 
 
 def test_development_defaults() -> None:

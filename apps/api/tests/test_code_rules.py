@@ -1,0 +1,33 @@
+"""Source scans that fail the build when a security rule is broken in code."""
+
+import re
+from pathlib import Path
+
+API = Path(__file__).resolve().parent.parent
+APP_CODE = [*API.glob("app/**/*.py"), *API.glob("scripts/**/*.py")]
+
+
+def _hits(pattern: str, files: list[Path]) -> list[str]:
+    rx = re.compile(pattern)
+    return [str(p.relative_to(API)) for p in files if rx.search(p.read_text(encoding="utf-8"))]
+
+
+def test_no_code_references_seeker_contacts() -> None:
+    """Only SQL in migrations may name the table; the app reaches it through SQL functions."""
+    assert _hits(r"seeker_contacts", APP_CODE) == []
+
+
+def test_only_payment_service_runs_fulfil_payment() -> None:
+    allowed = {"app\\services\\payments.py", "app/services/payments.py"}
+    offenders = [h for h in _hits(r"fulfil_payment", APP_CODE) if h not in allowed]
+    assert offenders == []
+
+
+def test_contact_function_used_only_by_contact_repository() -> None:
+    allowed = {"app\\repositories\\contacts.py", "app/repositories/contacts.py"}
+    offenders = [
+        h
+        for h in _hits(r"get_unlocked_contact|upsert_seeker_contact", list(API.glob("app/**/*.py")))
+        if h not in allowed
+    ]
+    assert offenders == []

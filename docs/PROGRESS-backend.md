@@ -25,6 +25,27 @@ File storage is Cloudflare R2 (no local object store). See docs/R2-SETUP.md.
 - Verified: API started on 8010, `/api/health` returned 200 `{"status":"ok","database":"ok","redis":"ok"}`;
   ruff and mypy clean; 12 tests pass.
 
+## P1 Database: done
+
+- One Alembic migration (`0001`) creates all 27 tables with UUID keys, indexed foreign keys and
+  CHECK constraints, plus a GIN index on `seeker_profiles.skill_names`.
+- Three logins: `lily_migrator` (owns tables, Alembic only), `lily_app` (runtime), `lily_readonly`.
+  Roles are created by `infra/postgres-init.sql`; table grants come from the migration.
+- Seeker email and phone live only in `seeker_contacts`. `users` keeps just a keyed hash of the
+  email (for login) and NULL contact columns for seekers. `lily_app` has no privilege at all on
+  `seeker_contacts`; the readonly login cannot read it, password hashes or token tables.
+- `get_unlocked_contact(employer_id, seeker_id)` (SECURITY DEFINER) is the only reader. It checks
+  the unlock row, allows a user to read their own, and writes the audit row itself.
+  `upsert_seeker_contact` is the only writer.
+- `fulfil_payment(checkout_request_id, receipt)` runs in one transaction, locks the payment row and
+  is idempotent. A trigger blocks any other path from marking a payment paid. `lily_app` cannot
+  insert unlocks or enrollments, and the audit log is append-only for it.
+- `python -m scripts.seed_dev` fills the dev database (idempotent; refuses production).
+- Tests run against a separate `lily_test` database rebuilt from the migrations, never dev data.
+- Source-scan tests fail the build if app code names `seeker_contacts`, or calls the SQL functions
+  from outside the payment service or contacts repository.
+- Verified: 29 tests pass, ruff and mypy clean.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

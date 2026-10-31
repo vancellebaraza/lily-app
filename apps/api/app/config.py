@@ -18,11 +18,11 @@ class Settings(BaseSettings):
     api_port: int = 8010
 
     # Runtime login (lily_app) and the migrations-only login (lily_migrator).
-    database_url: str = "postgresql+asyncpg://lily_app:lily_app_dev@localhost:5433/lily"
+    database_url: str = "postgresql+asyncpg://lily_app:lily_app_dev@127.0.0.1:5433/lily"
     migrator_database_url: str = (
-        "postgresql+asyncpg://lily_migrator:lily_migrator_dev@localhost:5433/lily"
+        "postgresql+asyncpg://lily_migrator:lily_migrator_dev@127.0.0.1:5433/lily"
     )
-    redis_url: str = "redis://localhost:6380/0"
+    redis_url: str = "redis://127.0.0.1:6380/0"
 
     # Origins allowed for CORS and the chat WebSocket.
     cors_origins: list[str] = Field(
@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
 
     session_ttl_hours: int = 24 * 14
+    # Key for the keyed hash of emails (login lookup) and CSRF tokens.
+    secret_key: str = "dev-secret-key-change-me"  # noqa: S105
 
     @property
     def is_production(self) -> bool:
@@ -61,6 +63,8 @@ class Settings(BaseSettings):
             raise ValueError("production cannot use the development bucket; set R2_BUCKET")
         if self.payment_callback_secret == "dev-callback-secret":  # noqa: S105
             raise ValueError("set PAYMENT_CALLBACK_SECRET in production")
+        if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
+            raise ValueError("set SECRET_KEY (32+ characters) in production")
         return self
 
 
