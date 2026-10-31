@@ -1,0 +1,46 @@
+name: backend
+
+on:
+  push:
+    branches: [backend]
+    paths: ["apps/api/**", "infra/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["apps/api/**", "infra/**", ".github/workflows/backend.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lily_admin
+          POSTGRES_PASSWORD: lily_admin_dev
+          POSTGRES_DB: lily
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lily_admin -d lily" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6380:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Create database logins
+        run: PGPASSWORD=lily_admin_dev psql -h localhost -p 5433 -U lily_admin -d postgres -f ../../infra/postgres-init.sql
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy .
+      - run: pytest -q

@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+# Rebuilds the Lily backend environment from scratch (macOS / Linux / Git Bash).
+# Creates apps/api/.venv, installs pinned dependencies, starts Lily's own containers.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+API="$ROOT/apps/api"
+
+[ -d "$API/.venv" ] || python3.12 -m venv "$API/.venv"
+if [ -x "$API/.venv/bin/python" ]; then PY="$API/.venv/bin/python"; else PY="$API/.venv/Scripts/python"; fi
+"$PY" -m pip install --upgrade pip
+"$PY" -m pip install -r "$API/requirements-dev.txt"
+
+if [ ! -f "$API/.env" ]; then
+  cp "$API/.env.example" "$API/.env"
+  echo "Created apps/api/.env from .env.example. Fill in the R2_* values yourself."
+fi
+
+# Project name 'lily' is set inside the file, so only Lily's containers are touched.
+docker compose -f "$ROOT/infra/docker-compose.dev.yml" up -d --wait
+echo "Done. Start the API with: scripts/run-api"
