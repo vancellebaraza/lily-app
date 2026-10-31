@@ -1,0 +1,38 @@
+# Development services for Lily only. The project name and container names are
+# fixed so this stack never touches any other Docker project on the machine.
+# Host ports are chosen to avoid the usual defaults (5432, 6379).
+# File storage is Cloudflare R2, so there is no local object store here.
+name: lily
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lily-postgres
+    environment:
+      POSTGRES_USER: lily_admin
+      POSTGRES_PASSWORD: lily_admin_dev
+      POSTGRES_DB: lily
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - lily_pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lily_admin -d lily"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: lily-redis
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  lily_pgdata:
