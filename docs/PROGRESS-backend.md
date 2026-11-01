@@ -1,0 +1,122 @@
+# Backend progress
+
+Branch: `backend`. API: http://localhost:8010. Frontend origins allowed: http://localhost:3000 and http://localhost:3010.
+
+## Local ports (chosen to avoid other projects on this machine)
+
+| Service | Container | Host port |
+| --- | --- | --- |
+| API | (uvicorn) | 8010 |
+| Postgres 16 | lily-postgres | 5433 |
+| Redis 7 | lily-redis | 6380 |
+
+The compose project is named `lily`; Lily never touches containers from other projects.
+File storage is Cloudflare R2 (no local object store). See docs/R2-SETUP.md.
+
+## P0 Skeleton: done
+
+- FastAPI app factory, settings (refuses mock payments or the dev bucket in production),
+  JSON logging that masks phones and secrets, one error handler producing the contract shape.
+- `GET /api/health` returns database and redis status (200, or 503 when degraded).
+- Storage module: R2 through boto3 with presigned PUT/GET, plus an in-memory fake for tests.
+- `scripts/setup` and `scripts/setup.ps1` rebuild the venv and containers; `scripts/check_r2`
+  is ready and waits for the R2 keys.
+- CI: `.github/workflows/backend.yml` runs ruff, mypy and pytest.
+- Verified: API started on 8010, `/api/health` returned 200 `{"status":"ok","database":"ok","redis":"ok"}`;
+  ruff and mypy clean; 12 tests pass.
+
+## P1 Database: done
+
+- One Alembic migration (`0001`) creates all 27 tables with UUID keys, indexed foreign keys and
+  CHECK constraints, plus a GIN index on `seeker_profiles.skill_names`.
+- Three logins: `lily_migrator` (owns tables, Alembic only), `lily_app` (runtime), `lily_readonly`.
+  Roles are created by `infra/postgres-init.sql`; table grants come from the migration.
+- Seeker email and phone live only in `seeker_contacts`. `users` keeps just a keyed hash of the
+  email (for login) and NULL contact columns for seekers. `lily_app` has no privilege at all on
+  `seeker_contacts`; the readonly login cannot read it, password hashes or token tables.
+- `get_unlocked_contact(employer_id, seeker_id)` (SECURITY DEFINER) is the only reader. It checks
+  the unlock row, allows a user to read their own, and writes the audit row itself.
+  `upsert_seeker_contact` is the only writer.
+- `fulfil_payment(checkout_request_id, receipt)` runs in one transaction, locks the payment row and
+  is idempotent. A trigger blocks any other path from marking a payment paid. `lily_app` cannot
+  insert unlocks or enrollments, and the audit log is append-only for it.
+- `python -m scripts.seed_dev` fills the dev database (idempotent; refuses production).
+- Tests run against a separate `lily_test` database rebuilt from the migrations, never dev data.
+- Source-scan tests fail the build if app code names `seeker_contacts`, or calls the SQL functions
+  from outside the payment service or contacts repository.
+- Verified: 29 tests pass, ruff and mypy clean.
+
+## P2 Auth: done
+
+- `POST /api/auth/signup`, `/login`, `/logout` and `GET /api/auth/me`, exactly as in the contract.
+  Employers start `pending`; seekers and admins have `approval_status` null. Passwords are at
+  least 10 characters and stored with argon2id.
+- A session is a random 256-bit token. Only its SHA-256 hash is stored. The cookie `lily_session`
+  is httpOnly, SameSite=Lax, and Secure when `APP_ENV=production`.
+- The CSRF token is derived from the session token with the server secret, so nothing extra is
+  stored. Login, signup and `/me` return it. Every signed-in POST, PUT, PATCH and DELETE must
+  send it in `X-CSRF-Token`.
+- Seeker email and phone are written only through `upsert_seeker_contact` and read back only
+  through `get_unlocked_contact`. Seeker login finds the account by the keyed email hash.
+- Rate limits in Redis: signup 5 per hour per IP, login 20 per minute per IP, and a 15 minute
+  lockout of an account after 5 wrong passwords. If Redis is down the limiter lets requests
+  through and logs a warning instead of locking everyone out.
+- Every route declares who may call it (`public`, `any_user`, `seeker_only`, `employer_any`,
+  `employer_approved`, `admin_only`). A route without a declaration is refused when it is
+  defined, and the app also checks the OpenAPI document at startup and will not start if
+  anything is missing. The declaration is published as `x-roles` in `apps/api/openapi.json`
+  (regenerate with `python -m scripts.export_openapi`).
+- `python -m scripts.create_admin` makes the first admin. It prompts for the details with a
+  hidden password prompt, or reads `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE` and
+  `ADMIN_PASSWORD`. The password is never stored in the repo and is never printed. Admin
+  passwords need 12 characters. It refuses to touch an existing email.
+- Tests: signup, login, lockout, expiry, CSRF, cookie flags, create_admin, a test that fails when
+  any route lacks a declaration, and a role matrix that calls every route as every kind of user.
+- Verified: 62 tests pass, ruff and mypy clean, API started on 8010 and `/api/health` returned 200.
+
+Built ahead of plan (its own commit, easy to revert): `POST /api/auth/verify-email`,
+`/api/auth/reset-request` and `/api/auth/reset`, with single-use hashed tokens and a mock email
+sender that writes to `apps/api/.dev-outbox/` in development. No real email provider is chosen
+yet, so nothing is sent anywhere. This needs a proper review and a contract entry in the next
+slice before the frontend relies on it.
+
+Known limit: rate limits use the direct client address. Behind a proxy, the real client address
+must be passed through before the per-IP limits mean anything in production.
+
+## Slice 2, Feature 1: contract file and auth review: done
+
+- `docs/api-contract.md` is now the single source of truth for the frontend. Every route is marked
+  built or planned. Built: health, signup, verify-email, login, logout, me, reset-request, reset,
+  and the seeker profile routes.
+- Review of verify-email and reset. Checked and already right: tokens are stored only as SHA-256
+  hashes; verification tokens last 3 days and reset tokens 1 hour; both work once; a newer reset
+  request cancels older links; a reset ends every session of the user in the same transaction as
+  the password change. Added tests for each of these (hashes, expiry, replaced token, several
+  sessions).
+- Found and fixed: `reset-request` returned straight away for an unknown email, while a known one
+  wrote to the database, committed and sent mail, so timing showed which accounts exist. Now both
+  paths do the same lookups, the same retire-old-tokens write and a commit, and the email is sent
+  after the response in a background task. A test compares the SQL run on both paths.
+- Not a bug, but worth knowing: nothing resends a verification email yet, and a lockout from
+  repeated wrong passwords is not cleared by a password reset.
+- Added on request: the signup 409 now carries `fields: {"email": "An account with this email
+  already exists."}`, with a test and a contract entry.
+
+## Slice 2, Feature 2: seeker profile: done
+
+- `GET /api/seekers/me` and `PUT /api/seekers/me` (role seeker only). PUT replaces everything in
+  one transaction and locks the profile row, so two saves cannot mix. The repository takes the
+  acting user and touches only that user's rows.
+- Skills are stored lower case in `skills` and `seeker_skills`, and `seeker_profiles.skill_names`
+  is rewritten on every save so the GIN index matches. `years_experience` is the total time across
+  jobs with overlaps counted once. `status` is not touched here (search will decide that).
+- Limits: 30 skills, 20 experience entries, 10 education entries, length limits on every text
+  field, unknown fields (including email and phone) rejected. The formula for `completeness` is
+  in `docs/api-contract.md`; the CV part stays 0 until CV upload exists.
+- Tests: first save, update/replace, search column in step, validation errors in the contract
+  shape, one seeker cannot reach another, employer and admin get 403, anonymous 401, CSRF, and
+  completeness as fields are filled. The role-matrix test covers the new routes automatically.
+
+## Not yet verified
+
+- `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

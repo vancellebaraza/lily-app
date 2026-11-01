@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Uploads a tiny file to the lily-dev R2 bucket, reads it back, deletes it.
+set -eu
+cd "$(dirname "$0")/../apps/api"
+if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=.venv/Scripts/python; fi
+exec "$PY" -m scripts.check_r2

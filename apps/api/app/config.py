@@ -1,0 +1,74 @@
+"""Application settings, read from environment variables (and apps/api/.env in development)."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The shared development bucket. Production must never be pointed at it.
+DEV_BUCKET = "lily-dev"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    api_port: int = 8010
+
+    # Runtime login (lily_app) and the migrations-only login (lily_migrator).
+    database_url: str = "postgresql+asyncpg://lily_app:lily_app_dev@127.0.0.1:5433/lily"
+    migrator_database_url: str = (
+        "postgresql+asyncpg://lily_migrator:lily_migrator_dev@127.0.0.1:5433/lily"
+    )
+    redis_url: str = "redis://127.0.0.1:6380/0"
+
+    # Origins allowed for CORS and the chat WebSocket.
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000", "http://localhost:3010"]
+    )
+
+    # Cloudflare R2 (S3 compatible). Values come from the environment only.
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket: str = DEV_BUCKET
+    storage_provider: Literal["r2", "memory"] = "r2"
+
+    payments_provider: Literal["mock", "mpesa"] = "mock"
+    payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
+
+    session_ttl_hours: int = 24 * 14
+    frontend_url: str = "http://localhost:3010"
+    # Key for the keyed hash of emails (login lookup) and CSRF tokens.
+    secret_key: str = "dev-secret-key-change-me"  # noqa: S105
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def r2_endpoint(self) -> str:
+        return f"https://{self.r2_account_id}.r2.cloudflarestorage.com"
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_production(self) -> "Settings":
+        if not self.is_production:
+            return self
+        if self.payments_provider == "mock":
+            raise ValueError("PAYMENTS_PROVIDER=mock is not allowed when APP_ENV=production")
+        if self.storage_provider != "r2":
+            raise ValueError("production must use STORAGE_PROVIDER=r2")
+        if not self.r2_bucket or self.r2_bucket == DEV_BUCKET or "dev" in self.r2_bucket:
+            raise ValueError("production cannot use the development bucket; set R2_BUCKET")
+        if self.payment_callback_secret == "dev-callback-secret":  # noqa: S105
+            raise ValueError("set PAYMENT_CALLBACK_SECRET in production")
+        if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
+            raise ValueError("set SECRET_KEY (32+ characters) in production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
