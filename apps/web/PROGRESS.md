@@ -118,3 +118,23 @@ pages with no violations. The run also checks the no-referrer header.
     search is known to work) and once in live mode (they must be absent), then deletes both
     folders. It runs in CI after the build. Unit tests in `src/lib/api/mode.test.ts` cover the
     choice of live or mock and the guard.
+
+## Slice 3 — Resend verification and CV upload
+
+### Item 1 — Resend verification (done)
+
+- The "please verify your email" notice has a **Resend email** button. It calls
+  `POST /api/auth/resend-verification` (the CSRF header is added like every other write).
+- Success shows the toast "We sent a new link." and the button turns off for 60 seconds with a
+  visible countdown ("Resend in 42s"). The countdown comes from the clock, not from counting
+  ticks, so a sleeping tab catches up.
+- A 429 shows "You asked too many times. Please wait and try again." and also waits 60 seconds.
+  Any other error shows its message and the button stays usable.
+- The text never says whether the email was already verified. The server answers 202 either way
+  and so does the mock.
+- Only the sentence in the notice is a live region. The button's countdown is not, so a screen
+  reader is not told about every second.
+- Mock mode: the route needs a session and the CSRF header, always answers 202, and limits to 3
+  an hour per user.
+- Tests: 6 notice tests (send, countdown, no double send, 429, other error, no mention of
+  "already") and 3 mock/client tests.

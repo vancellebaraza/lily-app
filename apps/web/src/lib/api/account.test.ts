@@ -107,3 +107,42 @@ describe("mock: email verification and password reset", () => {
     ).resolves.toBeDefined();
   });
 });
+
+describe("resend verification", () => {
+  it("posts to the contract path with no body", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(202, { status: "accepted" }));
+    const api = createApi(fetchMock);
+    await expect(api.resendVerification()).resolves.toEqual({ status: "accepted" });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/resend-verification");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined();
+  });
+
+  it("mock: needs a session, sends the CSRF header, answers 202 and limits to 3 an hour", async () => {
+    let time = 0;
+    const api = createApi(createMockFetch(createMemoryStore(), () => time));
+    await expect(api.resendVerification()).rejects.toMatchObject({ status: 401 });
+
+    await api.login({ email: "seeker@lily.test", password: DEMO_PASSWORD });
+    for (let i = 0; i < 3; i += 1) {
+      await expect(api.resendVerification()).resolves.toEqual({ status: "accepted" });
+    }
+    await expect(api.resendVerification()).rejects.toMatchObject({ status: 429, code: "rate_limited" });
+    time = 61 * 60 * 1000;
+    await expect(api.resendVerification()).resolves.toEqual({ status: "accepted" });
+  });
+
+  it("mock: answers the same for a verified and an unverified person", async () => {
+    const api = createApi(createMockFetch(createMemoryStore()));
+    await api.login({ email: "seeker@lily.test", password: DEMO_PASSWORD }); // verified demo seeker
+    const verified = await api.resendVerification();
+    await api.signup({
+      email: "new@example.com",
+      password: "a-long-password",
+      full_name: "New Person",
+      phone: "254712345000",
+      role: "seeker",
+    });
+    expect(await api.resendVerification()).toEqual(verified);
+  });
+});
