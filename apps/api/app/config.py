@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
 
     session_ttl_hours: int = 24 * 14
+    frontend_url: str = "http://localhost:3010"
     # Key for the keyed hash of emails (login lookup) and CSRF tokens.
     secret_key: str = "dev-secret-key-change-me"  # noqa: S105
 

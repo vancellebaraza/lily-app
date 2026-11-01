@@ -1,4 +1,4 @@
-"""Signup and login."""
+"""Signup, login, email verification and password reset."""
 
 import logging
 from dataclasses import dataclass
@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ratelimit
 from app.access import new_session_expiry
 from app.config import get_settings
-from app.errors import AppError, conflict, rate_limited, unauthenticated
+from app.errors import AppError, conflict, rate_limited, unauthenticated, validation_error
+from app.integrations.email import get_email
 from app.models import User
 from app.repositories.accounts import AccountRepository
 from app.repositories.contacts import ContactRepository
-from app.schemas.auth import LoginIn, SignupIn, UserOut
+from app.schemas.auth import LoginIn, ResetIn, SignupIn, UserOut
 from app.security import (
     hash_email,
     hash_password,
@@ -85,12 +86,28 @@ class AuthService:
             )
             if seeker:
                 await self.contacts.create_for_new_seeker(user.id, email, data.phone)
+            verify_token = new_token()
+            await self.accounts.add_email_verification(user.id, hash_token(verify_token))
             token = await self._open_session(user, user_agent)
             await self.db.commit()
         except IntegrityError:
             await self.db.rollback()
             raise conflict("An account with this email already exists.") from None
+        await self._send_verification(email, verify_token)
         return NewSession(user, token)
+
+    async def _send_verification(self, email: str, token: str) -> None:
+        link = f"{get_settings().frontend_url}/verify-email?token={token}"
+        await get_email().send(
+            email, "Confirm your Lily email", f"Welcome to Lily. Confirm your email:\n{link}"
+        )
+
+    async def verify_email(self, token: str) -> None:
+        user_id = await self.accounts.consume_email_verification(hash_token(token))
+        if user_id is None:
+            raise validation_error("This link is invalid or has expired.", {"token": "invalid"})
+        await self.accounts.mark_email_verified(user_id)
+        await self.db.commit()
 
     async def login(self, data: LoginIn, user_agent: str | None) -> NewSession:
         email_hash = hash_email(data.email)
@@ -109,6 +126,33 @@ class AuthService:
         token = await self._open_session(user, user_agent)
         await self.db.commit()
         return NewSession(user, token)
+
+    async def request_reset(self, email: str) -> None:
+        """Always looks the same from outside, whether or not the account exists."""
+        user = await self.accounts.by_email_hash(hash_email(email))
+        if user is None or not user.is_active:
+            return
+        address = user.email
+        if user.role == "seeker":
+            contact = await self.contacts.get_for_user_id(user.id)
+            address = contact.email if contact else None
+        if not address:
+            return
+        token = new_token()
+        await self.accounts.add_password_reset(user.id, hash_token(token))
+        await self.db.commit()
+        link = f"{get_settings().frontend_url}/reset-password?token={token}"
+        await get_email().send(
+            address, "Reset your Lily password", f"Reset your password (valid for 1 hour):\n{link}"
+        )
+
+    async def reset_password(self, data: ResetIn) -> None:
+        user_id = await self.accounts.consume_password_reset(hash_token(data.token))
+        if user_id is None:
+            raise validation_error("This link is invalid or has expired.", {"token": "invalid"})
+        await self.accounts.set_password(user_id, hash_password(data.new_password))
+        await self.accounts.delete_all_sessions(user_id)  # everyone is signed out
+        await self.db.commit()
 
 
 __all__ = ["AppError", "AuthService", "NewSession"]

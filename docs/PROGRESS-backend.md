@@ -74,6 +74,12 @@ File storage is Cloudflare R2 (no local object store). See docs/R2-SETUP.md.
   any route lacks a declaration, and a role matrix that calls every route as every kind of user.
 - Verified: 62 tests pass, ruff and mypy clean, API started on 8010 and `/api/health` returned 200.
 
+Built ahead of plan (its own commit, easy to revert): `POST /api/auth/verify-email`,
+`/api/auth/reset-request` and `/api/auth/reset`, with single-use hashed tokens and a mock email
+sender that writes to `apps/api/.dev-outbox/` in development. No real email provider is chosen
+yet, so nothing is sent anywhere. This needs a proper review and a contract entry in the next
+slice before the frontend relies on it.
+
 Known limit: rate limits use the direct client address. Behind a proxy, the real client address
 must be passed through before the per-IP limits mean anything in production.
 

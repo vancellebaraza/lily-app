@@ -1,8 +1,12 @@
+import re
+
 import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.integrations.email import get_email
+from app.integrations.email.mock import MockEmail
 from app.security import hash_token
 from tests.actors import make_actor
 
@@ -14,6 +18,18 @@ SEEKER = {
     "role": "seeker",
 }
 EMPLOYER = {**SEEKER, "email": "hr@acme.example", "role": "employer", "phone": "254733000111"}
+
+
+def outbox() -> MockEmail:
+    sender = get_email()
+    assert isinstance(sender, MockEmail)
+    return sender
+
+
+def token_from_email(index: int = -1) -> str:
+    match = re.search(r"token=([\w-]+)", outbox().outbox[index].body)
+    assert match
+    return match.group(1)
 
 
 async def signup(client: httpx.AsyncClient, payload: dict[str, str] = SEEKER) -> httpx.Response:
@@ -64,8 +80,12 @@ async def test_passwords_are_argon2id_and_tokens_are_stored_hashed(
     async with owner_engine.connect() as conn:
         pw = (await conn.execute(text("SELECT password_hash FROM users"))).scalar_one()
         stored = (await conn.execute(text("SELECT token_hash FROM sessions"))).scalar_one()
+        verify = (
+            await conn.execute(text("SELECT token_hash FROM email_verifications"))
+        ).scalar_one()
     assert pw.startswith("$argon2id$")
     assert stored == hash_token(raw) and stored != raw
+    assert verify != token_from_email()
 
 
 async def test_duplicate_email_is_a_conflict_even_with_different_case(
@@ -173,6 +193,75 @@ async def test_login_locks_after_repeated_failures(client: httpx.AsyncClient) ->
     # even the right password is refused while locked
     good = {"email": "jane@example.com", "password": SEEKER["password"]}
     assert (await client.post("/api/auth/login", json=good)).status_code == 429
+
+
+# --- verify email ---------------------------------------------------------------------
+
+
+async def test_verify_email_marks_user_and_token_is_single_use(client: httpx.AsyncClient) -> None:
+    await signup(client)
+    token = token_from_email()
+    client.cookies.clear()
+    assert (await client.post("/api/auth/verify-email", json={"token": token})).status_code == 200
+    again = await client.post("/api/auth/verify-email", json={"token": token})
+    assert again.status_code == 422
+    login = await client.post(
+        "/api/auth/login", json={"email": "jane@example.com", "password": SEEKER["password"]}
+    )
+    assert login.json()["user"]["email_verified"] is True
+
+
+async def test_verify_email_rejects_garbage_token(client: httpx.AsyncClient) -> None:
+    r = await client.post("/api/auth/verify-email", json={"token": "x" * 30})
+    assert r.status_code == 422
+
+
+# --- password reset -------------------------------------------------------------------
+
+
+async def test_reset_flow_changes_password_and_ends_sessions(client: httpx.AsyncClient) -> None:
+    first = await signup(client)
+    assert first.status_code == 201
+    outbox().outbox.clear()
+    r = await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    assert r.status_code == 202
+    assert len(outbox().outbox) == 1 and outbox().outbox[0].to == "jane@example.com"
+    token = token_from_email()
+
+    done = await client.post(
+        "/api/auth/reset", json={"token": token, "new_password": "a brand new password"}
+    )
+    assert done.status_code == 200
+    assert (await client.get("/api/auth/me")).status_code == 401  # old session is gone
+    assert (
+        await client.post(
+            "/api/auth/reset", json={"token": token, "new_password": "another one here"}
+        )
+    ).status_code == 422
+
+    old = await client.post(
+        "/api/auth/login", json={"email": "jane@example.com", "password": SEEKER["password"]}
+    )
+    new = await client.post(
+        "/api/auth/login", json={"email": "jane@example.com", "password": "a brand new password"}
+    )
+    assert old.status_code == 401 and new.status_code == 200
+
+
+async def test_reset_request_looks_the_same_for_unknown_email(client: httpx.AsyncClient) -> None:
+    r = await client.post("/api/auth/reset-request", json={"email": "ghost@example.com"})
+    assert r.status_code == 202 and r.json() == {"status": "accepted"}
+    assert outbox().outbox == []
+
+
+async def test_reset_request_is_rate_limited(client: httpx.AsyncClient) -> None:
+    codes = [
+        (
+            await client.post("/api/auth/reset-request", json={"email": "ghost@example.com"})
+        ).status_code
+        for _ in range(5)
+    ]
+    assert codes == [202, 202, 202, 429, 429]
 
 
 def test_session_cookie_is_secure_only_in_production(monkeypatch: pytest.MonkeyPatch) -> None:

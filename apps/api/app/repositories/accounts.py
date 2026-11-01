@@ -1,4 +1,4 @@
-"""Account and session storage for the auth flows.
+"""Account, session and token storage for the auth flows.
 
 These flows run before anyone is signed in, so most methods have no acting user; each one is
 scoped by the secret it is given (an email hash, a token hash or a user id the service has
@@ -6,13 +6,20 @@ just verified). Methods that act on behalf of a signed-in user take the Principa
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden
-from app.models import EmployerProfile, SeekerProfile, SessionRow, User
+from app.models import (
+    EmailVerification,
+    EmployerProfile,
+    PasswordReset,
+    SeekerProfile,
+    SessionRow,
+    User,
+)
 from app.principal import Principal
 
 
@@ -67,6 +74,13 @@ class AccountRepository:
             .values(password_hash=password_hash, updated_at=datetime.now(UTC))
         )
 
+    async def mark_email_verified(self, user_id: uuid.UUID) -> None:
+        await self.db.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(email_verified=True, updated_at=datetime.now(UTC))
+        )
+
     # --- sessions ---------------------------------------------------------------------
 
     async def create_session(
@@ -89,6 +103,67 @@ class AccountRepository:
                 SessionRow.id == actor.session_id, SessionRow.user_id == actor.user_id
             )
         )
+
+    async def delete_all_sessions(self, user_id: uuid.UUID) -> None:
+        await self.db.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
+
+    # --- one-time tokens --------------------------------------------------------------
+
+    async def add_email_verification(self, user_id: uuid.UUID, token_hash: str) -> None:
+        self.db.add(
+            EmailVerification(
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=datetime.now(UTC) + timedelta(days=3),
+            )
+        )
+        await self.db.flush()
+
+    async def consume_email_verification(self, token_hash: str) -> uuid.UUID | None:
+        """Mark a valid, unused token used and return its user id (single use)."""
+        row = (
+            await self.db.execute(
+                update(EmailVerification)
+                .where(
+                    EmailVerification.token_hash == token_hash,
+                    EmailVerification.used_at.is_(None),
+                    EmailVerification.expires_at > datetime.now(UTC),
+                )
+                .values(used_at=datetime.now(UTC))
+                .returning(EmailVerification.user_id)
+            )
+        ).first()
+        return None if row is None else row[0]
+
+    async def add_password_reset(self, user_id: uuid.UUID, token_hash: str) -> None:
+        await self.db.execute(
+            update(PasswordReset)
+            .where(PasswordReset.user_id == user_id, PasswordReset.used_at.is_(None))
+            .values(used_at=datetime.now(UTC))
+        )
+        self.db.add(
+            PasswordReset(
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=datetime.now(UTC) + timedelta(hours=1),
+            )
+        )
+        await self.db.flush()
+
+    async def consume_password_reset(self, token_hash: str) -> uuid.UUID | None:
+        row = (
+            await self.db.execute(
+                update(PasswordReset)
+                .where(
+                    PasswordReset.token_hash == token_hash,
+                    PasswordReset.used_at.is_(None),
+                    PasswordReset.expires_at > datetime.now(UTC),
+                )
+                .values(used_at=datetime.now(UTC))
+                .returning(PasswordReset.user_id)
+            )
+        ).first()
+        return None if row is None else row[0]
 
 
 def require_self(actor: Principal, user_id: uuid.UUID) -> None:

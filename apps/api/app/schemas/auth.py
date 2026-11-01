@@ -57,3 +57,20 @@ class SignupIn(StrictModel):
 class LoginIn(StrictModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+
+
+class TokenIn(StrictModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class ResetRequestIn(StrictModel):
+    email: EmailStr
+
+
+class ResetIn(StrictModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class StatusOut(BaseModel):
+    status: str

@@ -75,3 +75,13 @@ async def clean_redis(migrated_database: None) -> None:
     from app.redis_client import get_redis
 
     await get_redis().flushdb()
+
+
+@pytest.fixture(autouse=True)
+def empty_outbox() -> None:
+    from app.integrations.email import get_email
+    from app.integrations.email.mock import MockEmail
+
+    sender = get_email()
+    assert isinstance(sender, MockEmail)
+    sender.outbox.clear()
