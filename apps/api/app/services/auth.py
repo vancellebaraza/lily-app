@@ -1,6 +1,7 @@
 """Signup, login, email verification and password reset."""
 
 import logging
+import uuid
 from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +29,18 @@ from app.security import (
 log = logging.getLogger(__name__)
 
 INVALID_LOGIN = "Invalid email or password."
+EMAIL_TAKEN = "An account with this email already exists."
+
+
+def email_taken() -> AppError:
+    return conflict(EMAIL_TAKEN, {"email": EMAIL_TAKEN})
+
+
+@dataclass(frozen=True)
+class Outgoing:
+    to: str
+    subject: str
+    body: str
 
 
 @dataclass(frozen=True)
@@ -73,7 +86,7 @@ class AuthService:
         email = normalise_email(data.email)
         email_hash = hash_email(email)
         if await self.accounts.by_email_hash(email_hash):
-            raise conflict("An account with this email already exists.")
+            raise email_taken()
         seeker = data.role == "seeker"
         try:
             user = await self.accounts.create_user(
@@ -92,7 +105,7 @@ class AuthService:
             await self.db.commit()
         except IntegrityError:
             await self.db.rollback()
-            raise conflict("An account with this email already exists.") from None
+            raise email_taken() from None
         await self._send_verification(email, verify_token)
         return NewSession(user, token)
 
@@ -127,24 +140,32 @@ class AuthService:
         await self.db.commit()
         return NewSession(user, token)
 
-    async def request_reset(self, email: str) -> None:
-        """Always looks the same from outside, whether or not the account exists."""
+    async def request_reset(self, email: str) -> Outgoing | None:
+        """Prepare a reset link; the caller sends the email after the response is on its way.
+
+        An unknown address does the same database work as a known one (the same lookups, a
+        write and a commit), and the email is sent outside the request in both cases, so the
+        response time does not show whether an account exists.
+        """
         user = await self.accounts.by_email_hash(hash_email(email))
-        if user is None or not user.is_active:
-            return
-        address = user.email
-        if user.role == "seeker":
-            contact = await self.contacts.get_for_user_id(user.id)
-            address = contact.email if contact else None
-        if not address:
-            return
+        account = user if user is not None and user.is_active else None
+        # A seeker's address is only in the private contact row. The lookup runs for every
+        # request (with a throwaway id when there is no account) so the work stays alike.
+        contact = await self.contacts.get_for_user_id(account.id if account else uuid.uuid4())
+        if account is None:
+            address = None
+        else:
+            address = contact.email if account.role == "seeker" and contact else account.email
+        user_id = account.id if account else uuid.uuid4()
+        known = account is not None
         token = new_token()
-        await self.accounts.add_password_reset(user.id, hash_token(token))
+        await self.accounts.add_password_reset(user_id, hash_token(token), store=known)
         await self.db.commit()
+        if not known or not address:
+            return None
         link = f"{get_settings().frontend_url}/reset-password?token={token}"
-        await get_email().send(
-            address, "Reset your Lily password", f"Reset your password (valid for 1 hour):\n{link}"
-        )
+        body = f"Reset your password (valid for 1 hour):\n{link}"
+        return Outgoing(address, "Reset your Lily password", body)
 
     async def reset_password(self, data: ResetIn) -> None:
         user_id = await self.accounts.consume_password_reset(hash_token(data.token))
@@ -155,4 +176,4 @@ class AuthService:
         await self.db.commit()
 
 
-__all__ = ["AppError", "AuthService", "NewSession"]
+__all__ = ["AppError", "AuthService", "NewSession", "Outgoing"]

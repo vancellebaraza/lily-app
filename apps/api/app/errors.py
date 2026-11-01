@@ -57,8 +57,8 @@ def not_found(message: str = "Not found.") -> AppError:
     return AppError(404, "not_found", message)
 
 
-def conflict(message: str) -> AppError:
-    return AppError(409, "conflict", message)
+def conflict(message: str, fields: dict[str, str] | None = None) -> AppError:
+    return AppError(409, "conflict", message, fields)
 
 
 def validation_error(message: str, fields: dict[str, str] | None = None) -> AppError:

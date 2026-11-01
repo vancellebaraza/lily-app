@@ -135,19 +135,27 @@ class AccountRepository:
         ).first()
         return None if row is None else row[0]
 
-    async def add_password_reset(self, user_id: uuid.UUID, token_hash: str) -> None:
+    async def add_password_reset(
+        self, user_id: uuid.UUID, token_hash: str, *, store: bool = True
+    ) -> None:
+        """Retire the user's open reset tokens and, when `store` is true, add a new one.
+
+        With store=False (an address that has no account) the same retire statement still runs
+        but nothing is inserted, so the database work looks alike.
+        """
         await self.db.execute(
             update(PasswordReset)
             .where(PasswordReset.user_id == user_id, PasswordReset.used_at.is_(None))
             .values(used_at=datetime.now(UTC))
         )
-        self.db.add(
-            PasswordReset(
-                user_id=user_id,
-                token_hash=token_hash,
-                expires_at=datetime.now(UTC) + timedelta(hours=1),
+        if store:
+            self.db.add(
+                PasswordReset(
+                    user_id=user_id,
+                    token_hash=token_hash,
+                    expires_at=datetime.now(UTC) + timedelta(hours=1),
+                )
             )
-        )
         await self.db.flush()
 
     async def consume_password_reset(self, token_hash: str) -> uuid.UUID | None:
