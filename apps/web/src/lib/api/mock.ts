@@ -48,7 +48,17 @@ function fail(status: number, code: string, message: string, fields?: Record<str
 }
 
 const csrfFor = (userId: string) => `mock-csrf-${userId}`;
-const publicUser = ({ password: _password, ...user }: StoredUser): User => user;
+function publicUser(stored: StoredUser): User {
+  return {
+    id: stored.id,
+    email: stored.email,
+    full_name: stored.full_name,
+    phone: stored.phone,
+    role: stored.role,
+    email_verified: stored.email_verified,
+    approval_status: stored.approval_status,
+  };
+}
 
 export function createMockFetch(store: MockStore): FetchLike {
   const users = () => store.loadUsers() ?? SEED;
