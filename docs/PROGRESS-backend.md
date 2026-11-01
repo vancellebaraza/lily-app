@@ -46,6 +46,37 @@ File storage is Cloudflare R2 (no local object store). See docs/R2-SETUP.md.
   from outside the payment service or contacts repository.
 - Verified: 29 tests pass, ruff and mypy clean.
 
+## P2 Auth: done
+
+- `POST /api/auth/signup`, `/login`, `/logout` and `GET /api/auth/me`, exactly as in the contract.
+  Employers start `pending`; seekers and admins have `approval_status` null. Passwords are at
+  least 10 characters and stored with argon2id.
+- A session is a random 256-bit token. Only its SHA-256 hash is stored. The cookie `lily_session`
+  is httpOnly, SameSite=Lax, and Secure when `APP_ENV=production`.
+- The CSRF token is derived from the session token with the server secret, so nothing extra is
+  stored. Login, signup and `/me` return it. Every signed-in POST, PUT, PATCH and DELETE must
+  send it in `X-CSRF-Token`.
+- Seeker email and phone are written only through `upsert_seeker_contact` and read back only
+  through `get_unlocked_contact`. Seeker login finds the account by the keyed email hash.
+- Rate limits in Redis: signup 5 per hour per IP, login 20 per minute per IP, and a 15 minute
+  lockout of an account after 5 wrong passwords. If Redis is down the limiter lets requests
+  through and logs a warning instead of locking everyone out.
+- Every route declares who may call it (`public`, `any_user`, `seeker_only`, `employer_any`,
+  `employer_approved`, `admin_only`). A route without a declaration is refused when it is
+  defined, and the app also checks the OpenAPI document at startup and will not start if
+  anything is missing. The declaration is published as `x-roles` in `apps/api/openapi.json`
+  (regenerate with `python -m scripts.export_openapi`).
+- `python -m scripts.create_admin` makes the first admin. It prompts for the details with a
+  hidden password prompt, or reads `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE` and
+  `ADMIN_PASSWORD`. The password is never stored in the repo and is never printed. Admin
+  passwords need 12 characters. It refuses to touch an existing email.
+- Tests: signup, login, lockout, expiry, CSRF, cookie flags, create_admin, a test that fails when
+  any route lacks a declaration, and a role matrix that calls every route as every kind of user.
+- Verified: 62 tests pass, ruff and mypy clean, API started on 8010 and `/api/health` returned 200.
+
+Known limit: rate limits use the direct client address. Behind a proxy, the real client address
+must be passed through before the per-IP limits mean anything in production.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).
