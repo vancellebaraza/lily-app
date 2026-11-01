@@ -170,10 +170,16 @@ describe("unsaved changes", () => {
     expect(confirm).toHaveBeenCalledWith(LEAVE_WARNING);
     expect(clickEvent.defaultPrevented).toBe(true);
 
+    // When the person agrees, the guard must not block the click. jsdom cannot navigate,
+    // so a later listener stops it after we have looked at the result.
     confirm.mockReturnValue(true);
-    const second = new MouseEvent("click", { bubbles: true, cancelable: true });
-    link.dispatchEvent(second);
-    expect(second.defaultPrevented).toBe(false);
+    const blockedByGuard: boolean[] = [];
+    link.addEventListener("click", (event) => {
+      blockedByGuard.push(event.defaultPrevented);
+      event.preventDefault();
+    });
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(blockedByGuard).toEqual([false]);
     confirm.mockRestore();
   });
 
