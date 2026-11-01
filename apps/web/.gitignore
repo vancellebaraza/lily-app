@@ -49,3 +49,6 @@ next-env.d.ts
 # Written by next dev; not kept in the repo
 AGENTS.md
 CLAUDE.md
+
+# Design skills copied from a separate clone (emil-skills). Not committed.
+/.claude/skills/
