@@ -1,7 +1,7 @@
 """Seeker profile payloads. There is deliberately no email or phone field anywhere in here."""
 
-from datetime import date
-from typing import Annotated, Literal
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -65,6 +65,12 @@ class EducationItem(Strict):
         return self
 
 
+class CvOut(BaseModel):
+    filename: str
+    size: int
+    uploaded_at: datetime
+
+
 class ProfileIn(Strict):
     headline: Short
     summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
@@ -76,6 +82,8 @@ class ProfileIn(Strict):
     education: Annotated[list[EducationItem], Field(max_length=MAX_EDUCATION)]
     # Calculated by the server. Accepted so a client can send back what it read, then ignored.
     completeness: int | None = Field(default=None, exclude=True)
+    # Also read-only: the CV is changed only through the /cv routes.
+    cv: Any = Field(default=None, exclude=True)
 
     @field_validator("skills")
     @classmethod
@@ -96,3 +104,4 @@ class ProfileOut(BaseModel):
     experience: list[ExperienceItem]
     education: list[EducationItem]
     completeness: int
+    cv: CvOut | None

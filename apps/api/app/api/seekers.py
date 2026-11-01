@@ -1,12 +1,15 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Response
 
+from app import ratelimit
 from app.access import DB, seeker_only
 from app.principal import Principal
 from app.repositories.seeker_profiles import SeekerProfileRepository
 from app.route_check import LilyRouter
+from app.schemas.cv import DownloadUrlOut, UploadUrlIn, UploadUrlOut
 from app.schemas.profile import ProfileIn, ProfileOut
+from app.services.cv import CvService
 
 router = LilyRouter(prefix="/seekers", tags=["seekers"])
 
@@ -23,3 +26,25 @@ async def put_profile(data: ProfileIn, me: Me, db: DB) -> ProfileOut:
     profile = await SeekerProfileRepository(db).replace_own(me, data)
     await db.commit()
     return profile
+
+
+@router.post("/me/cv/upload-url", response_model=UploadUrlOut)
+async def cv_upload_url(data: UploadUrlIn, me: Me, db: DB) -> UploadUrlOut:
+    await ratelimit.hit(f"cv-upload:{me.user_id}", 10, 3600)
+    return await CvService(db).upload_url(me, data)
+
+
+@router.post("/me/cv/confirm", response_model=ProfileOut)
+async def cv_confirm(me: Me, db: DB) -> ProfileOut:
+    return await CvService(db).confirm(me)
+
+
+@router.get("/me/cv/download-url", response_model=DownloadUrlOut)
+async def cv_download_url(me: Me, db: DB) -> DownloadUrlOut:
+    return await CvService(db).download_url(me)
+
+
+@router.delete("/me/cv", status_code=204)
+async def cv_delete(me: Me, db: DB) -> Response:
+    await CvService(db).delete(me)
+    return Response(status_code=204)

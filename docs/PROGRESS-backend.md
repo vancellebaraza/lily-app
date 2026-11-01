@@ -117,6 +117,41 @@ must be passed through before the per-IP limits mean anything in production.
   shape, one seeker cannot reach another, employer and admin get 403, anonymous 401, CSRF, and
   completeness as fields are filled. The role-matrix test covers the new routes automatically.
 
+## Slice 3, Item 1: small gaps: done
+
+- `POST /api/auth/resend-verification` (signed in, any role, CSRF). Already verified: 202 and
+  nothing sent. Otherwise older verification links are cancelled, a new one is issued and sent in
+  a background task. Always `{"status": "accepted"}`. Limits: 3 per hour per user, 10 per hour per
+  address.
+- A successful password reset now clears the failed-login counter and any lockout. The lockout is
+  in Redis, so it is cleared just after the database commit, not inside the same transaction. A
+  failed reset leaves a lockout alone.
+- main was merged into `backend` first (it only added `apps/web` and a frontend workflow).
+
+## Slice 3, Item 2: CV upload: done
+
+- Four seeker-only routes under `/api/seekers/me/cv`: `upload-url`, `confirm`, `download-url` and
+  `DELETE`. The browser sends the file straight to R2; the API never handles the bytes. Only PDF
+  and .docx, up to 5 MB. The server builds the key `cvs/<user id>/<uuid>.<ext>`; the client cannot
+  send one.
+- Migration `0002_cv_upload`: `files.uploaded_at` and a unique index so a user has at most one
+  pending CV. The pending upload is a `files` row with status `pending` (not a column on the
+  seeker row); the profile points at the active one through `cv_file_id`.
+- Confirm checks the object with `head_object` (exists, size, type). A too-big or wrong-type
+  upload is deleted. A good one becomes the active CV and the old object is deleted after the
+  database commit; a failed object delete is logged and does not fail the request.
+- Profiles now carry `cv: {filename, size, uploaded_at} | null`. The CV is worth 10 completeness
+  points while it exists.
+- upload-url is limited to 10 per hour per user.
+- Storage calls that go over the network run in a worker thread so they do not block other
+  requests.
+- `scripts/check_r2` was not run: there is no `apps/api/.env`, so no R2 keys. The R2 path
+  (presigned PUT with a fixed content length, `head_object`, delete) is therefore still untested
+  against the real service; the tests use the in-memory fake.
+- Left alone: an object that was uploaded but never confirmed stays in the bucket until the user
+  asks for a new link (which deletes it) or deletes their CV. A lifecycle rule on the `cvs/`
+  prefix in R2, or a cleanup job, should sweep these.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

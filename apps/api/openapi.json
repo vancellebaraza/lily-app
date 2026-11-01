@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "CvOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "size",
+          "uploaded_at"
+        ],
+        "title": "CvOut",
+        "type": "object"
+      },
+      "DownloadUrlOut": {
+        "properties": {
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "download_url",
+          "expires_in"
+        ],
+        "title": "DownloadUrlOut",
+        "type": "object"
+      },
       "EducationItem": {
         "additionalProperties": false,
         "properties": {
@@ -188,6 +230,9 @@
             ],
             "title": "Completeness"
           },
+          "cv": {
+            "title": "Cv"
+          },
           "education": {
             "items": {
               "$ref": "#/components/schemas/EducationItem"
@@ -268,6 +313,16 @@
             "title": "Completeness",
             "type": "integer"
           },
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "education": {
             "items": {
               "$ref": "#/components/schemas/EducationItem"
@@ -322,7 +377,8 @@
           "skills",
           "experience",
           "education",
-          "completeness"
+          "completeness",
+          "cv"
         ],
         "title": "ProfileOut",
         "type": "object"
@@ -475,6 +531,62 @@
           "token"
         ],
         "title": "TokenIn",
+        "type": "object"
+      },
+      "UploadUrlIn": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size"
+        ],
+        "title": "UploadUrlIn",
+        "type": "object"
+      },
+      "UploadUrlOut": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "method": {
+            "const": "PUT",
+            "default": "PUT",
+            "title": "Method",
+            "type": "string"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_url",
+          "headers",
+          "expires_in"
+        ],
+        "title": "UploadUrlOut",
         "type": "object"
       },
       "UserOut": {
@@ -960,6 +1072,119 @@
           }
         },
         "summary": "Put Profile",
+        "tags": [
+          "seekers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/seekers/me/cv": {
+      "delete": {
+        "operationId": "cv_delete_api_seekers_me_cv_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cv Delete",
+        "tags": [
+          "seekers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/seekers/me/cv/confirm": {
+      "post": {
+        "operationId": "cv_confirm_api_seekers_me_cv_confirm_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cv Confirm",
+        "tags": [
+          "seekers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/seekers/me/cv/download-url": {
+      "get": {
+        "operationId": "cv_download_url_api_seekers_me_cv_download_url_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadUrlOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cv Download Url",
+        "tags": [
+          "seekers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/seekers/me/cv/upload-url": {
+      "post": {
+        "operationId": "cv_upload_url_api_seekers_me_cv_upload_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadUrlIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadUrlOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cv Upload Url",
         "tags": [
           "seekers"
         ],

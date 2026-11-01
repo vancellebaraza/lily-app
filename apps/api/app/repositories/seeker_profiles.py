@@ -12,9 +12,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden
-from app.models import Education, Experience, SeekerProfile, SeekerSkill, Skill
+from app.models import Education, Experience, SeekerProfile, SeekerSkill, Skill, StoredFile
 from app.principal import Principal
 from app.schemas.profile import (
+    CvOut,
     EducationItem,
     ExperienceItem,
     ProfileIn,
@@ -48,6 +49,15 @@ class SeekerProfileRepository:
     async def get_own(self, actor: Principal) -> ProfileOut:
         self._require_seeker(actor)
         return await self._read(await self._profile_row(actor))
+
+    async def refresh_completeness(self, actor: Principal) -> ProfileOut:
+        """Recompute the score from what is stored (after a CV change) and return the profile."""
+        self._require_seeker(actor)
+        profile = await self._profile_row(actor, lock=True)
+        current = await self._read(profile)
+        profile.completeness = completeness(current, has_cv=current.cv is not None)
+        await self.db.flush()
+        return current.model_copy(update={"completeness": profile.completeness})
 
     async def replace_own(self, actor: Principal, data: ProfileIn) -> ProfileOut:
         """Replace the whole profile in one transaction (the caller commits)."""
@@ -127,6 +137,26 @@ class SeekerProfileRepository:
                 .order_by(Education.start_date.desc().nulls_last(), Education.id)
             )
         ).scalars()
+        cv_file = None
+        if profile.cv_file_id is not None:
+            cv_file = (
+                await self.db.execute(
+                    select(StoredFile).where(
+                        StoredFile.id == profile.cv_file_id,
+                        StoredFile.owner_id == uid,
+                        StoredFile.status == "ready",
+                    )
+                )
+            ).scalar_one_or_none()
+        cv = (
+            CvOut(
+                filename=cv_file.filename,
+                size=cv_file.size_bytes,
+                uploaded_at=cv_file.uploaded_at or cv_file.created_at,
+            )
+            if cv_file
+            else None
+        )
         return ProfileOut(
             headline=profile.headline,
             summary=profile.summary,
@@ -154,4 +184,5 @@ class SeekerProfileRepository:
                 for e in education
             ],
             completeness=profile.completeness,
+            cv=cv,
         )

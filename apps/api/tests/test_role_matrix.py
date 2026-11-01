@@ -118,3 +118,15 @@ def test_matrix_includes_the_seeker_profile_routes_as_seeker_only() -> None:
     assert set(found) == {("GET", "/api/seekers/me"), ("PUT", "/api/seekers/me")}
     for op in found.values():
         assert op["x-roles"] == ["seeker"] and op["x-requires-approval"] is False
+
+
+def test_matrix_includes_the_cv_routes_as_seeker_only() -> None:
+    wanted = {
+        ("POST", "/api/seekers/me/cv/upload-url"),
+        ("POST", "/api/seekers/me/cv/confirm"),
+        ("GET", "/api/seekers/me/cv/download-url"),
+        ("DELETE", "/api/seekers/me/cv"),
+    }
+    found = {(m, p): op for m, p, op in operations() if p.startswith("/api/seekers/me/cv")}
+    assert set(found) == wanted
+    assert all(op["x-roles"] == ["seeker"] for op in found.values())

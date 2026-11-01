@@ -63,6 +63,7 @@ async def test_new_seeker_has_an_empty_profile(
         "experience": [],
         "education": [],
         "completeness": 0,
+        "cv": None,
     }
 
 
@@ -229,7 +230,7 @@ async def test_profile_carries_no_contact_details(
     me = await seeker(owner_engine)
     text_body = (await save(client, me, FULL)).text
     assert "254712345678" not in text_body and "example.com" not in text_body
-    assert set((await read(client, me)).json()) == set(FULL) | {"completeness"}
+    assert set((await read(client, me)).json()) == set(FULL) | {"completeness", "cv"}
 
 
 # --- who may call -------------------------------------------------------------------------

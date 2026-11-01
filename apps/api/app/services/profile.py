@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.schemas.profile import ProfileIn
+from app.schemas.profile import ProfileIn, ProfileOut
 
 # Points for each part of a profile. They add up to 100 (see docs/api-contract.md).
 POINTS = {
@@ -18,7 +18,7 @@ POINTS = {
 }
 
 
-def completeness(data: ProfileIn, has_cv: bool) -> int:
+def completeness(data: ProfileIn | ProfileOut, has_cv: bool) -> int:
     earned = {
         "headline": bool(data.headline.strip()),
         "summary": bool(data.summary.strip()),

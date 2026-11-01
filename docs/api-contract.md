@@ -102,8 +102,8 @@ lockout and failed-attempt count on the account, so the new password works strai
 Role `seeker`. Returns **200** `profile`.
 
 ### PUT /api/seekers/me: built
-Role `seeker`. Body is the whole profile (everything below except `completeness`, which is
-ignored if sent). It **replaces** the previous profile: skills, experience and education not in
+Role `seeker`. Body is the whole profile (everything below except `completeness` and `cv`, which are
+ignored if sent, so a client may send back exactly what it read). The CV is never changed here. It **replaces** the previous profile: skills, experience and education not in
 the body are removed. Returns **200** `profile`. Other roles get **403**.
 
 ```
@@ -114,12 +114,13 @@ profile = {
   skills:     [{name, years}],
   experience: [{company, title, start, end, description}],
   education:  [{school, qualification, start, end}],
-  completeness: 0..100
+  completeness: 0..100,
+  cv: {filename, size, uploaded_at} | null
 }
 ```
 
 A new seeker's profile is empty: empty strings, `expected_salary: null`, `availability: "now"`,
-empty lists, `completeness: 0`.
+empty lists, `completeness: 0`, `cv: null`.
 
 Limits and rules:
 
@@ -153,14 +154,49 @@ nowhere in this payload.
 | at least 1 education entry | 10 |
 | CV uploaded and confirmed | 10 |
 
-Text counts as filled when it has something other than spaces. The CV part stays at 0 until CV
-upload is built. `availability` always has a value, so it earns no points.
+Text counts as filled when it has something other than spaces. The CV part counts only while a confirmed CV exists (it goes back down if the CV is deleted).
+`availability` always has a value, so it earns no points.
 
-### POST /api/seekers/me/cv/upload-url: planned
-Role `seeker`. Body `{filename, content_type, size}`. Returns `{upload_url, file_id}`.
+### CV upload: built
+The browser uploads the file straight to storage (Cloudflare R2). The API never receives the file
+bytes. A seeker has at most one CV. All four routes are role `seeker` only (others get **403**,
+signed-out callers **401**).
 
-### POST /api/seekers/me/cv/{file_id}/complete: planned
-Role `seeker`.
+Allowed types: `application/pdf` and
+`application/vnd.openxmlformats-officedocument.wordprocessingml.document` (.docx). Largest file:
+5 MB (5,242,880 bytes).
+
+**1. POST /api/seekers/me/cv/upload-url**, needs `X-CSRF-Token`.
+Body `{filename, content_type, size}` (`size` is an integer number of bytes). Returns **200**:
+
+```json
+{"upload_url": "https://...", "method": "PUT", "headers": {"Content-Type": "application/pdf"}, "expires_in": 600}
+```
+
+Then the browser sends `PUT upload_url` with exactly those `headers` and the file as the body.
+The `Content-Type` must match, and the file must be exactly `size` bytes, or storage refuses it.
+The link works for 10 minutes. The server picks the storage key itself
+(`cvs/<user id>/<random id>.pdf|docx`); a client cannot choose or send a key, and unknown body
+fields are rejected. `filename` is only a display name (folders are stripped, up to 200
+characters). Asking again replaces any earlier unconfirmed upload. Errors: **422** with `fields`
+`content_type` ("Only PDF and Word (.docx) files are allowed."), `size` ("The file must be 5 MB
+or smaller.") or `filename`; **429** after 10 requests in an hour.
+
+**2. POST /api/seekers/me/cv/confirm**, needs `X-CSRF-Token`. No body. Call it after the PUT
+succeeded. The server checks that the object exists, is within 5 MB and has the declared type.
+On success it becomes the active CV, any previous CV is deleted, and the response is **200** with
+the full seeker `profile` (same shape as `GET /api/seekers/me`, with `cv` filled in and the new
+`completeness`). **422** `validation_error` with `fields: {"file": "..."}` when there is no
+pending upload, the file is not there yet (upload it and confirm again), it is too big, or it is
+the wrong type (in the last two cases the uploaded file is deleted and a new upload link is
+needed). Your current CV is never touched by a failed confirm.
+
+**3. GET /api/seekers/me/cv/download-url** returns **200**
+`{"download_url": "https://...", "expires_in": 300}`: a link that works for 5 minutes. **404**
+`not_found` when there is no CV.
+
+**4. DELETE /api/seekers/me/cv**, needs `X-CSRF-Token`. Deletes the file and clears the CV.
+Returns **204** (also when there was no CV). `completeness` drops by 10.
 
 ### GET /api/jobs: planned
 Open jobs (list shape above).
