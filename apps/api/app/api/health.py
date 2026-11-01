@@ -1,16 +1,18 @@
 import logging
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.access import public
 from app.db import get_engine
 from app.redis_client import get_redis
+from app.route_check import LilyRouter
 
 log = logging.getLogger(__name__)
-router = APIRouter()
+router = LilyRouter()
 
 
 class HealthOut(BaseModel):
@@ -37,7 +39,7 @@ async def _redis_ok() -> bool:
         return False
 
 
-@router.get("/health", response_model=HealthOut)
+@router.get("/health", response_model=HealthOut, dependencies=[Depends(public)])
 async def health() -> JSONResponse:
     db_ok, redis_ok = await _database_ok(), await _redis_ok()
     body = HealthOut(

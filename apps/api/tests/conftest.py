@@ -8,6 +8,7 @@ from pathlib import Path
 TEST_DB = "postgresql+asyncpg://{user}:{pw}@127.0.0.1:5433/lily_test"
 os.environ["APP_ENV"] = "test"
 os.environ["STORAGE_PROVIDER"] = "memory"
+os.environ["REDIS_URL"] = "redis://127.0.0.1:6380/15"  # a scratch database
 os.environ["DATABASE_URL"] = TEST_DB.format(user="lily_app", pw="lily_app_dev")
 os.environ["MIGRATOR_DATABASE_URL"] = TEST_DB.format(user="lily_migrator", pw="lily_migrator_dev")
 
@@ -67,3 +68,10 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+async def clean_redis(migrated_database: None) -> None:
+    from app.redis_client import get_redis
+
+    await get_redis().flushdb()

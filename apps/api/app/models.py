@@ -1,0 +1,88 @@
+"""ORM models. The SQL migration is the source of truth; these map the tables the app uses.
+
+The private seeker contact table is deliberately NOT mapped: contact details are reached only
+through the SQL functions in app/repositories/contacts.py.
+"""
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import ARRAY, DateTime, ForeignKey, Numeric, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+
+
+def _uuid_pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    email_hash: Mapped[str] = mapped_column(String(64))
+    email: Mapped[str | None]
+    phone: Mapped[str | None]
+    password_hash: Mapped[str]
+    full_name: Mapped[str]
+    role: Mapped[str]
+    email_verified: Mapped[bool] = mapped_column(default=False)
+    approval_status: Mapped[str | None]
+    approval_reason: Mapped[str | None]
+    approval_decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    approval_decided_at: Mapped[datetime | None]
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SessionRow(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user_agent: Mapped[str | None]
+
+
+class SeekerProfile(Base):
+    __tablename__ = "seeker_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True
+    )
+    headline: Mapped[str] = mapped_column(Text, default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    location: Mapped[str] = mapped_column(Text, default="")
+    expected_salary: Mapped[int | None]
+    availability: Mapped[str] = mapped_column(default="now")
+    completeness: Mapped[int] = mapped_column(default=0)
+    years_experience: Mapped[Decimal] = mapped_column(Numeric(4, 1), default=Decimal(0))
+    status: Mapped[str] = mapped_column(default="draft")
+    skill_names: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    cv_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class EmployerProfile(Base):
+    __tablename__ = "employer_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True
+    )
+    company_name: Mapped[str] = mapped_column(Text, default="")
+    industry: Mapped[str] = mapped_column(Text, default="")
+    size: Mapped[str] = mapped_column(Text, default="")
+    location: Mapped[str] = mapped_column(Text, default="")
+    website: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())

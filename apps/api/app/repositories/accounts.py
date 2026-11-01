@@ -1,0 +1,96 @@
+"""Account and session storage for the auth flows.
+
+These flows run before anyone is signed in, so most methods have no acting user; each one is
+scoped by the secret it is given (an email hash, a token hash or a user id the service has
+just verified). Methods that act on behalf of a signed-in user take the Principal.
+"""
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import forbidden
+from app.models import EmployerProfile, SeekerProfile, SessionRow, User
+from app.principal import Principal
+
+
+class AccountRepository:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def by_email_hash(self, email_hash: str) -> User | None:
+        return (
+            await self.db.execute(select(User).where(User.email_hash == email_hash))
+        ).scalar_one_or_none()
+
+    async def by_id(self, user_id: uuid.UUID) -> User | None:
+        return (await self.db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+
+    async def get_self(self, actor: Principal) -> User | None:
+        """The signed-in user's own row. Nobody can load another user through this."""
+        return await self.by_id(actor.user_id)
+
+    async def create_user(
+        self,
+        *,
+        email_hash: str,
+        email: str | None,
+        phone: str | None,
+        password_hash: str,
+        full_name: str,
+        role: str,
+    ) -> User:
+        user = User(
+            email_hash=email_hash,
+            email=email,
+            phone=phone,
+            password_hash=password_hash,
+            full_name=full_name,
+            role=role,
+            approval_status="pending" if role == "employer" else None,
+        )
+        self.db.add(user)
+        await self.db.flush()
+        if role == "seeker":
+            self.db.add(SeekerProfile(user_id=user.id))
+        elif role == "employer":
+            self.db.add(EmployerProfile(user_id=user.id))
+        await self.db.flush()
+        return user
+
+    async def set_password(self, user_id: uuid.UUID, password_hash: str) -> None:
+        await self.db.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(password_hash=password_hash, updated_at=datetime.now(UTC))
+        )
+
+    # --- sessions ---------------------------------------------------------------------
+
+    async def create_session(
+        self, user_id: uuid.UUID, token_hash: str, expires_at: datetime, user_agent: str | None
+    ) -> None:
+        self.db.add(
+            SessionRow(
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+                user_agent=(user_agent or "")[:300] or None,
+            )
+        )
+        await self.db.flush()
+
+    async def delete_session(self, actor: Principal) -> None:
+        """Log out: remove only the actor's current session."""
+        await self.db.execute(
+            delete(SessionRow).where(
+                SessionRow.id == actor.session_id, SessionRow.user_id == actor.user_id
+            )
+        )
+
+
+def require_self(actor: Principal, user_id: uuid.UUID) -> None:
+    if actor.user_id != user_id:
+        raise forbidden()

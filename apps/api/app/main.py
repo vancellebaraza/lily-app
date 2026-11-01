@@ -7,12 +7,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health
+from app.api import auth, health
 from app.config import get_settings
 from app.db import dispose_engine
 from app.errors import install_error_handlers
 from app.logging_setup import configure_logging, request_id_var
 from app.redis_client import close_redis
+from app.route_check import declare_and_check_routes
 
 log = logging.getLogger("lily.request")
 
@@ -59,6 +60,8 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
+    declare_and_check_routes(app)
     return app
 
 
