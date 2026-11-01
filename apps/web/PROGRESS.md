@@ -105,3 +105,16 @@ pages with no violations. The run also checks the no-referrer header.
 - Mock mode keeps its fake server data (accounts and profiles) in the browser's localStorage so a
   reload works. That is the pretend backend, not the app. The app code never stores a profile.
 - Layouts wider than a phone were not reviewed by eye.
+
+### Follow-up after the contract answers
+
+- Education dates are left out of the request when empty (a job's empty end is still `null`).
+- The 429 message on the forgot-password page is now a plain "try again later".
+- The mock backend is only used in mock mode:
+  - `src/lib/api/index.ts` loads it with a dynamic import inside the mock-only branch, so a live
+    build does not contain it.
+  - `createMockFetch` and `createBrowserStore` throw if `NEXT_PUBLIC_API_MODE` is `live`.
+  - `npm run check:live-bundle` builds once in mock mode (the mock markers must be found, so the
+    search is known to work) and once in live mode (they must be absent), then deletes both
+    folders. It runs in CI after the build. Unit tests in `src/lib/api/mode.test.ts` cover the
+    choice of live or mock and the guard.

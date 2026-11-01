@@ -25,6 +25,7 @@ By default the app runs in `mock` mode, so it works with no backend.
 | `npm run typecheck` | TypeScript, strict              |
 | `npm test`          | Vitest unit and component tests |
 | `npm run e2e`       | Playwright journeys             |
+| `npm run check:live-bundle` | Builds twice and checks the mock backend is not in a live build |
 
 ## Live mode
 

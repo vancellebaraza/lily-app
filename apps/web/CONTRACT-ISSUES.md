@@ -40,16 +40,16 @@ Differences found and fixed in the app:
 8. **New seeker:** GET returns 200 with an empty profile. The app still treats a 404 as blank.
 9. **Reset and verify** bad tokens are `fields.token: "invalid"`. The app shows its own wording.
 
-Still open (small):
-1. **Repeated skill.** The file says skill names have "no duplicates after that" but not what the
-   API answers when the body has one. The app blocks it first, and would show a `skills.N.name`
-   error if the API sends one.
-2. **Education dates.** `start` and `end` are called optional, but not whether `null` is accepted
-   or the keys must be left out. The app sends `null`.
-3. **`Retry-After` on 429.** The file says the header is sent. The app shows a fixed wording
-   ("wait an hour") and does not read it yet.
-4. **Field name for a short new password.** The app reads `fields.new_password` on reset. The file
-   does not name the key.
-5. **CSRF header when signed in on public routes.** The file says every write made while signed in
-   needs the token. The app sends it on verify-email, reset-request and reset when it has one, and
-   does not send it on login and signup.
+Answered after that (checked against `docs/api-contract.md` on `main`, which matches `backend`):
+1. **Repeated skill.** Resolved: the backend answers 422 `validation_error`. Names are trimmed and
+   lower-cased first, so "Wiring" and "wiring" are the same. The form blocks it before sending. If
+   the 422 has no key the app can map, the message shows at the top of the form.
+2. **Education dates.** Resolved: the file says `null` is accepted only for a job's `end`
+   (`null` = current job). For education it only says the dates are optional, so the app leaves
+   `start` and `end` out of the request when they are empty. A job's empty `end` is still `null`.
+3. **`Retry-After` on 429.** Resolved: not read. The app shows a plain "try again later" message.
+4. **Short new password.** Resolved: the key is `new_password`.
+5. **CSRF header on public routes.** Resolved: harmless. The backend ignores it on login, signup,
+   verify-email, reset-request and reset.
+
+Nothing open.
