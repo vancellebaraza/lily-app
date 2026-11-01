@@ -38,3 +38,5 @@ export type ErrorCode =
 export type ErrorBody = {
   error: { code: string; message: string; fields?: Record<string, string> };
 };
+
+export type StatusResponse<T extends string> = { status: T };

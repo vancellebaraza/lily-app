@@ -19,6 +19,10 @@ type SessionState = {
   /** Call after a login or signup so the app knows the person right away. */
   setUser: (user: User) => void;
   logout: () => Promise<void>;
+  /** Ask the server who is signed in again, for example after the email gets verified. */
+  refresh: () => void;
+  /** The server ended the session (a password reset does this). */
+  clearUser: () => void;
 };
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -57,6 +61,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [queryClient],
   );
 
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+  }, [queryClient]);
+
+  const clearUser = useCallback(() => {
+    api.forgetSession();
+    queryClient.setQueryData(SESSION_KEY, null);
+  }, [queryClient]);
+
   const logout = useCallback(async () => {
     try {
       await api.logout();
@@ -77,8 +90,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       retry: () => void query.refetch(),
       setUser,
       logout,
+      refresh,
+      clearUser,
     }),
-    [query, setUser, logout],
+    [query, setUser, logout, refresh, clearUser],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

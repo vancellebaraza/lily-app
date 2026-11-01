@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  async headers() {
+    // These pages carry one-time tokens in the address, so the browser must not pass it on.
+    const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];
+    return ["/verify-email", "/forgot-password", "/reset-password"].map((source) => ({
+      source,
+      headers: noReferrer,
+    }));
+  },
   async rewrites() {
     // In live mode the browser talks to one origin and Next forwards /api to the backend.
     if (!isLive) return [];

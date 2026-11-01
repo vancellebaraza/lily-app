@@ -60,8 +60,14 @@ function publicUser(stored: StoredUser): User {
   };
 }
 
-export function createMockFetch(store: MockStore): FetchLike {
+export const MOCK_TOKEN_PREFIX = "mock-";
+const RESET_LIMIT_PER_HOUR = 3;
+const HOUR_MS = 60 * 60 * 1000;
+const BAD_TOKEN = "This link is invalid or has expired.";
+
+export function createMockFetch(store: MockStore, now: () => number = Date.now): FetchLike {
   const users = () => store.loadUsers() ?? SEED;
+  const resetAsks = new Map<string, number[]>();
 
   function currentUser(): StoredUser | null {
     const id = store.getSession();
@@ -111,10 +117,61 @@ export function createMockFetch(store: MockStore): FetchLike {
     const email = String(input.email ?? "").trim().toLowerCase();
     const found = users().find((user) => user.email === email);
     if (!found || found.password !== input.password) {
-      return fail(401, "unauthenticated", "That email or password is not right.");
+      return fail(401, "unauthenticated", "Invalid email or password.");
     }
     store.setSession(found.id);
     return json(200, { user: publicUser(found), csrf_token: csrfFor(found.id) });
+  }
+
+  function verifyEmail(input: Record<string, unknown>): Response {
+    const token = String(input.token ?? "");
+    if (!token.startsWith(MOCK_TOKEN_PREFIX)) {
+      return fail(422, "validation_error", BAD_TOKEN, { token: BAD_TOKEN });
+    }
+    const signedIn = currentUser();
+    if (signedIn) {
+      store.saveUsers(
+        users().map((user) => (user.id === signedIn.id ? { ...user, email_verified: true } : user)),
+      );
+    }
+    return json(200, { status: "verified" });
+  }
+
+  function resetRequest(input: Record<string, unknown>): Response {
+    const email = String(input.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return fail(422, "validation_error", "Enter a valid email address.", {
+        email: "Enter a valid email address.",
+      });
+    }
+    const recent = (resetAsks.get(email) ?? []).filter((time) => now() - time < HOUR_MS);
+    if (recent.length >= RESET_LIMIT_PER_HOUR) {
+      return fail(429, "rate_limited", "Too many requests. Try again later.");
+    }
+    resetAsks.set(email, [...recent, now()]);
+    // Same answer whether or not the account exists.
+    return json(202, { status: "accepted" });
+  }
+
+  function resetPassword(input: Record<string, unknown>): Response {
+    const token = String(input.token ?? "");
+    const newPassword = String(input.new_password ?? "");
+    if (!token.startsWith(MOCK_TOKEN_PREFIX)) {
+      return fail(422, "validation_error", BAD_TOKEN, { token: BAD_TOKEN });
+    }
+    if (newPassword.length < 10) {
+      return fail(422, "validation_error", "Use at least 10 characters.", {
+        new_password: "Use at least 10 characters.",
+      });
+    }
+    // "mock-someone@example.com" changes that account's password. Any other mock- token just succeeds.
+    const email = token.slice(MOCK_TOKEN_PREFIX.length).toLowerCase();
+    const all = users();
+    if (all.some((user) => user.email === email)) {
+      store.saveUsers(all.map((user) => (user.email === email ? { ...user, password: newPassword } : user)));
+    }
+    store.setSession(null); // A reset signs the person out everywhere.
+    return json(200, { status: "password_changed" });
   }
 
   return async (input, init = {}) => {
@@ -125,6 +182,9 @@ export function createMockFetch(store: MockStore): FetchLike {
 
     if (method === "POST" && path === "/auth/signup") return signup(body);
     if (method === "POST" && path === "/auth/login") return login(body);
+    if (method === "POST" && path === "/auth/verify-email") return verifyEmail(body);
+    if (method === "POST" && path === "/auth/reset-request") return resetRequest(body);
+    if (method === "POST" && path === "/auth/reset") return resetPassword(body);
 
     const user = currentUser();
     if (!user) return fail(401, "unauthenticated", "Please log in to continue.");

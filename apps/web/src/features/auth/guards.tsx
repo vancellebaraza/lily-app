@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { VerifyNotice } from "@/features/account/VerifyNotice";
 import { useToast } from "@/components/ui/Toast";
 import type { Role } from "@/lib/api";
 import { homeFor, LOGIN_PATH, PENDING_PATH, roleLabels } from "./routes";
@@ -73,6 +74,7 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
       roleLabel={roleLabels[user.role]}
       onLogout={handleLogout}
       loggingOut={loggingOut}
+      notice={user.email_verified ? null : <VerifyNotice email={user.email} />}
     >
       {children}
     </AppLayout>
