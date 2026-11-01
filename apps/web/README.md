@@ -31,3 +31,16 @@ By default the app runs in `mock` mode, so it works with no backend.
 Set `NEXT_PUBLIC_API_MODE=live`. Next.js then forwards `/api/*` to `API_BASE_URL`
 (default `http://localhost:8010`). In development the chat socket connects to
 `ws://localhost:8010/ws/chat`.
+
+## Mock mode demo accounts
+
+Mock mode keeps accounts in the browser. These exist from the start, all with the password
+`lily-demo-1234`:
+
+| Email                | Role                |
+| -------------------- | ------------------- |
+| `seeker@lily.test`   | Job seeker          |
+| `employer@lily.test` | Employer (approved) |
+| `admin@lily.test`    | Admin               |
+
+New employers start as pending, so they see the "checking your account" screen.
