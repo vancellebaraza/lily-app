@@ -28,8 +28,23 @@ Left unused: `animate-expo` and `write-swift` (other platforms), `ask-sonner` an
 `find-animation-opportunities`, `remove-animations`, `animation-performance` and
 `animation-vocabulary`. The last two are there if a slice needs them.
 
-This list says what will guide the work. When a screen is built, add a line saying where each
-skill changed it.
+## Where the skills changed the CV card
+
+Only the new CV card and the shared `.press` class were touched. Slice 1 and 2 screens were not
+restyled.
+
+| Skill | What it changed |
+| --- | --- |
+| `emil-design-eng` | Press feedback is a `scale(0.97)` squeeze over 140ms on a strong ease-out (`--ease-press`, `--motion-press` in the tokens file). Nothing uses `scale(0)`, `ease-in` or `transition: all`. Hover is not used for any motion. The CV row, progress panel and error fade and rise once, as before, and are not repeated on every update. Choosing a file is an occasional action, so a short motion is fine. |
+| `animate` | The progress bar fills with `transform: scaleX()` from the left, not by changing width, so it only moves on the GPU. It is a transition, so it follows new values smoothly while an upload reports progress. |
+| `apple-design` | No springs or bounce: nothing here is a gesture with momentum. One main action per state ("Choose a file", then Replace, Download, Remove), plain hierarchy, and calm wording. |
+| `mobile-native` | Buttons are 44px or more, `touch-action: manipulation` and no tap flash on `.press`. The file picker is a real file input, which on a phone opens the camera roll, files and cloud storage. "You can also drop a file here" shows only where there is a mouse (`hover: hover` and `pointer: fine`). |
+| `break-ui` | Tried: a 180-character file name (it cuts with an ellipsis and the full name is in a tooltip), a wrong type, an empty file, 5 MB plus one byte, a dropped connection, cancel mid-send, and replace while a CV exists (unit tests and the Playwright run). |
+| `review-animations` | Reviewed the finished motion against the ten standards. Checked by reading the code, not on a device. The squeeze is a separate `.press` class used on the CV card only, so the shared Button and the finished screens are unchanged. Reduced motion drops the squeeze and keeps the colour change and the fade. |
+
+Not used for this card: `animate-expo`, `write-swift`, `ask-sonner`, `pick-ui-library`, `prototype`,
+`improve-animations`, `find-animation-opportunities`, `remove-animations`,
+`animation-performance`, `animation-vocabulary`.
 
 ## How it should feel
 
@@ -64,4 +79,5 @@ To rebrand, edit that file. The wordmark is the text "Lily" in `components/layou
 
 ## Components so far
 
-Button (primary, secondary, quiet), TextField, Card, Toast, public layout, signed-in layout.
+Button (primary, secondary, quiet), TextField, Card, Toast, public layout, signed-in layout,
+CV card (profile page).

@@ -26,6 +26,7 @@ const blank: SeekerProfile = {
   experience: [],
   education: [],
   completeness: 5,
+  cv: null,
 };
 
 function renderEditor(profile: SeekerProfile = blank) {

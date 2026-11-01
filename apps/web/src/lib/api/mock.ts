@@ -1,4 +1,4 @@
-import { FIELD_LIMITS, PROFILE_LIMITS } from "./types";
+import { CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS } from "./types";
 import type { ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
 import type { FetchLike } from "./client";
 
@@ -63,9 +63,9 @@ const EMPTY_PROFILE: SeekerProfileInput = {
 
 /**
  * Same points as the contract: headline 10, summary 15, location 10, expected pay 5, a skill 20,
- * a job 20, education 10, CV 10. There is no CV upload yet, so the most you can reach is 90.
+ * a job 20, education 10, CV 10 (only while a confirmed CV exists).
  */
-export function mockCompleteness(p: SeekerProfileInput): number {
+export function mockCompleteness(p: SeekerProfileInput, hasCv = false): number {
   let score = 0;
   if (p.headline.trim()) score += 10;
   if (p.summary.trim()) score += 15;
@@ -74,6 +74,7 @@ export function mockCompleteness(p: SeekerProfileInput): number {
   if (p.skills.length > 0) score += 20;
   if (p.experience.length > 0) score += 20;
   if (p.education.length > 0) score += 10;
+  if (hasCv) score += 10;
   return score;
 }
 
@@ -86,7 +87,7 @@ function checkProfile(body: Record<string, unknown>): Record<string, string> {
   const fields: Record<string, string> = {};
   const L = FIELD_LIMITS;
 
-  const knownKeys = ["headline", "summary", "location", "expected_salary", "availability", "skills", "experience", "education", "completeness"];
+  const knownKeys = ["headline", "summary", "location", "expected_salary", "availability", "skills", "experience", "education", "completeness", "cv"];
   for (const key of Object.keys(body)) {
     if (!knownKeys.includes(key)) fields[key] = "This field is not allowed.";
   }
@@ -201,6 +202,27 @@ const RESEND_LIMIT_PER_HOUR = 3;
 const HOUR_MS = 60 * 60 * 1000;
 const BAD_TOKEN = "This link is invalid or has expired.";
 
+const MOCK_UPLOAD_PREFIX = "mock-upload://cv/";
+/** A tiny PDF in /public that the mock "download" opens. It is the only file the mock serves. */
+export const MOCK_DOWNLOAD_URL = "/mock/sample-cv.pdf";
+const CV_UPLOADS_PER_HOUR = 10;
+const CV_TYPE_VALUES: string[] = Object.values(CV_TYPES);
+
+type PendingUpload = {
+  userId: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  /** Set once the mock "storage" has received a matching PUT. */
+  received: { size: number; contentType: string } | null;
+};
+
+/** Folders and control characters are dropped. Only a display name. */
+function displayName(raw: unknown): string {
+  const last = String(raw ?? "").replace(/\\/g, "/").split("/").pop() ?? "";
+  return last.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+}
+
 /** The mock backend must never run against the real one. */
 function assertMockMode() {
   if (process.env.NEXT_PUBLIC_API_MODE === "live") {
@@ -213,6 +235,9 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
   const users = () => store.loadUsers() ?? SEED;
   const resetAsks = new Map<string, number[]>();
   const resendAsks = new Map<string, number[]>();
+  const cvAsks = new Map<string, number[]>();
+  // The fake storage: only what the contract needs to check. File bytes are never kept.
+  const pendingUploads = new Map<string, PendingUpload>();
 
   function currentUser(): StoredUser | null {
     const id = store.getSession();
@@ -319,11 +344,116 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
     return json(200, { status: "password_changed" });
   }
 
+  /** What R2 does with the PUT: refuse it unless the type and exact size match what was asked. */
+  function storePut(url: string, headers: Headers, payload: BodyInit | null | undefined): Response {
+    const pending = pendingUploads.get(url.slice(MOCK_UPLOAD_PREFIX.length));
+    const size = payload instanceof Blob ? payload.size : -1;
+    if (!pending || headers.get("Content-Type") !== pending.contentType || size !== pending.size) {
+      return new Response(null, { status: 403 });
+    }
+    pending.received = { size, contentType: pending.contentType };
+    return new Response(null, { status: 200 });
+  }
+
+  function cvUploadUrl(user: StoredUser, body: Record<string, unknown>): Response {
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(body)) {
+      if (!["filename", "content_type", "size"].includes(key)) {
+        fields[key] = "This field is not allowed.";
+      }
+    }
+    const filename = displayName(body.filename);
+    if (!filename) fields.filename = "Give the file a name.";
+    else if (filename.length > 200) {
+      fields.filename = "The file name is too long (200 characters at most).";
+    }
+    if (typeof body.content_type !== "string" || !CV_TYPE_VALUES.includes(body.content_type)) {
+      fields.content_type = "Only PDF and Word (.docx) files are allowed.";
+    }
+    const size = body.size;
+    if (typeof size !== "number" || !Number.isInteger(size)) fields.size = "Enter the size in bytes.";
+    else if (size < 1) fields.size = "The file is empty.";
+    else if (size > CV_MAX_BYTES) fields.size = "The file must be 5 MB or smaller.";
+    if (Object.keys(fields).length > 0) {
+      return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+    }
+
+    const recent = (cvAsks.get(user.id) ?? []).filter((time) => now() - time < HOUR_MS);
+    if (recent.length >= CV_UPLOADS_PER_HOUR) {
+      return fail(429, "rate_limited", "Too many attempts. Try again later.");
+    }
+    cvAsks.set(user.id, [...recent, now()]);
+
+    // A new link replaces any earlier unconfirmed upload.
+    for (const [id, item] of pendingUploads) if (item.userId === user.id) pendingUploads.delete(id);
+    const id = crypto.randomUUID();
+    pendingUploads.set(id, {
+      userId: user.id,
+      filename,
+      contentType: body.content_type as string,
+      size: size as number,
+      received: null,
+    });
+    return json(200, {
+      upload_url: `${MOCK_UPLOAD_PREFIX}${id}`,
+      method: "PUT",
+      headers: { "Content-Type": body.content_type },
+      expires_in: 600,
+    });
+  }
+
+  function cvConfirm(user: StoredUser): Response {
+    const entry = [...pendingUploads].find(([, item]) => item.userId === user.id);
+    if (!entry) {
+      return fail(422, "validation_error", "Please fix the highlighted fields.", {
+        file: "There is no upload waiting. Choose your file again.",
+      });
+    }
+    const [id, pending] = entry;
+    if (!pending.received) {
+      return fail(422, "validation_error", "Please fix the highlighted fields.", {
+        file: "We could not find your file yet. Upload it and try again.",
+      });
+    }
+    pendingUploads.delete(id);
+    const profiles = store.loadProfiles();
+    const current = profiles[user.id] ?? { ...EMPTY_PROFILE, completeness: 0, cv: null };
+    const next: SeekerProfile = {
+      ...current,
+      cv: {
+        filename: pending.filename,
+        size: pending.received.size,
+        uploaded_at: new Date(now()).toISOString(),
+      },
+    };
+    next.completeness = mockCompleteness(next, true);
+    store.saveProfiles({ ...profiles, [user.id]: next });
+    return json(200, next);
+  }
+
+  function cvDelete(user: StoredUser): Response {
+    for (const [id, item] of pendingUploads) if (item.userId === user.id) pendingUploads.delete(id);
+    const profiles = store.loadProfiles();
+    const current = profiles[user.id];
+    if (current?.cv) {
+      const next: SeekerProfile = { ...current, cv: null };
+      next.completeness = mockCompleteness(next, false);
+      store.saveProfiles({ ...profiles, [user.id]: next });
+    }
+    return new Response(null, { status: 204 });
+  }
+
   return async (input, init = {}) => {
     const method = (init.method ?? "GET").toUpperCase();
     const path = input.replace(/^\/api/, "");
     const headers = new Headers(init.headers);
-    const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    const body =
+      typeof init.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+
+    // The fake storage takes the PUT itself. Like the real one it has no cookie and no CSRF.
+    if (method === "PUT" && input.startsWith(MOCK_UPLOAD_PREFIX)) {
+      return storePut(input, headers, init.body);
+    }
 
     if (method === "POST" && path === "/auth/signup") return signup(body);
     if (method === "POST" && path === "/auth/login") return login(body);
@@ -348,6 +478,18 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       return json(202, { status: "accepted" });
     }
 
+    if (path.startsWith("/seekers/me/cv")) {
+      if (user.role !== "seeker") return fail(403, "forbidden", "Only job seekers can use this.");
+      if (method === "POST" && path === "/seekers/me/cv/upload-url") return cvUploadUrl(user, body);
+      if (method === "POST" && path === "/seekers/me/cv/confirm") return cvConfirm(user);
+      if (method === "GET" && path === "/seekers/me/cv/download-url") {
+        const cv = store.loadProfiles()[user.id]?.cv;
+        if (!cv) return fail(404, "not_found", "You have not uploaded a CV.");
+        return json(200, { download_url: MOCK_DOWNLOAD_URL, expires_in: 300 });
+      }
+      if (method === "DELETE" && path === "/seekers/me/cv") return cvDelete(user);
+    }
+
     if (path === "/seekers/me") {
       if (user.role !== "seeker") {
         return fail(403, "forbidden", "Only job seekers can use this.");
@@ -355,7 +497,9 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       const profiles = store.loadProfiles();
       if (method === "GET") {
         const saved = profiles[user.id];
-        return json(200, saved ?? { ...EMPTY_PROFILE, completeness: mockCompleteness(EMPTY_PROFILE) });
+        // Profiles saved before the CV existed have no `cv` key.
+        if (saved) return json(200, { ...saved, cv: saved.cv ?? null });
+        return json(200, { ...EMPTY_PROFILE, completeness: 0, cv: null });
       }
       if (method === "PUT") {
         const fields = checkProfile(body);
@@ -385,8 +529,10 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
             end: item.end ?? null,
           })),
           completeness: 0,
+          // Neither completeness nor cv can be set here: the CV only changes through the CV calls.
+          cv: profiles[user.id]?.cv ?? null,
         };
-        built.completeness = mockCompleteness(built);
+        built.completeness = mockCompleteness(built, built.cv !== null);
         const saved = sortProfile(built);
         store.saveProfiles({ ...profiles, [user.id]: saved });
         return json(200, saved);

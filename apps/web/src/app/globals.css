@@ -35,3 +35,23 @@
 .rise-in {
   animation: rise-in var(--motion-duration) var(--ease-calm) both;
 }
+
+/* A quick, small squeeze while a control is held down, so a tap feels received. */
+.press {
+  transition:
+    transform var(--motion-press) var(--ease-press),
+    background-color var(--motion-duration) var(--ease-calm);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Less motion means gentler, not none: the colour change stays, the squeeze goes. */
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+}

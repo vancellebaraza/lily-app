@@ -138,3 +138,36 @@ pages with no violations. The run also checks the no-referrer header.
   an hour per user.
 - Tests: 6 notice tests (send, countdown, no double send, 429, other error, no mention of
   "already") and 3 mock/client tests.
+
+### Item 2 — CV upload (done)
+
+Where: a "Your CV" card at the top of `/seeker/profile`, under the completeness meter. It saves on
+its own and does not wait for "Save profile".
+
+- **Flow** (follows `docs/api-contract.md`): ask `POST /seekers/me/cv/upload-url`, send the file
+  with a `PUT` to the link using exactly the headers it returned, then `POST /seekers/me/cv/confirm`.
+  The confirm answer is the whole profile, so the card and the meter update from it.
+- **Checks before sending:** PDF or Word (.docx) only, not empty, 5 MB at most. Phones that give no
+  file type are judged by the file ending. The server checks again and its message is shown if it
+  disagrees.
+- **States:** no CV, getting ready, uploading with a progress bar and Cancel, saving, saved (name,
+  kind, size, date added), and errors. Replace, Download and Remove show once there is a CV.
+  Remove asks first. Cancel aborts the send and never confirms.
+- **Errors:** field errors from the server (`file`, `content_type`, `size`, `filename`) are shown in
+  plain words. A dropped connection or an expired link offers Try again with the same file and a
+  fresh link. A 429 says to wait a while.
+- **Real mode:** the `PUT` is an `XMLHttpRequest` (fetch cannot report progress) with no cookies
+  and no CSRF header, since the link carries its own permission. The link is used once and is
+  never stored or logged. The file is held in page memory only.
+- **Mock mode:** the mock follows the contract, including the 403 a real bucket gives when the
+  type or the byte count differs, 422s, 429 after 10 links an hour, and the CV part of the score.
+  Its "download" opens a one-line sample PDF in `public/mock/`. The mock sends the file to a
+  pretend `mock-upload://` link, so nothing leaves the machine.
+- **Meter:** the hint now asks for the CV, and the 90-point ceiling from slice 2 is gone.
+- Saving the profile never sends `cv` or `completeness`. The mock keeps the CV across saves.
+- **Tests:** helper checks, 12 mock-contract tests, 12 card tests (upload, progress, wrong type,
+  too big, 422, 429, retry, cancel, long file name, download, remove, keep). Playwright: upload,
+  reload, replace and remove on a phone-size screen, with an accessibility scan.
+- **Not checked:** live mode against the real backend and a real R2 bucket. See
+  `CONTRACT-ISSUES.md` for the browser-to-storage questions. Drag and drop was written but only
+  tried in unit tests, not by hand. Motion was not judged on a real phone.

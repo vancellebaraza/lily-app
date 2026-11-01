@@ -16,6 +16,7 @@ const BLANK: SeekerProfile = {
   experience: [],
   education: [],
   completeness: 0,
+  cv: null,
 };
 
 /** Loads the seeker's profile. The cache lives in memory only. A new seeker with no profile yet gets a blank one. */

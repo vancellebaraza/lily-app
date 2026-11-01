@@ -43,9 +43,9 @@ test("a seeker fills in the profile, saves it, reloads and sees it again", async
   await expect(page.getByText("You have unsaved changes.")).toBeVisible();
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
-  // 90 is the most possible until CV upload exists.
+  // Everything but the CV is filled in, which is worth 90.
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "90");
-  await expect(page.getByText(/A CV will add the last points/)).toBeVisible();
+  await expect(page.getByText("Add your CV to raise this.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel("Headline")).toHaveValue("Electrician with 5 years’ experience");

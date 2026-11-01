@@ -72,8 +72,31 @@ export type SeekerProfileInput = {
   education: Education[];
 };
 
-/** What the server sends back. `completeness` is worked out by the server and is read only. */
-export type SeekerProfile = SeekerProfileInput & { completeness: number };
+/** The confirmed CV. `uploaded_at` is an ISO 8601 time in UTC. */
+export type Cv = { filename: string; size: number; uploaded_at: string };
+
+/**
+ * What the server sends back. `completeness` and `cv` are read only: saving the profile never
+ * sends them, and the CV is changed only through the CV calls.
+ */
+export type SeekerProfile = SeekerProfileInput & { completeness: number; cv: Cv | null };
+
+export const CV_TYPES = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+} as const;
+/** 5 MB, as the contract says. */
+export const CV_MAX_BYTES = 5 * 1024 * 1024;
+
+export type CvUploadRequest = { filename: string; content_type: string; size: number };
+/** Where and how to send the file. Used once; never stored or logged. */
+export type CvUploadTicket = {
+  upload_url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+  expires_in: number;
+};
+export type CvDownload = { download_url: string; expires_in: number };
 
 export const PROFILE_LIMITS = { skills: 30, experience: 20, education: 10 } as const;
 

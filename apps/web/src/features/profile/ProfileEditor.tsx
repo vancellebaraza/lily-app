@@ -21,6 +21,7 @@ import {
   toInput,
   type ProfileFormValues,
 } from "./schema";
+import { CvCard } from "./CvCard";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
 const availabilityOptions = [
@@ -147,6 +148,15 @@ export function ProfileEditor({ profile }: { profile: SeekerProfile }) {
 
   useUnsavedChanges(isDirty);
 
+  // The CV saves on its own. Take only the CV and the score from the answer, so anything typed
+  // in the form but not saved yet is left alone.
+  function onCvChange(next: SeekerProfile) {
+    setSaved((current) => ({ ...current, cv: next.cv, completeness: next.completeness }));
+    queryClient.setQueryData<SeekerProfile>(PROFILE_QUERY_KEY, (current) =>
+      current ? { ...current, cv: next.cv, completeness: next.completeness } : next,
+    );
+  }
+
   function focusAfterRemove(id: string) {
     window.setTimeout(() => document.getElementById(id)?.focus(), 0);
   }
@@ -172,6 +182,8 @@ export function ProfileEditor({ profile }: { profile: SeekerProfile }) {
       </div>
 
       <Meter profile={saved} />
+
+      <CvCard cv={saved.cv} onChange={onCvChange} />
 
       {formError ? (
         <p role="alert" className="rounded-control bg-danger-tint p-4 text-small text-danger">

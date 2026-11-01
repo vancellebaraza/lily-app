@@ -52,4 +52,23 @@ Answered after that (checked against `docs/api-contract.md` on `main`, which mat
 5. **CSRF header on public routes.** Resolved: harmless. The backend ignores it on login, signup,
    verify-email, reset-request and reset.
 
-Nothing open.
+## Slice 3, CV upload
+
+Read from `docs/api-contract.md` on `origin/backend` (commit `180f9a4`). Nothing in the contract is
+wrong. These are gaps in what it says, found while building the card. The app works around each.
+
+1. **Browser access to storage (open).** The `PUT` goes from the browser straight to R2. That only
+   works if the bucket's CORS rules allow the web origin, the `PUT` method and the `Content-Type`
+   header. The contract does not say so. Mock mode cannot show this. Worth checking before the
+   first live run.
+2. **Storage errors (open).** The contract says storage "refuses" a wrong type or size but not with
+   which status. The app treats 403 as "the link ran out" and every other failure as "the upload
+   did not finish", and offers Try again with a fresh link either way.
+3. **Download link (open).** Not stated whether the link forces a download or shows the file in the
+   browser. The app opens it in a new tab and lets the browser decide.
+4. **`uploaded_at` format (assumed).** The example does not show one. The app reads it as an ISO 8601
+   time and shows only the date. An unreadable value shows no date instead of an error.
+5. **Which field a confirm error names (answered by the file).** `fields.file`. The card shows that
+   message, and falls back to the top-level message.
+
+Nothing else open.

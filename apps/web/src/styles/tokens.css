@@ -63,10 +63,12 @@
   --container-page: 60rem; /* signed-in pages */
 
   --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for press feedback */
 }
 
 :root {
   --motion-duration: 180ms;
+  --motion-press: 140ms;
   --focus-ring: 3px solid var(--color-accent);
 }
 

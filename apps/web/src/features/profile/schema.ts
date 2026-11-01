@@ -138,9 +138,8 @@ export function improveHint(profile: SeekerProfile): string {
   if (profile.experience.length === 0) missing.push("your work experience");
   if (profile.education.length === 0) missing.push("your education");
   if (profile.expected_salary == null) missing.push("the pay you expect");
-  if (missing.length === 0) {
-    return "Your details are filled in. A CV will add the last points once you can upload one.";
-  }
+  if (!profile.cv) missing.push("your CV");
+  if (missing.length === 0) return "Your details are filled in.";
   const list =
     missing.length === 1
       ? missing[0]

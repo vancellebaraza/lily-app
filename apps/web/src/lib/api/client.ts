@@ -1,5 +1,8 @@
 import type {
   AuthResponse,
+  CvDownload,
+  CvUploadRequest,
+  CvUploadTicket,
   ErrorBody,
   ErrorCode,
   LoginInput,
@@ -115,6 +118,14 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),
+    /** Step 1 of a CV upload: ask where to send the file. */
+    requestCvUpload: (input: CvUploadRequest) =>
+      request<CvUploadTicket>("POST", "/seekers/me/cv/upload-url", input),
+    /** Step 3: tell the server the file is uploaded. Returns the whole profile. */
+    confirmCv: () => request<SeekerProfile>("POST", "/seekers/me/cv/confirm"),
+    cvDownloadUrl: () => request<CvDownload>("GET", "/seekers/me/cv/download-url"),
+    /** 204 when done, also when there was no CV. */
+    deleteCv: () => request<void>("DELETE", "/seekers/me/cv"),
     /** Forget the CSRF token without calling the server, for when the server ended the session. */
     forgetSession() {
       csrfToken = null;
