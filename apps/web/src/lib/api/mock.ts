@@ -1,4 +1,4 @@
-import { PROFILE_LIMITS } from "./types";
+import { FIELD_LIMITS, PROFILE_LIMITS } from "./types";
 import type { ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
 import type { FetchLike } from "./client";
 
@@ -61,30 +61,50 @@ const EMPTY_PROFILE: SeekerProfileInput = {
   education: [],
 };
 
-/** A simple score: 15 headline, 15 summary, 10 location, 20 skills, 20 experience, 10 education, 5 salary, 5 availability. */
+/**
+ * Same points as the contract: headline 10, summary 15, location 10, expected pay 5, a skill 20,
+ * a job 20, education 10, CV 10. There is no CV upload yet, so the most you can reach is 90.
+ */
 export function mockCompleteness(p: SeekerProfileInput): number {
-  let score = 5; // availability always has a value
-  if (p.headline.trim()) score += 15;
+  let score = 0;
+  if (p.headline.trim()) score += 10;
   if (p.summary.trim()) score += 15;
   if (p.location.trim()) score += 10;
+  if (p.expected_salary != null) score += 5;
   if (p.skills.length > 0) score += 20;
   if (p.experience.length > 0) score += 20;
   if (p.education.length > 0) score += 10;
-  if (p.expected_salary != null) score += 5;
   return score;
 }
 
 const isIsoDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
+const tooLong = (max: number) => `Use ${max} characters or fewer.`;
+
 function checkProfile(body: Record<string, unknown>): Record<string, string> {
   const fields: Record<string, string> = {};
-  for (const key of ["headline", "summary", "location"]) {
-    if (typeof body[key] !== "string") fields[key] = "This is required.";
+  const L = FIELD_LIMITS;
+
+  const knownKeys = ["headline", "summary", "location", "expected_salary", "availability", "skills", "experience", "education", "completeness"];
+  for (const key of Object.keys(body)) {
+    if (!knownKeys.includes(key)) fields[key] = "This field is not allowed.";
   }
+
+  const text = (key: "headline" | "summary" | "location", max: number) => {
+    const value = body[key];
+    if (typeof value !== "string") fields[key] = "This is required.";
+    else if (value.length > max) fields[key] = tooLong(max);
+  };
+  text("headline", L.headline);
+  text("summary", L.summary);
+  text("location", L.location);
+
   const salary = body.expected_salary;
-  if (salary != null && (!Number.isInteger(salary) || (salary as number) < 0)) {
-    fields.expected_salary = "Enter a whole number of shillings.";
+  if (salary !== null && salary !== undefined) {
+    if (!Number.isInteger(salary) || (salary as number) < 0 || (salary as number) > L.salaryMax) {
+      fields.expected_salary = "Enter a whole number of shillings from 0 to 10,000,000.";
+    }
   }
   if (!["now", "1_month", "3_months"].includes(String(body.availability))) {
     fields.availability = "Choose when you can start.";
@@ -101,30 +121,65 @@ function checkProfile(body: Record<string, unknown>): Record<string, string> {
     }
     return value as Record<string, unknown>[];
   };
-
-  list("skills").forEach((row, i) => {
-    if (!String(row?.name ?? "").trim()) fields[`skills.${i}.name`] = "Enter a skill.";
-    const years = row?.years;
-    if (!Number.isInteger(years) || (years as number) < 0 || (years as number) > 60) {
-      fields[`skills.${i}.years`] = "Enter years from 0 to 60.";
-    }
-  });
-  const checkDates = (key: "experience" | "education", row: Record<string, unknown>, i: number) => {
-    if (!isIsoDate(row?.start)) fields[`${key}.${i}.start`] = "Enter a start date.";
-    else if (row.end != null && (!isIsoDate(row.end) || row.end < row.start)) {
-      fields[`${key}.${i}.end`] = "The end date must be after the start.";
+  const required = (key: string, value: unknown, max: number, message: string) => {
+    const trimmed = String(value ?? "").trim();
+    if (!trimmed) fields[key] = message;
+    else if (trimmed.length > max) fields[key] = tooLong(max);
+  };
+  const dates = (key: "experience" | "education", row: Record<string, unknown>, i: number, startRequired: boolean) => {
+    const start = row?.start;
+    const end = row?.end;
+    if (start == null) {
+      if (startRequired) fields[`${key}.${i}.start`] = "Enter a start date.";
+    } else if (!isIsoDate(start)) fields[`${key}.${i}.start`] = "Enter a valid date.";
+    if (end != null) {
+      if (!isIsoDate(end)) fields[`${key}.${i}.end`] = "Enter a valid date.";
+      else if (isIsoDate(start) && end < start) {
+        fields[`${key}.${i}.end`] = "The end date must be after the start.";
+      }
     }
   };
+
+  const seen = new Set<string>();
+  list("skills").forEach((row, i) => {
+    required(`skills.${i}.name`, row?.name, L.skillName, "Enter a skill.");
+    const name = String(row?.name ?? "").trim().toLowerCase();
+    if (name && seen.has(name)) fields[`skills.${i}.name`] = "You already added this skill.";
+    seen.add(name);
+    const years = row?.years;
+    const validYears =
+      typeof years === "number" &&
+      years >= 0 &&
+      years <= L.yearsMax &&
+      Math.abs(years * 10 - Math.round(years * 10)) < 1e-9;
+    if (!validYears) fields[`skills.${i}.years`] = "Enter years from 0 to 60, with at most one decimal.";
+  });
   list("experience").forEach((row, i) => {
-    if (!String(row?.company ?? "").trim()) fields[`experience.${i}.company`] = "Enter the company.";
-    if (!String(row?.title ?? "").trim()) fields[`experience.${i}.title`] = "Enter the job title.";
-    checkDates("experience", row, i);
+    required(`experience.${i}.company`, row?.company, L.company, "Enter the company.");
+    required(`experience.${i}.title`, row?.title, L.title, "Enter the job title.");
+    if (String(row?.description ?? "").length > L.description) {
+      fields[`experience.${i}.description`] = tooLong(L.description);
+    }
+    dates("experience", row, i, true);
   });
   list("education").forEach((row, i) => {
-    if (!String(row?.school ?? "").trim()) fields[`education.${i}.school`] = "Enter the school.";
-    checkDates("education", row, i);
+    required(`education.${i}.school`, row?.school, L.school, "Enter the school.");
+    required(`education.${i}.qualification`, row?.qualification, L.qualification, "Enter the qualification.");
+    dates("education", row, i, false);
   });
   return fields;
+}
+
+/** Skills by years (highest first) then name; jobs and education newest start first. */
+function sortProfile(profile: SeekerProfile): SeekerProfile {
+  const newestFirst = <T extends { start: string | null }>(rows: T[]) =>
+    [...rows].sort((x, y) => (y.start ?? "").localeCompare(x.start ?? ""));
+  return {
+    ...profile,
+    skills: [...profile.skills].sort((x, y) => y.years - x.years || x.name.localeCompare(y.name)),
+    experience: newestFirst(profile.experience),
+    education: newestFirst(profile.education),
+  };
 }
 
 const csrfFor = (userId: string) => `mock-csrf-${userId}`;
@@ -289,29 +344,30 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
         }
         // Keep only the contract keys. Completeness is read only and always worked out here.
         const input = body as unknown as SeekerProfileInput;
-        const saved: SeekerProfile = {
-          headline: input.headline,
-          summary: input.summary,
-          location: input.location,
+        const built: SeekerProfile = {
+          headline: input.headline.trim(),
+          summary: input.summary.trim(),
+          location: input.location.trim(),
           expected_salary: input.expected_salary ?? null,
           availability: input.availability,
-          skills: input.skills.map((skill) => ({ name: skill.name.trim(), years: skill.years })),
+          skills: input.skills.map((skill) => ({ name: skill.name.trim().toLowerCase(), years: skill.years })),
           experience: input.experience.map((job) => ({
-            company: job.company,
-            title: job.title,
+            company: job.company.trim(),
+            title: job.title.trim(),
             start: job.start,
             end: job.end ?? null,
             description: job.description ?? "",
           })),
           education: input.education.map((item) => ({
-            school: item.school,
-            qualification: item.qualification ?? "",
-            start: item.start,
+            school: item.school.trim(),
+            qualification: item.qualification.trim(),
+            start: item.start ?? null,
             end: item.end ?? null,
           })),
           completeness: 0,
         };
-        saved.completeness = mockCompleteness(saved);
+        built.completeness = mockCompleteness(built);
+        const saved = sortProfile(built);
         store.saveProfiles({ ...profiles, [user.id]: saved });
         return json(200, saved);
       }

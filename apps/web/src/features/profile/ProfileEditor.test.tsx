@@ -73,7 +73,7 @@ describe("ProfileEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add a skill" }));
     await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
     expect(await screen.findByText("Enter a skill.")).toBeInTheDocument();
-    expect(screen.getByText("Enter years from 0 to 60.")).toBeInTheDocument();
+    expect(screen.getByText(/^Enter years from 0 to 60/)).toBeInTheDocument();
     expect(saveSeekerProfile).not.toHaveBeenCalled();
   });
 

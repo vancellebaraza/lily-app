@@ -50,14 +50,17 @@ describe("mock: seeker profile", () => {
     const api = await seekerApi();
     const profile = await api.getSeekerProfile();
     expect(profile.skills).toEqual([]);
-    expect(profile.completeness).toBe(5);
+    expect(profile.completeness).toBe(0);
+    expect(profile.availability).toBe("now");
+    expect(profile.expected_salary).toBeNull();
   });
 
   it("saves the whole profile, returns it with a server-made completeness, and reads it back", async () => {
     const api = await seekerApi();
     const saved = await api.saveSeekerProfile(fullProfile);
-    expect(saved.completeness).toBe(100);
-    expect(saved.skills).toEqual([{ name: "Wiring", years: 5 }]);
+    // Everything filled in is 90: the last 10 points are for a CV, which cannot be uploaded yet.
+    expect(saved.completeness).toBe(90);
+    expect(saved.skills).toEqual([{ name: "wiring", years: 5 }]);
     await expect(api.getSeekerProfile()).resolves.toEqual(saved);
   });
 
@@ -66,7 +69,7 @@ describe("mock: seeker profile", () => {
     const sneaky = { ...fullProfile, completeness: 100, headline: "", summary: "", location: "" };
     const saved = await api.saveSeekerProfile(sneaky as SeekerProfileInput);
     expect(saved.completeness).toBe(mockCompleteness({ ...fullProfile, headline: "", summary: "", location: "" }));
-    expect(saved.completeness).toBeLessThan(100);
+    expect(saved.completeness).toBeLessThan(90);
   });
 
   it("replaces the whole profile on each save", async () => {
@@ -120,5 +123,82 @@ describe("mock: seeker profile", () => {
     await api.login({ email: "seeker@lily.test", password: DEMO_PASSWORD });
     const response = await fetchLike("/api/seekers/me", { method: "PUT", body: JSON.stringify(fullProfile) });
     expect(response.status).toBe(403);
+  });
+
+  it("scores the same points as the contract", () => {
+    expect(mockCompleteness({ ...fullProfile, headline: "", expected_salary: null })).toBe(75);
+    expect(
+      mockCompleteness({ ...fullProfile, skills: [], experience: [], education: [], summary: "" }),
+    ).toBe(25);
+  });
+
+  it("takes decimal years with one decimal place, and nothing finer", async () => {
+    const api = await seekerApi();
+    const saved = await api.saveSeekerProfile({ ...fullProfile, skills: [{ name: "Wiring", years: 2.5 }] });
+    expect(saved.skills[0].years).toBe(2.5);
+    await expect(
+      api.saveSeekerProfile({ ...fullProfile, skills: [{ name: "Wiring", years: 2.55 }] }),
+    ).rejects.toMatchObject({ fields: { "skills.0.years": expect.any(String) } });
+  });
+
+  it("lower-cases skill names, refuses repeats, and sorts like the server", async () => {
+    const api = await seekerApi();
+    const error = await api
+      .saveSeekerProfile({
+        ...fullProfile,
+        skills: [
+          { name: "Wiring", years: 1 },
+          { name: " wiring ", years: 2 },
+        ],
+      })
+      .catch((e) => e);
+    expect(error.fields).toEqual({ "skills.1.name": "You already added this skill." });
+
+    const saved = await api.saveSeekerProfile({
+      ...fullProfile,
+      skills: [
+        { name: "Plumbing", years: 1 },
+        { name: "Wiring", years: 6 },
+      ],
+      experience: [
+        { company: "Old", title: "A", start: "2010-01-01", end: "2011-01-01", description: "" },
+        { company: "New", title: "B", start: "2022-01-01", end: null, description: "" },
+      ],
+    });
+    expect(saved.skills.map((s) => s.name)).toEqual(["wiring", "plumbing"]);
+    expect(saved.experience.map((e) => e.company)).toEqual(["New", "Old"]);
+  });
+
+  it("needs a qualification but lets education dates be empty", async () => {
+    const api = await seekerApi();
+    await expect(
+      api.saveSeekerProfile({
+        ...fullProfile,
+        education: [{ school: "Poly", qualification: "", start: null, end: null }],
+      }),
+    ).rejects.toMatchObject({ fields: { "education.0.qualification": expect.any(String) } });
+    await expect(
+      api.saveSeekerProfile({
+        ...fullProfile,
+        education: [{ school: "Poly", qualification: "Diploma", start: null, end: null }],
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("refuses unknown fields such as email or phone, and text that is too long", async () => {
+    const api = await seekerApi();
+    const error = await api
+      .saveSeekerProfile({ ...fullProfile, email: "a@b.co", headline: "x".repeat(201) } as SeekerProfileInput)
+      .catch((e) => e);
+    expect(error.status).toBe(422);
+    expect(error.fields).toMatchObject({ email: expect.any(String), headline: expect.any(String) });
+  });
+
+  it("keeps expected pay between 0 and 10,000,000", async () => {
+    const api = await seekerApi();
+    await expect(api.saveSeekerProfile({ ...fullProfile, expected_salary: 10_000_001 })).rejects.toMatchObject({
+      fields: { expected_salary: expect.any(String) },
+    });
+    await expect(api.saveSeekerProfile({ ...fullProfile, expected_salary: 0 })).resolves.toBeDefined();
   });
 });

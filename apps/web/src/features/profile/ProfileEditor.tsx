@@ -227,7 +227,7 @@ export function ProfileEditor({ profile }: { profile: SeekerProfile }) {
               <TextField label="Skill" error={errors.skills?.[index]?.name?.message} {...register(`skills.${index}.name`)} />
               <TextField
                 label="Years"
-                inputMode="numeric"
+                inputMode="decimal"
                 error={errors.skills?.[index]?.years?.message}
                 {...register(`skills.${index}.years`)}
               />
@@ -294,11 +294,11 @@ export function ProfileEditor({ profile }: { profile: SeekerProfile }) {
             <TextField label="School" error={errors.education?.[index]?.school?.message} {...register(`education.${index}.school`)} />
             <TextField label="Qualification" error={errors.education?.[index]?.qualification?.message} {...register(`education.${index}.qualification`)} />
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-              <TextField label="Start date" type="date" error={errors.education?.[index]?.start?.message} {...register(`education.${index}.start`)} />
+              <TextField label="Start date" type="date" hint="Optional" error={errors.education?.[index]?.start?.message} {...register(`education.${index}.start`)} />
               <TextField
                 label="End date"
                 type="date"
-                hint="Leave empty if you are still studying"
+                hint="Optional. Leave empty if you are still studying"
                 error={errors.education?.[index]?.end?.message}
                 {...register(`education.${index}.end`)}
               />

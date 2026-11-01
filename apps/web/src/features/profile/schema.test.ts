@@ -10,7 +10,7 @@ const good: ProfileFormValues = {
   availability: "now",
   skills: [{ name: "Wiring", years: "5" }],
   experience: [{ company: "Bright", title: "Electrician", start: "2020-01-01", end: "", description: "" }],
-  education: [{ school: "Poly", qualification: "", start: "2015-01-01", end: "2017-01-01" }],
+  education: [{ school: "Poly", qualification: "Diploma", start: "2015-01-01", end: "2017-01-01" }],
 };
 
 function messages(values: unknown) {
@@ -41,21 +41,52 @@ describe("profileSchema", () => {
       education: [{ school: "", qualification: "", start: "", end: "" }],
     });
     expect(found["skills.0.name"]).toBe("Enter a skill.");
-    expect(found["skills.0.years"]).toBe("Enter years from 0 to 60.");
+    expect(found["skills.0.years"]).toBe("Enter years from 0 to 60, with at most one decimal.");
     expect(found["experience.0.company"]).toBe("Enter the company.");
     expect(found["experience.0.start"]).toBe("Choose a date.");
     expect(found["education.0.school"]).toBe("Enter the school.");
+    expect(found["education.0.qualification"]).toBe("Enter the qualification.");
   });
 
-  it("keeps years between 0 and 60", () => {
-    expect(messages({ ...good, skills: [{ name: "x", years: "61" }] })["skills.0.years"]).toBeDefined();
-    expect(messages({ ...good, skills: [{ name: "x", years: "60" }] })["skills.0.years"]).toBeUndefined();
+  it("keeps years between 0 and 60 with at most one decimal", () => {
+    const years = (value: string) => messages({ ...good, skills: [{ name: "x", years: value }] })["skills.0.years"];
+    expect(years("61")).toBeDefined();
+    expect(years("60")).toBeUndefined();
+    expect(years("2.5")).toBeUndefined();
+    expect(years("2.55")).toBeDefined();
+    expect(years("-1")).toBeDefined();
+  });
+
+  it("refuses the same skill twice, ignoring case and spaces", () => {
+    const found = messages({
+      ...good,
+      skills: [
+        { name: "Wiring", years: "1" },
+        { name: " wiring", years: "2" },
+      ],
+    });
+    expect(found["skills.1.name"]).toBe("You already added this skill.");
+    expect(found["skills.0.name"]).toBeUndefined();
+  });
+
+  it("lets education dates stay empty", () => {
+    const found = messages({ ...good, education: [{ ...good.education[0], start: "", end: "" }] });
+    expect(found["education.0.start"]).toBeUndefined();
+    expect(found["education.0.end"]).toBeUndefined();
+  });
+
+  it("stops text at the contract's lengths", () => {
+    expect(messages({ ...good, headline: "x".repeat(201) }).headline).toBe("Use 200 characters or fewer.");
+    expect(messages({ ...good, headline: "x".repeat(200) }).headline).toBeUndefined();
+    expect(messages({ ...good, summary: "x".repeat(5001) }).summary).toBeDefined();
+    expect(messages({ ...good, location: "x".repeat(101) }).location).toBeDefined();
+    expect(messages({ ...good, skills: [{ name: "x".repeat(81), years: "1" }] })["skills.0.name"]).toBeDefined();
   });
 
   it("wants whole shillings for expected pay", () => {
-    expect(messages({ ...good, expected_salary: "50000.5" }).expected_salary).toBe(
-      "Enter a whole number of shillings.",
-    );
+    expect(messages({ ...good, expected_salary: "50000.5" }).expected_salary).toContain("whole number");
+    expect(messages({ ...good, expected_salary: "10000001" }).expected_salary).toBeDefined();
+    expect(messages({ ...good, expected_salary: "10000000" }).expected_salary).toBeUndefined();
     expect(messages({ ...good, expected_salary: "50000" }).expected_salary).toBeUndefined();
   });
 
@@ -89,10 +120,15 @@ describe("toInput", () => {
     expect(input.education[0].end).toBe("2017-01-01");
   });
 
-  it("leaves expected_salary out when empty, and never sends completeness", () => {
+  it("sends expected_salary as null when empty, and never sends completeness", () => {
     const input = toInput(good);
-    expect("expected_salary" in input).toBe(false);
+    expect(input.expected_salary).toBeNull();
     expect("completeness" in input).toBe(false);
+  });
+
+  it("sends empty education dates as null", () => {
+    const input = toInput({ ...good, education: [{ ...good.education[0], start: "", end: "" }] });
+    expect(input.education[0]).toMatchObject({ start: null, end: null });
   });
 
   it("round-trips through toFormValues", () => {
@@ -106,6 +142,16 @@ describe("improveHint", () => {
 
   it("names what is missing", () => {
     expect(improveHint(base)).toBe("Add a short summary and the pay you expect to raise this.");
+  });
+
+  it("explains the last points when everything is filled in", () => {
+    const all: SeekerProfile = {
+      ...base,
+      summary: "x",
+      expected_salary: 1,
+      completeness: 90,
+    };
+    expect(improveHint(all)).toContain("A CV will add the last points");
   });
 
   it("says when it is complete", () => {

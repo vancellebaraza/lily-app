@@ -14,7 +14,7 @@ test("a seeker fills in the profile, saves it, reloads and sees it again", async
   await page.getByRole("link", { name: "Edit your profile" }).click();
   await expect(page).toHaveURL(/\/seeker\/profile$/);
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
-  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "5");
+  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
 
   await page.getByLabel("Headline").fill("Electrician with 5 years’ experience");
   await page.getByLabel("Summary").fill("I wire homes and small shops.");
@@ -33,6 +33,7 @@ test("a seeker fills in the profile, saves it, reloads and sees it again", async
 
   await page.getByRole("button", { name: "Add education" }).click();
   await page.getByLabel("School", { exact: true }).fill("Kenya Polytechnic");
+  await page.getByLabel("Qualification").fill("Diploma in Electrical Engineering");
   await page.getByLabel("Start date").last().fill("2015-01-01");
 
   // The new pages also pass an accessibility scan with every section filled in.
@@ -42,15 +43,16 @@ test("a seeker fills in the profile, saves it, reloads and sees it again", async
   await expect(page.getByText("You have unsaved changes.")).toBeVisible();
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
-  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "100");
-  await expect(page.getByText("Your profile is complete.")).toBeVisible();
+  // 90 is the most possible until CV upload exists.
+  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "90");
+  await expect(page.getByText(/A CV will add the last points/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel("Headline")).toHaveValue("Electrician with 5 years’ experience");
-  await expect(page.getByLabel("Skill", { exact: true })).toHaveValue("Wiring");
+  await expect(page.getByLabel("Skill", { exact: true })).toHaveValue("wiring");
   await expect(page.getByLabel("Company")).toHaveValue("Bright Ltd");
   await expect(page.getByLabel("School", { exact: true })).toHaveValue("Kenya Polytechnic");
-  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "90");
 });
 
 test("the verify, forgot and reset pages have no accessibility problems", async ({ page }) => {
