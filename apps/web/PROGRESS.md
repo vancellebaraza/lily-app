@@ -50,3 +50,58 @@ protected page. It also runs an axe accessibility check on the signup page with 
 
 Not checked: live mode against the real backend (not started in this slice), and screens wider
 than a phone by eye.
+
+## Slice 2 — Verification, password reset and seeker profile (done)
+
+### F1 — Email verification and password reset
+
+Built:
+- `/verify-email` reads the token, removes it from the address with `history.replaceState`, calls
+  the API once (also under React strict mode), and shows success, a bad link, or a server problem
+  with a Try again button that reuses the token held in memory.
+- `/forgot-password` always shows "If that account exists, we sent a link", and shows a friendly
+  message on 429.
+- `/reset-password` applies the 10-character rule, clears the local session, and sends the person
+  to login with a short message.
+- All three pages send `Referrer-Policy: no-referrer`. The token is never logged.
+- "Forgot your password?" link on the login page.
+- A dismissible reminder under the header when `email_verified` is false. Dismissing it is kept in
+  memory only and comes back after a reload.
+- Mock mode: any token starting with `mock-` works. See the README for how to try it.
+
+Risks I watched for: the single-use token being used twice by strict mode, a retry button that
+needs a token we had just removed from the address, and the guest-only guard bouncing a signed-in
+person who opens an email link (these pages use their own layout without the guard).
+
+### F2 — Seeker profile
+
+Built:
+- `/seeker/profile`, linked from the seeker home page. GET to load, one form, PUT to save the
+  whole profile. Nothing is cached in browser storage.
+- The server's completeness number as a meter with a plain sentence about what is missing.
+- Repeating rows for skills, jobs and education with Add and Remove buttons (44px, labelled per
+  row). Limits of 30, 20 and 10 are enforced in the form and the add button turns off at the limit.
+- API field errors, including `skills.0.name` style keys, show under the right row field. Anything
+  else shows at the top.
+- Warning before leaving with unsaved changes: the browser prompt on close or reload, and a
+  confirm box when following a link inside the app.
+- Mock mode: GET and PUT that check the role, the limits and the dates, and work out a simple
+  completeness (the client never sends one).
+
+Contract questions: see `CONTRACT-ISSUES.md` (six open for this slice).
+
+### Proof
+
+`npm run lint`, `typecheck`, `test` (92 tests) and `build` pass. One Playwright run in mock mode
+passes 3 journeys: signup to logout (from slice 1), log in as the demo seeker, fill the profile,
+save, reload and see it again, and an axe scan of the verify, forgot, reset and filled-in profile
+pages with no violations. The run also checks the no-referrer header.
+
+### Not checked or known gaps
+
+- Live mode against the real backend, and the backend's `docs/api-contract.md` (not pushed yet).
+- The leave-page warning does not cover the Log out button or the browser Back button, only
+  closing or reloading the tab and links inside the app.
+- Mock mode keeps its fake server data (accounts and profiles) in the browser's localStorage so a
+  reload works. That is the pretend backend, not the app. The app code never stores a profile.
+- Layouts wider than a phone were not reviewed by eye.
