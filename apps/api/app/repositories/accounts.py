@@ -110,6 +110,12 @@ class AccountRepository:
     # --- one-time tokens --------------------------------------------------------------
 
     async def add_email_verification(self, user_id: uuid.UUID, token_hash: str) -> None:
+        """Retire the user's open verification links, then add the new one."""
+        await self.db.execute(
+            update(EmailVerification)
+            .where(EmailVerification.user_id == user_id, EmailVerification.used_at.is_(None))
+            .values(used_at=datetime.now(UTC))
+        )
         self.db.add(
             EmailVerification(
                 user_id=user_id,

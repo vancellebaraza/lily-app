@@ -393,3 +393,103 @@ async def test_reset_request_does_the_same_database_work_for_unknown_emails(
     assert any("UPDATE password_resets" in s for s in unknown)
     assert any("get_unlocked_contact" in s for s in unknown)
     assert outbox().outbox[-1].to == "jane@example.com" and len(outbox().outbox) == 2
+
+
+# --- resend verification ------------------------------------------------------------------
+
+
+async def test_resend_verification_sends_a_new_link_and_cancels_the_old_one(
+    client: httpx.AsyncClient,
+) -> None:
+    first = await signup(client)
+    csrf = first.json()["csrf_token"]
+    old = token_from_email()
+    r = await client.post("/api/auth/resend-verification", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 202 and r.json() == {"status": "accepted"}
+    assert len(outbox().outbox) == 2 and outbox().outbox[-1].to == "jane@example.com"
+    new = token_from_email()
+    assert new != old
+    assert (await client.post("/api/auth/verify-email", json={"token": old})).status_code == 422
+    assert (await client.post("/api/auth/verify-email", json={"token": new})).status_code == 200
+
+
+async def test_resend_for_an_employer_goes_to_the_users_row_address(
+    client: httpx.AsyncClient,
+) -> None:
+    csrf = (await signup(client, EMPLOYER)).json()["csrf_token"]
+    await client.post("/api/auth/resend-verification", headers={"X-CSRF-Token": csrf})
+    assert outbox().outbox[-1].to == "hr@acme.example"
+
+
+async def test_resend_when_already_verified_sends_nothing(client: httpx.AsyncClient) -> None:
+    csrf = (await signup(client)).json()["csrf_token"]
+    await client.post("/api/auth/verify-email", json={"token": token_from_email()})
+    before = len(outbox().outbox)
+    r = await client.post("/api/auth/resend-verification", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 202 and r.json() == {"status": "accepted"}
+    assert len(outbox().outbox) == before
+
+
+async def test_resend_needs_login_and_csrf(client: httpx.AsyncClient) -> None:
+    assert (await client.post("/api/auth/resend-verification")).status_code == 401
+    await signup(client)
+    assert (await client.post("/api/auth/resend-verification")).status_code == 403
+
+
+async def test_resend_is_limited_to_three_an_hour_per_user(client: httpx.AsyncClient) -> None:
+    csrf = (await signup(client)).json()["csrf_token"]
+    codes = [
+        (
+            await client.post("/api/auth/resend-verification", headers={"X-CSRF-Token": csrf})
+        ).status_code
+        for _ in range(4)
+    ]
+    assert codes == [202, 202, 202, 429]
+
+
+async def test_resend_is_limited_to_ten_an_hour_per_address(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    codes = []
+    for _ in range(11):
+        actor = await make_actor(owner_engine, "employer")
+        r = await client.post("/api/auth/resend-verification", headers=actor.headers())
+        codes.append(r.status_code)
+    assert codes == [202] * 10 + [429]
+
+
+# --- reset clears the lockout -------------------------------------------------------------
+
+
+async def test_a_successful_reset_clears_the_login_lockout(client: httpx.AsyncClient) -> None:
+    await signup(client)
+    client.cookies.clear()
+    wrong = {"email": "jane@example.com", "password": "wrong password!"}
+    for _ in range(5):
+        await client.post("/api/auth/login", json=wrong)
+    good = {"email": "jane@example.com", "password": SEEKER["password"]}
+    assert (await client.post("/api/auth/login", json=good)).status_code == 429
+
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    new = "a brand new password"
+    done = await client.post(
+        "/api/auth/reset", json={"token": token_from_email(), "new_password": new}
+    )
+    assert done.status_code == 200
+    login = await client.post("/api/auth/login", json={**good, "password": new})
+    assert login.status_code == 200
+
+
+async def test_a_failed_reset_does_not_clear_the_lockout(client: httpx.AsyncClient) -> None:
+    await signup(client)
+    client.cookies.clear()
+    for _ in range(5):
+        await client.post(
+            "/api/auth/login", json={"email": "jane@example.com", "password": "wrong password!"}
+        )
+    bad = await client.post(
+        "/api/auth/reset", json={"token": "x" * 30, "new_password": "a brand new password"}
+    )
+    assert bad.status_code == 422
+    good = {"email": "jane@example.com", "password": SEEKER["password"]}
+    assert (await client.post("/api/auth/login", json=good)).status_code == 429

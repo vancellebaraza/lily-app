@@ -62,6 +62,18 @@ async def verify_email(data: TokenIn, request: Request, db: DB) -> StatusOut:
     return StatusOut(status="verified")
 
 
+@router.post("/resend-verification", status_code=202, response_model=StatusOut)
+async def resend_verification(
+    me: Me, request: Request, background: BackgroundTasks, db: DB
+) -> StatusOut:
+    await ratelimit.hit(f"resend:user:{me.user_id}", 3, 3600)
+    await ratelimit.hit(f"resend:ip:{ratelimit.client_ip(request)}", 10, 3600)
+    outgoing = await AuthService(db).resend_verification(me)
+    if outgoing is not None:
+        background.add_task(get_email().send, outgoing.to, outgoing.subject, outgoing.body)
+    return StatusOut(status="accepted")
+
+
 @router.post("/login", response_model=SessionOut, dependencies=[Depends(public)])
 async def login(data: LoginIn, request: Request, response: Response, db: DB) -> SessionOut:
     await ratelimit.hit(f"login:{ratelimit.client_ip(request)}", 20, 60)

@@ -60,6 +60,14 @@ async def record_login_failure(email_hash: str) -> None:
         log.warning("could not record login failure")
 
 
+async def clear_lockout(email_hash: str) -> None:
+    """Remove both the failure counter and any active lockout for this account."""
+    try:
+        await get_redis().delete(f"fail:login:{email_hash}", f"lock:login:{email_hash}")
+    except Exception:
+        log.warning("could not clear login lockout")
+
+
 async def clear_login_failures(email_hash: str) -> None:
     try:
         await get_redis().delete(f"fail:login:{email_hash}")

@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.errors import AppError, conflict, rate_limited, unauthenticated, validation_error
 from app.integrations.email import get_email
 from app.models import User
+from app.principal import Principal
 from app.repositories.accounts import AccountRepository
 from app.repositories.contacts import ContactRepository
 from app.schemas.auth import LoginIn, ResetIn, SignupIn, UserOut
@@ -115,6 +116,28 @@ class AuthService:
             email, "Confirm your Lily email", f"Welcome to Lily. Confirm your email:\n{link}"
         )
 
+    async def resend_verification(self, actor: Principal) -> Outgoing | None:
+        """A fresh verification link for the signed-in user; older links stop working.
+
+        Returns None (nothing to send) when the email is already verified.
+        """
+        user = await self.accounts.get_self(actor)
+        if user is None or user.email_verified:
+            return None
+        if user.role == "seeker":
+            contact = await self.contacts.get_own(actor)
+            address = contact.email if contact else None
+        else:
+            address = user.email
+        if not address:
+            return None
+        token = new_token()
+        await self.accounts.add_email_verification(user.id, hash_token(token))
+        await self.db.commit()
+        link = f"{get_settings().frontend_url}/verify-email?token={token}"
+        body = f"Confirm your email:\n{link}"
+        return Outgoing(address, "Confirm your Lily email", body)
+
     async def verify_email(self, token: str) -> None:
         user_id = await self.accounts.consume_email_verification(hash_token(token))
         if user_id is None:
@@ -173,7 +196,12 @@ class AuthService:
             raise validation_error("This link is invalid or has expired.", {"token": "invalid"})
         await self.accounts.set_password(user_id, hash_password(data.new_password))
         await self.accounts.delete_all_sessions(user_id)  # everyone is signed out
+        user = await self.accounts.by_id(user_id)
         await self.db.commit()
+        # The lockout lives in Redis, so it cannot share the database transaction. It is
+        # cleared right after the commit, so a person who just reset is not locked out.
+        if user is not None:
+            await ratelimit.clear_lockout(user.email_hash)
 
 
 __all__ = ["AppError", "AuthService", "NewSession", "Outgoing"]

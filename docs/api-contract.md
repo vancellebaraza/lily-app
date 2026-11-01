@@ -65,6 +65,12 @@ Public. Body `{token}`. Returns **200** `{"status": "verified"}`. The token come
 the email (`<frontend>/verify-email?token=...`), is valid for 3 days and works once. An unknown,
 used or expired token gives **422** with `fields: {"token": "invalid"}`.
 
+### POST /api/auth/resend-verification: built
+Signed in, any role, needs `X-CSRF-Token`. No body. Always returns **202**
+`{"status": "accepted"}`. If the email is already verified nothing is sent. Otherwise earlier
+verification links stop working and a new one is emailed. Limits: 3 per hour per user and 10 per
+hour per address (**429** `rate_limited` with `Retry-After`).
+
 ### POST /api/auth/login: built
 Public. Body `{email, password}`. Returns **200** `session` and sets the cookie. Wrong email or
 password gives **401** `unauthenticated` with the same message for both. After 5 wrong passwords
@@ -86,7 +92,8 @@ has an account (the response and its timing do not reveal which). If it does, a 
 ### POST /api/auth/reset: built
 Public. Body `{token, new_password}` (at least 10 characters). Returns **200**
 `{"status": "password_changed"}`. The token is valid for 1 hour and works once. Every session of
-that user is ended, so the user must log in again. A bad, used, replaced or expired token gives
+that user is ended, so the user must log in again. A successful reset also clears any login
+lockout and failed-attempt count on the account, so the new password works straight away. A bad, used, replaced or expired token gives
 **422** with `fields: {"token": "invalid"}`.
 
 ## Seeker

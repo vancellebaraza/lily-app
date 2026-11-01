@@ -674,6 +674,31 @@
         ]
       }
     },
+    "/api/auth/resend-verification": {
+      "post": {
+        "operationId": "resend_verification_api_auth_resend_verification_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Resend Verification",
+        "tags": [
+          "auth"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "any"
+        ]
+      }
+    },
     "/api/auth/reset": {
       "post": {
         "operationId": "reset_api_auth_reset_post",
