@@ -3,6 +3,8 @@ import type {
   ErrorBody,
   ErrorCode,
   LoginInput,
+  SeekerProfile,
+  SeekerProfileInput,
   SignupInput,
   StatusResponse,
 } from "./types";
@@ -107,6 +109,9 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
         token,
         new_password: newPassword,
       }),
+    getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
+    saveSeekerProfile: (profile: SeekerProfileInput) =>
+      request<SeekerProfile>("PUT", "/seekers/me", profile),
     /** Forget the CSRF token without calling the server, for when the server ended the session. */
     forgetSession() {
       csrfToken = null;

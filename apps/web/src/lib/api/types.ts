@@ -40,3 +40,32 @@ export type ErrorBody = {
 };
 
 export type StatusResponse<T extends string> = { status: T };
+
+export type Availability = "now" | "1_month" | "3_months";
+
+export type Skill = { name: string; years: number };
+export type Experience = {
+  company: string;
+  title: string;
+  start: string;
+  end: string | null;
+  description: string;
+};
+export type Education = { school: string; qualification: string; start: string; end: string | null };
+
+export type SeekerProfileInput = {
+  headline: string;
+  summary: string;
+  location: string;
+  /** Whole KES. Left out when the person did not give one. */
+  expected_salary?: number | null;
+  availability: Availability;
+  skills: Skill[];
+  experience: Experience[];
+  education: Education[];
+};
+
+/** What the server sends back. `completeness` is worked out by the server and is read only. */
+export type SeekerProfile = SeekerProfileInput & { completeness: number };
+
+export const PROFILE_LIMITS = { skills: 30, experience: 20, education: 10 } as const;

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { roleLabels } from "./routes";
 import { useSession } from "./session";
@@ -15,6 +17,11 @@ export function RoleHome() {
       <p className="text-ink-soft">
         You’re signed in as {roleLabels[user.role].toLowerCase()} ({user.email}).
       </p>
+      {user.role === "seeker" ? (
+        <Link href="/seeker/profile" className={`${buttonClass("secondary")} mt-4 self-start`}>
+          Edit your profile
+        </Link>
+      ) : null}
     </Card>
   );
 }

@@ -1,4 +1,5 @@
-import type { ErrorBody, Role, User } from "./types";
+import { PROFILE_LIMITS } from "./types";
+import type { ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
 import type { FetchLike } from "./client";
 
 /**
@@ -14,6 +15,8 @@ export type MockStore = {
   saveUsers(users: StoredUser[]): void;
   getSession(): string | null;
   setSession(userId: string | null): void;
+  loadProfiles(): Record<string, SeekerProfile>;
+  saveProfiles(profiles: Record<string, SeekerProfile>): void;
 };
 
 export const DEMO_PASSWORD = "lily-demo-1234";
@@ -45,6 +48,83 @@ function json(status: number, body: unknown): Response {
 function fail(status: number, code: string, message: string, fields?: Record<string, string>): Response {
   const body: ErrorBody = { error: { code, message, ...(fields ? { fields } : {}) } };
   return json(status, body);
+}
+
+const EMPTY_PROFILE: SeekerProfileInput = {
+  headline: "",
+  summary: "",
+  location: "",
+  expected_salary: null,
+  availability: "now",
+  skills: [],
+  experience: [],
+  education: [],
+};
+
+/** A simple score: 15 headline, 15 summary, 10 location, 20 skills, 20 experience, 10 education, 5 salary, 5 availability. */
+export function mockCompleteness(p: SeekerProfileInput): number {
+  let score = 5; // availability always has a value
+  if (p.headline.trim()) score += 15;
+  if (p.summary.trim()) score += 15;
+  if (p.location.trim()) score += 10;
+  if (p.skills.length > 0) score += 20;
+  if (p.experience.length > 0) score += 20;
+  if (p.education.length > 0) score += 10;
+  if (p.expected_salary != null) score += 5;
+  return score;
+}
+
+const isIsoDate = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+function checkProfile(body: Record<string, unknown>): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const key of ["headline", "summary", "location"]) {
+    if (typeof body[key] !== "string") fields[key] = "This is required.";
+  }
+  const salary = body.expected_salary;
+  if (salary != null && (!Number.isInteger(salary) || (salary as number) < 0)) {
+    fields.expected_salary = "Enter a whole number of shillings.";
+  }
+  if (!["now", "1_month", "3_months"].includes(String(body.availability))) {
+    fields.availability = "Choose when you can start.";
+  }
+
+  const list = (key: "skills" | "experience" | "education") => {
+    const value = body[key];
+    if (!Array.isArray(value)) {
+      fields[key] = "This must be a list.";
+      return [];
+    }
+    if (value.length > PROFILE_LIMITS[key]) {
+      fields[key] = `You can add up to ${PROFILE_LIMITS[key]} here.`;
+    }
+    return value as Record<string, unknown>[];
+  };
+
+  list("skills").forEach((row, i) => {
+    if (!String(row?.name ?? "").trim()) fields[`skills.${i}.name`] = "Enter a skill.";
+    const years = row?.years;
+    if (!Number.isInteger(years) || (years as number) < 0 || (years as number) > 60) {
+      fields[`skills.${i}.years`] = "Enter years from 0 to 60.";
+    }
+  });
+  const checkDates = (key: "experience" | "education", row: Record<string, unknown>, i: number) => {
+    if (!isIsoDate(row?.start)) fields[`${key}.${i}.start`] = "Enter a start date.";
+    else if (row.end != null && (!isIsoDate(row.end) || row.end < row.start)) {
+      fields[`${key}.${i}.end`] = "The end date must be after the start.";
+    }
+  };
+  list("experience").forEach((row, i) => {
+    if (!String(row?.company ?? "").trim()) fields[`experience.${i}.company`] = "Enter the company.";
+    if (!String(row?.title ?? "").trim()) fields[`experience.${i}.title`] = "Enter the job title.";
+    checkDates("experience", row, i);
+  });
+  list("education").forEach((row, i) => {
+    if (!String(row?.school ?? "").trim()) fields[`education.${i}.school`] = "Enter the school.";
+    checkDates("education", row, i);
+  });
+  return fields;
 }
 
 const csrfFor = (userId: string) => `mock-csrf-${userId}`;
@@ -193,6 +273,50 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       return fail(403, "forbidden", "Your session check failed. Refresh the page and try again.");
     }
 
+    if (path === "/seekers/me") {
+      if (user.role !== "seeker") {
+        return fail(403, "forbidden", "Only job seekers can use this.");
+      }
+      const profiles = store.loadProfiles();
+      if (method === "GET") {
+        const saved = profiles[user.id];
+        return json(200, saved ?? { ...EMPTY_PROFILE, completeness: mockCompleteness(EMPTY_PROFILE) });
+      }
+      if (method === "PUT") {
+        const fields = checkProfile(body);
+        if (Object.keys(fields).length > 0) {
+          return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+        }
+        // Keep only the contract keys. Completeness is read only and always worked out here.
+        const input = body as unknown as SeekerProfileInput;
+        const saved: SeekerProfile = {
+          headline: input.headline,
+          summary: input.summary,
+          location: input.location,
+          expected_salary: input.expected_salary ?? null,
+          availability: input.availability,
+          skills: input.skills.map((skill) => ({ name: skill.name.trim(), years: skill.years })),
+          experience: input.experience.map((job) => ({
+            company: job.company,
+            title: job.title,
+            start: job.start,
+            end: job.end ?? null,
+            description: job.description ?? "",
+          })),
+          education: input.education.map((item) => ({
+            school: item.school,
+            qualification: item.qualification ?? "",
+            start: item.start,
+            end: item.end ?? null,
+          })),
+          completeness: 0,
+        };
+        saved.completeness = mockCompleteness(saved);
+        store.saveProfiles({ ...profiles, [user.id]: saved });
+        return json(200, saved);
+      }
+    }
+
     if (method === "GET" && path === "/auth/me") {
       return json(200, { user: publicUser(user), csrf_token: csrfFor(user.id) });
     }
@@ -208,7 +332,12 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
 export function createMemoryStore(): MockStore {
   let saved: StoredUser[] | null = null;
   let session: string | null = null;
+  let profiles: Record<string, SeekerProfile> = {};
   return {
+    loadProfiles: () => profiles,
+    saveProfiles: (next) => {
+      profiles = next;
+    },
     loadUsers: () => saved,
     saveUsers: (next) => {
       saved = next;
@@ -222,10 +351,28 @@ export function createMemoryStore(): MockStore {
 
 const COOKIE = "lily_mock_session";
 const USERS_KEY = "lily_mock_users";
+const PROFILES_KEY = "lily_mock_profiles";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
   return {
+    // This is the pretend server database, so profiles survive a reload in mock mode.
+    // The app itself never keeps a profile in browser storage.
+    loadProfiles() {
+      try {
+        const raw = window.localStorage.getItem(PROFILES_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, SeekerProfile>) : {};
+      } catch {
+        return {};
+      }
+    },
+    saveProfiles(next) {
+      try {
+        window.localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+      } catch {
+        /* Storage blocked: the profile only lasts for this page. */
+      }
+    },
     loadUsers() {
       try {
         const raw = window.localStorage.getItem(USERS_KEY);
