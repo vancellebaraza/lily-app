@@ -111,3 +111,10 @@ async def test_write_routes_need_csrf_for_every_signed_in_role(
         if r.status_code != 403 or r.json()["error"]["code"] != "forbidden":
             failures.append(f"{method} {path}: {r.status_code}")
     assert failures == []
+
+
+def test_matrix_includes_the_seeker_profile_routes_as_seeker_only() -> None:
+    found = {(m, p): op for m, p, op in operations() if p == "/api/seekers/me"}
+    assert set(found) == {("GET", "/api/seekers/me"), ("PUT", "/api/seekers/me")}
+    for op in found.values():
+        assert op["x-roles"] == ["seeker"] and op["x-requires-approval"] is False
