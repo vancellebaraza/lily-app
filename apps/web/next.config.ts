@@ -5,6 +5,8 @@ const isLive = process.env.NEXT_PUBLIC_API_MODE === "live";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Only the live-bundle check sets this, so it does not touch the normal .next folder.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:live-bundle": "node scripts/check-live-bundle.mjs",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "format": "prettier --write ."

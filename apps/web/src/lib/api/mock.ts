@@ -172,7 +172,7 @@ function checkProfile(body: Record<string, unknown>): Record<string, string> {
 
 /** Skills by years (highest first) then name; jobs and education newest start first. */
 function sortProfile(profile: SeekerProfile): SeekerProfile {
-  const newestFirst = <T extends { start: string | null }>(rows: T[]) =>
+  const newestFirst = <T extends { start?: string | null }>(rows: T[]) =>
     [...rows].sort((x, y) => (y.start ?? "").localeCompare(x.start ?? ""));
   return {
     ...profile,
@@ -200,7 +200,15 @@ const RESET_LIMIT_PER_HOUR = 3;
 const HOUR_MS = 60 * 60 * 1000;
 const BAD_TOKEN = "This link is invalid or has expired.";
 
+/** The mock backend must never run against the real one. */
+function assertMockMode() {
+  if (process.env.NEXT_PUBLIC_API_MODE === "live") {
+    throw new Error("The mock backend cannot be used when NEXT_PUBLIC_API_MODE is live.");
+  }
+}
+
 export function createMockFetch(store: MockStore, now: () => number = Date.now): FetchLike {
+  assertMockMode();
   const users = () => store.loadUsers() ?? SEED;
   const resetAsks = new Map<string, number[]>();
 
@@ -411,6 +419,7 @@ const PROFILES_KEY = "lily_mock_profiles";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
+  assertMockMode();
   return {
     // This is the pretend server database, so profiles survive a reload in mock mode.
     // The app itself never keeps a profile in browser storage.
