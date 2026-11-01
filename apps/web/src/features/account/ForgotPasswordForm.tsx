@@ -29,7 +29,7 @@ export function ForgotPasswordForm() {
       setSent(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        setFormError("You’ve asked too many times. Please wait an hour and try again.");
+        setFormError("You’ve asked too many times. Please try again later.");
         return;
       }
       setFormError(showApiError(error, setError, ["email"]));

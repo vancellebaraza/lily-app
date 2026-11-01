@@ -55,8 +55,9 @@ export type Experience = {
 export type Education = {
   school: string;
   qualification: string;
-  start: string | null;
-  end: string | null;
+  /** Optional. Left out of what we send when empty. */
+  start?: string | null;
+  end?: string | null;
 };
 
 export type SeekerProfileInput = {

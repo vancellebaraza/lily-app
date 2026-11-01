@@ -174,15 +174,15 @@ describe("mock: seeker profile", () => {
     await expect(
       api.saveSeekerProfile({
         ...fullProfile,
-        education: [{ school: "Poly", qualification: "", start: null, end: null }],
+        education: [{ school: "Poly", qualification: "" }],
       }),
     ).rejects.toMatchObject({ fields: { "education.0.qualification": expect.any(String) } });
     await expect(
       api.saveSeekerProfile({
         ...fullProfile,
-        education: [{ school: "Poly", qualification: "Diploma", start: null, end: null }],
+        education: [{ school: "Poly", qualification: "Diploma" }],
       }),
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ education: [{ school: "Poly", start: null, end: null }] });
   });
 
   it("refuses unknown fields such as email or phone, and text that is too long", async () => {

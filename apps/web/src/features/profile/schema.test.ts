@@ -126,9 +126,15 @@ describe("toInput", () => {
     expect("completeness" in input).toBe(false);
   });
 
-  it("sends empty education dates as null", () => {
+  it("leaves empty education dates out instead of sending null", () => {
     const input = toInput({ ...good, education: [{ ...good.education[0], start: "", end: "" }] });
-    expect(input.education[0]).toMatchObject({ start: null, end: null });
+    expect(input.education[0]).toEqual({ school: "Poly", qualification: "Diploma" });
+    expect("start" in input.education[0]).toBe(false);
+    expect("end" in input.education[0]).toBe(false);
+  });
+
+  it("keeps null for a current job, which the contract allows", () => {
+    expect(toInput(good).experience[0].end).toBeNull();
   });
 
   it("round-trips through toFormValues", () => {

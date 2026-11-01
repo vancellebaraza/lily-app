@@ -121,6 +121,25 @@ describe("ProfileEditor", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("sends education without date keys when the dates are empty", async () => {
+    saveSeekerProfile.mockImplementation(async (input) => ({ ...input, completeness: 10 }));
+    renderEditor({ ...blank, education: [{ school: "Poly", qualification: "Diploma" }] });
+    await userEvent.type(screen.getByLabelText("Headline"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(saveSeekerProfile).toHaveBeenCalled());
+    expect(saveSeekerProfile.mock.calls[0][0].education).toEqual([{ school: "Poly", qualification: "Diploma" }]);
+  });
+
+  it("shows a 422 with no field, such as a repeated skill, at the top of the form", async () => {
+    saveSeekerProfile.mockRejectedValue(
+      new ApiError(422, "validation_error", "Some fields are invalid."),
+    );
+    renderEditor({ ...blank, skills: [{ name: "Wiring", years: 1 }] });
+    await userEvent.type(screen.getByLabelText("Headline"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Some fields are invalid.");
+  });
+
   it("shows the message at the top when a key cannot be mapped", async () => {
     saveSeekerProfile.mockRejectedValue(
       new ApiError(422, "validation_error", "Please fix the highlighted fields.", { cv: "Not here." }),

@@ -108,7 +108,7 @@ describe("ForgotPasswordForm", () => {
     render(<ForgotPasswordForm />);
     await userEvent.type(screen.getByLabelText("Email"), "anyone@example.com");
     await userEvent.click(screen.getByRole("button", { name: "Send link" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("You’ve asked too many times");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You’ve asked too many times. Please try again later.");
   });
 });
 

@@ -120,8 +120,9 @@ export function toInput(values: ProfileFormValues): SeekerProfileInput {
     education: values.education.map((item) => ({
       school: item.school.trim(),
       qualification: item.qualification.trim(),
-      start: orNull(item.start),
-      end: orNull(item.end),
+      // The contract says these are optional but not that null is accepted, so leave them out.
+      ...(item.start === "" ? {} : { start: item.start }),
+      ...(item.end === "" ? {} : { end: item.end }),
     })),
   };
 }
