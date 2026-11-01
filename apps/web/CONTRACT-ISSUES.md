@@ -18,24 +18,38 @@ Questions raised while building against the contract. Nothing in the contract wa
 6. **Field names.** Resolved: `email`, `password`, `full_name`, `phone` and `role` are right.
 7. **Cookie and origin in live mode.** Resolved: the cookie has no `Domain` and is `SameSite=Lax`.
 
-## Open (slice 2)
+## Slice 2: checked against `docs/api-contract.md`
 
-The full contract is not on `origin/backend` yet (`docs/api-contract.md` is missing), so these are
-checked against the shapes in the slice brief only. Re-check them when the file appears.
+The backend contract file appeared on `origin/backend` while this slice was being finished. It
+differs from the slice brief in the ways below. The app now follows the file, and the mock matches it.
 
-1. **New seeker, no profile yet.** The brief does not say what `GET /api/seekers/me` returns before
-   the first save. The app handles both: a 200 with empty values, or a 404 `not_found`, which it
-   treats as a blank profile.
-2. **Empty end date.** `end` for a job or a course that has not finished is sent as `null`. The
-   brief only says dates are ISO dates. Please confirm `null` is accepted for experience and
-   education.
-3. **Empty text and optional salary.** Empty `headline`, `summary`, `location`, `description` and
-   `qualification` are sent as empty strings. `expected_salary` is left out when blank. Please
-   confirm the server accepts both, and whether any of these should be required.
-4. **Row error keys.** The app maps keys like `skills.0.name` and `experience.1.end` to the matching
-   row field. A key it cannot map, or an error on the whole list such as `skills`, shows at the top
-   of the form.
-5. **Field name for the new password.** The reset call sends `new_password`, and the app reads a
-   field error under `new_password`. A bad token is read from `fields.token`.
-6. **Who can verify.** The app calls `verify-email` and `reset` whether or not the person is
-   signed in, and sends the CSRF token if it has one. Please confirm the server ignores it there.
+Differences found and fixed in the app:
+1. **Skill `years` can have one decimal** (for example 2.5), not only whole numbers.
+2. **Education:** `qualification` is required (1 to 200 characters). `start` and `end` are optional
+   and the app sends `null` when they are empty.
+3. **Completeness points** are headline 10, summary 15, location 10, expected pay 5, a skill 20,
+   a job 20, education 10, CV 10. A new profile scores 0 and the most possible today is 90. The
+   meter shows the server's number only; the sentence under it says a CV adds the last points.
+4. **Text limits:** headline 200, summary 5000, location 100, pay 0 to 10,000,000, skill name 80,
+   company, title, school and qualification 200, job description 2000. The form enforces them.
+5. **Unknown fields are rejected** with 422, so the app only sends the contract's keys and sends
+   `expected_salary: null` instead of leaving it out.
+6. **Lists come back sorted** (skills by years, jobs and education newest first). After a save the
+   form shows the server's order, so rows can move.
+7. **Skill names** are stored in lower case. The form refuses a repeat before sending.
+8. **New seeker:** GET returns 200 with an empty profile. The app still treats a 404 as blank.
+9. **Reset and verify** bad tokens are `fields.token: "invalid"`. The app shows its own wording.
+
+Still open (small):
+1. **Repeated skill.** The file says skill names have "no duplicates after that" but not what the
+   API answers when the body has one. The app blocks it first, and would show a `skills.N.name`
+   error if the API sends one.
+2. **Education dates.** `start` and `end` are called optional, but not whether `null` is accepted
+   or the keys must be left out. The app sends `null`.
+3. **`Retry-After` on 429.** The file says the header is sent. The app shows a fixed wording
+   ("wait an hour") and does not read it yet.
+4. **Field name for a short new password.** The app reads `fields.new_password` on reset. The file
+   does not name the key.
+5. **CSRF header when signed in on public routes.** The file says every write made while signed in
+   needs the token. The app sends it on verify-email, reset-request and reset when it has one, and
+   does not send it on login and signup.

@@ -78,7 +78,7 @@ person who opens an email link (these pages use their own layout without the gua
 Built:
 - `/seeker/profile`, linked from the seeker home page. GET to load, one form, PUT to save the
   whole profile. Nothing is cached in browser storage.
-- The server's completeness number as a meter with a plain sentence about what is missing.
+- The server's completeness number as a meter with a plain sentence about what is missing. The most possible today is 90, because the last 10 points are for a CV.
 - Repeating rows for skills, jobs and education with Add and Remove buttons (44px, labelled per
   row). Limits of 30, 20 and 10 are enforced in the form and the add button turns off at the limit.
 - API field errors, including `skills.0.name` style keys, show under the right row field. Anything
@@ -88,18 +88,18 @@ Built:
 - Mock mode: GET and PUT that check the role, the limits and the dates, and work out a simple
   completeness (the client never sends one).
 
-Contract questions: see `CONTRACT-ISSUES.md` (six open for this slice).
+Contract: the backend's `docs/api-contract.md` appeared late in the slice. The app and the mock now follow it (decimal years, required qualification, optional education dates, text limits, the server's completeness points, sorted lists). See `CONTRACT-ISSUES.md`.
 
 ### Proof
 
-`npm run lint`, `typecheck`, `test` (92 tests) and `build` pass. One Playwright run in mock mode
+`npm run lint`, `typecheck`, `test` (103 tests) and `build` pass. One Playwright run in mock mode
 passes 3 journeys: signup to logout (from slice 1), log in as the demo seeker, fill the profile,
 save, reload and see it again, and an axe scan of the verify, forgot, reset and filled-in profile
 pages with no violations. The run also checks the no-referrer header.
 
 ### Not checked or known gaps
 
-- Live mode against the real backend, and the backend's `docs/api-contract.md` (not pushed yet).
+- Live mode against the real backend. I read `docs/api-contract.md` but have not run against the real API.
 - The leave-page warning does not cover the Log out button or the browser Back button, only
   closing or reloading the tab and links inside the app.
 - Mock mode keeps its fake server data (accounts and profiles) in the browser's localStorage so a
