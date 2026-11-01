@@ -1,0 +1,78 @@
+/*
+ * Design tokens. Every colour, font, radius, shadow, size and motion value lives in
+ * this one file. Change the brand here and nowhere else.
+ * Contrast notes are against the surface they sit on (WCAG 2.1 AA needs 4.5:1 for text,
+ * 3:1 for the edges of controls).
+ */
+
+@theme {
+  /* Colours. The default Tailwind palette is switched off so only these exist. */
+  --color-*: initial;
+
+  --color-canvas: #f5f5f7; /* page background */
+  --color-surface: #ffffff; /* cards, inputs, header */
+  --color-ink: #1d1d1f; /* main text, 16:1 on surface */
+  --color-ink-soft: #515154; /* secondary text, 7.8:1 on surface */
+  --color-line: #86868b; /* control edges, 3.6:1 on surface */
+  --color-hairline: #e5e5ea; /* quiet dividers, decoration only */
+
+  --color-accent: #0066cc; /* the one accent, 5.6:1 on surface */
+  --color-accent-strong: #004fa3; /* pressed and hover */
+  --color-on-accent: #ffffff;
+  --color-accent-tint: #e8f1fb;
+
+  --color-danger: #b3261e; /* 6.5:1 on surface */
+  --color-danger-tint: #fdecea;
+  --color-success: #1e6b34; /* 6.3:1 on surface */
+  --color-success-tint: #e6f4ea;
+
+  /* Type: the system font stack, so nothing is downloaded. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
+  --text-headline: 1.5rem;
+  --text-headline--line-height: 1.2;
+  --text-headline--letter-spacing: -0.01em;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.5;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.45;
+
+  /* Shape */
+  --radius-*: initial;
+  --radius-control: 0.875rem;
+  --radius-card: 1.5rem;
+  --radius-pill: 999px;
+
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.06);
+  --shadow-toast: 0 8px 30px rgb(0 0 0 / 0.18);
+
+  /* Spacing: Tailwind's 0.25rem step stays. These are the named sizes we add. */
+  --spacing-touch: 2.75rem; /* 44px, the smallest tap target */
+  --spacing-control: 3rem; /* default height of buttons and fields */
+  --spacing-header: 3.5rem;
+
+  --container-narrow: 26rem; /* forms */
+  --container-page: 60rem; /* signed-in pages */
+
+  --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  --motion-duration: 180ms;
+  --focus-ring: 3px solid var(--color-accent);
+}
+
+/* People who ask for less motion get none. Every transition reads this value. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0.01ms;
+  }
+}
