@@ -68,6 +68,12 @@ export function LoginForm() {
         <Button type="submit" loading={isSubmitting}>
           Log in
         </Button>
+        <Link
+          href="/forgot-password"
+          className="inline-flex min-h-touch items-center justify-center text-small font-medium text-accent underline"
+        >
+          Forgot your password?
+        </Link>
       </form>
 
       <p className="text-center text-small text-ink-soft">

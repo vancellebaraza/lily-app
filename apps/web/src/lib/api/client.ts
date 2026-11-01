@@ -1,4 +1,13 @@
-import type { AuthResponse, ErrorBody, ErrorCode, LoginInput, SignupInput } from "./types";
+import type {
+  AuthResponse,
+  ErrorBody,
+  ErrorCode,
+  LoginInput,
+  SeekerProfile,
+  SeekerProfileInput,
+  SignupInput,
+  StatusResponse,
+} from "./types";
 
 /** Anything shaped like the browser's fetch. Mock mode swaps in its own. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -91,6 +100,22 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     signup: (input: SignupInput) => remember(request<AuthResponse>("POST", "/auth/signup", input)),
     login: (input: LoginInput) => remember(request<AuthResponse>("POST", "/auth/login", input)),
     me: () => remember(request<AuthResponse>("GET", "/auth/me")),
+    verifyEmail: (token: string) =>
+      request<StatusResponse<"verified">>("POST", "/auth/verify-email", { token }),
+    resetRequest: (email: string) =>
+      request<StatusResponse<"accepted">>("POST", "/auth/reset-request", { email }),
+    resetPassword: (token: string, newPassword: string) =>
+      request<StatusResponse<"password_changed">>("POST", "/auth/reset", {
+        token,
+        new_password: newPassword,
+      }),
+    getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
+    saveSeekerProfile: (profile: SeekerProfileInput) =>
+      request<SeekerProfile>("PUT", "/seekers/me", profile),
+    /** Forget the CSRF token without calling the server, for when the server ended the session. */
+    forgetSession() {
+      csrfToken = null;
+    },
     async logout(): Promise<void> {
       try {
         await request<void>("POST", "/auth/logout");

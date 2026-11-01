@@ -44,3 +44,18 @@ Mock mode keeps accounts in the browser. These exist from the start, all with th
 | `admin@lily.test`    | Admin               |
 
 New employers start as pending, so they see the "checking your account" screen.
+
+## Trying email verification and password reset in mock mode
+
+The mock accepts any token that starts with `mock-`. Any other token fails with the contract's 422.
+
+| Page                                          | What happens                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| `/verify-email?token=mock-1`                  | Shows "Email verified". If you are signed in, the notice goes away.   |
+| `/verify-email?token=nope`                    | Shows "This link doesn't work".                                       |
+| `/forgot-password`                            | Always says "If that account exists…". The 4th try for the same email within an hour gives the 429 message. |
+| `/reset-password?token=mock-seeker@lily.test` | Sets a new password for that demo account, then goes to login.        |
+| `/reset-password?token=mock-1`                | Succeeds without changing any account.                                |
+
+New signups start with an unverified email, so they see the reminder under the header.
+The token is removed from the address as soon as the page reads it.

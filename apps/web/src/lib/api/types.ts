@@ -38,3 +38,55 @@ export type ErrorCode =
 export type ErrorBody = {
   error: { code: string; message: string; fields?: Record<string, string> };
 };
+
+export type StatusResponse<T extends string> = { status: T };
+
+export type Availability = "now" | "1_month" | "3_months";
+
+/** `years` can have one decimal place, for example 2.5. */
+export type Skill = { name: string; years: number };
+export type Experience = {
+  company: string;
+  title: string;
+  start: string;
+  end: string | null;
+  description: string;
+};
+export type Education = {
+  school: string;
+  qualification: string;
+  start: string | null;
+  end: string | null;
+};
+
+export type SeekerProfileInput = {
+  headline: string;
+  summary: string;
+  location: string;
+  /** Whole KES from 0 to 10,000,000, or null. */
+  expected_salary: number | null;
+  availability: Availability;
+  skills: Skill[];
+  experience: Experience[];
+  education: Education[];
+};
+
+/** What the server sends back. `completeness` is worked out by the server and is read only. */
+export type SeekerProfile = SeekerProfileInput & { completeness: number };
+
+export const PROFILE_LIMITS = { skills: 30, experience: 20, education: 10 } as const;
+
+/** Text and number limits from the API contract. */
+export const FIELD_LIMITS = {
+  headline: 200,
+  summary: 5000,
+  location: 100,
+  salaryMax: 10_000_000,
+  skillName: 80,
+  yearsMax: 60,
+  company: 200,
+  title: 200,
+  description: 2000,
+  school: 200,
+  qualification: 200,
+} as const;

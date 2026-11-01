@@ -8,6 +8,8 @@ type AppLayoutProps = {
   roleLabel: string;
   onLogout: () => void;
   loggingOut?: boolean;
+  /** Optional strip shown under the header, such as a reminder. */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -17,6 +19,7 @@ export function AppLayout({
   roleLabel,
   onLogout,
   loggingOut = false,
+  notice,
   children,
 }: AppLayoutProps) {
   return (
@@ -35,6 +38,7 @@ export function AppLayout({
           </div>
         </div>
       </header>
+      {notice}
       <main id="main" className="mx-auto w-full max-w-page flex-1 px-4 py-8">
         {children}
       </main>

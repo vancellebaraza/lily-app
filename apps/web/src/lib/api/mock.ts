@@ -1,4 +1,5 @@
-import type { ErrorBody, Role, User } from "./types";
+import { FIELD_LIMITS, PROFILE_LIMITS } from "./types";
+import type { ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
 import type { FetchLike } from "./client";
 
 /**
@@ -14,6 +15,8 @@ export type MockStore = {
   saveUsers(users: StoredUser[]): void;
   getSession(): string | null;
   setSession(userId: string | null): void;
+  loadProfiles(): Record<string, SeekerProfile>;
+  saveProfiles(profiles: Record<string, SeekerProfile>): void;
 };
 
 export const DEMO_PASSWORD = "lily-demo-1234";
@@ -47,6 +50,138 @@ function fail(status: number, code: string, message: string, fields?: Record<str
   return json(status, body);
 }
 
+const EMPTY_PROFILE: SeekerProfileInput = {
+  headline: "",
+  summary: "",
+  location: "",
+  expected_salary: null,
+  availability: "now",
+  skills: [],
+  experience: [],
+  education: [],
+};
+
+/**
+ * Same points as the contract: headline 10, summary 15, location 10, expected pay 5, a skill 20,
+ * a job 20, education 10, CV 10. There is no CV upload yet, so the most you can reach is 90.
+ */
+export function mockCompleteness(p: SeekerProfileInput): number {
+  let score = 0;
+  if (p.headline.trim()) score += 10;
+  if (p.summary.trim()) score += 15;
+  if (p.location.trim()) score += 10;
+  if (p.expected_salary != null) score += 5;
+  if (p.skills.length > 0) score += 20;
+  if (p.experience.length > 0) score += 20;
+  if (p.education.length > 0) score += 10;
+  return score;
+}
+
+const isIsoDate = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+const tooLong = (max: number) => `Use ${max} characters or fewer.`;
+
+function checkProfile(body: Record<string, unknown>): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const L = FIELD_LIMITS;
+
+  const knownKeys = ["headline", "summary", "location", "expected_salary", "availability", "skills", "experience", "education", "completeness"];
+  for (const key of Object.keys(body)) {
+    if (!knownKeys.includes(key)) fields[key] = "This field is not allowed.";
+  }
+
+  const text = (key: "headline" | "summary" | "location", max: number) => {
+    const value = body[key];
+    if (typeof value !== "string") fields[key] = "This is required.";
+    else if (value.length > max) fields[key] = tooLong(max);
+  };
+  text("headline", L.headline);
+  text("summary", L.summary);
+  text("location", L.location);
+
+  const salary = body.expected_salary;
+  if (salary !== null && salary !== undefined) {
+    if (!Number.isInteger(salary) || (salary as number) < 0 || (salary as number) > L.salaryMax) {
+      fields.expected_salary = "Enter a whole number of shillings from 0 to 10,000,000.";
+    }
+  }
+  if (!["now", "1_month", "3_months"].includes(String(body.availability))) {
+    fields.availability = "Choose when you can start.";
+  }
+
+  const list = (key: "skills" | "experience" | "education") => {
+    const value = body[key];
+    if (!Array.isArray(value)) {
+      fields[key] = "This must be a list.";
+      return [];
+    }
+    if (value.length > PROFILE_LIMITS[key]) {
+      fields[key] = `You can add up to ${PROFILE_LIMITS[key]} here.`;
+    }
+    return value as Record<string, unknown>[];
+  };
+  const required = (key: string, value: unknown, max: number, message: string) => {
+    const trimmed = String(value ?? "").trim();
+    if (!trimmed) fields[key] = message;
+    else if (trimmed.length > max) fields[key] = tooLong(max);
+  };
+  const dates = (key: "experience" | "education", row: Record<string, unknown>, i: number, startRequired: boolean) => {
+    const start = row?.start;
+    const end = row?.end;
+    if (start == null) {
+      if (startRequired) fields[`${key}.${i}.start`] = "Enter a start date.";
+    } else if (!isIsoDate(start)) fields[`${key}.${i}.start`] = "Enter a valid date.";
+    if (end != null) {
+      if (!isIsoDate(end)) fields[`${key}.${i}.end`] = "Enter a valid date.";
+      else if (isIsoDate(start) && end < start) {
+        fields[`${key}.${i}.end`] = "The end date must be after the start.";
+      }
+    }
+  };
+
+  const seen = new Set<string>();
+  list("skills").forEach((row, i) => {
+    required(`skills.${i}.name`, row?.name, L.skillName, "Enter a skill.");
+    const name = String(row?.name ?? "").trim().toLowerCase();
+    if (name && seen.has(name)) fields[`skills.${i}.name`] = "You already added this skill.";
+    seen.add(name);
+    const years = row?.years;
+    const validYears =
+      typeof years === "number" &&
+      years >= 0 &&
+      years <= L.yearsMax &&
+      Math.abs(years * 10 - Math.round(years * 10)) < 1e-9;
+    if (!validYears) fields[`skills.${i}.years`] = "Enter years from 0 to 60, with at most one decimal.";
+  });
+  list("experience").forEach((row, i) => {
+    required(`experience.${i}.company`, row?.company, L.company, "Enter the company.");
+    required(`experience.${i}.title`, row?.title, L.title, "Enter the job title.");
+    if (String(row?.description ?? "").length > L.description) {
+      fields[`experience.${i}.description`] = tooLong(L.description);
+    }
+    dates("experience", row, i, true);
+  });
+  list("education").forEach((row, i) => {
+    required(`education.${i}.school`, row?.school, L.school, "Enter the school.");
+    required(`education.${i}.qualification`, row?.qualification, L.qualification, "Enter the qualification.");
+    dates("education", row, i, false);
+  });
+  return fields;
+}
+
+/** Skills by years (highest first) then name; jobs and education newest start first. */
+function sortProfile(profile: SeekerProfile): SeekerProfile {
+  const newestFirst = <T extends { start: string | null }>(rows: T[]) =>
+    [...rows].sort((x, y) => (y.start ?? "").localeCompare(x.start ?? ""));
+  return {
+    ...profile,
+    skills: [...profile.skills].sort((x, y) => y.years - x.years || x.name.localeCompare(y.name)),
+    experience: newestFirst(profile.experience),
+    education: newestFirst(profile.education),
+  };
+}
+
 const csrfFor = (userId: string) => `mock-csrf-${userId}`;
 function publicUser(stored: StoredUser): User {
   return {
@@ -60,8 +195,14 @@ function publicUser(stored: StoredUser): User {
   };
 }
 
-export function createMockFetch(store: MockStore): FetchLike {
+export const MOCK_TOKEN_PREFIX = "mock-";
+const RESET_LIMIT_PER_HOUR = 3;
+const HOUR_MS = 60 * 60 * 1000;
+const BAD_TOKEN = "This link is invalid or has expired.";
+
+export function createMockFetch(store: MockStore, now: () => number = Date.now): FetchLike {
   const users = () => store.loadUsers() ?? SEED;
+  const resetAsks = new Map<string, number[]>();
 
   function currentUser(): StoredUser | null {
     const id = store.getSession();
@@ -111,10 +252,61 @@ export function createMockFetch(store: MockStore): FetchLike {
     const email = String(input.email ?? "").trim().toLowerCase();
     const found = users().find((user) => user.email === email);
     if (!found || found.password !== input.password) {
-      return fail(401, "unauthenticated", "That email or password is not right.");
+      return fail(401, "unauthenticated", "Invalid email or password.");
     }
     store.setSession(found.id);
     return json(200, { user: publicUser(found), csrf_token: csrfFor(found.id) });
+  }
+
+  function verifyEmail(input: Record<string, unknown>): Response {
+    const token = String(input.token ?? "");
+    if (!token.startsWith(MOCK_TOKEN_PREFIX)) {
+      return fail(422, "validation_error", BAD_TOKEN, { token: BAD_TOKEN });
+    }
+    const signedIn = currentUser();
+    if (signedIn) {
+      store.saveUsers(
+        users().map((user) => (user.id === signedIn.id ? { ...user, email_verified: true } : user)),
+      );
+    }
+    return json(200, { status: "verified" });
+  }
+
+  function resetRequest(input: Record<string, unknown>): Response {
+    const email = String(input.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return fail(422, "validation_error", "Enter a valid email address.", {
+        email: "Enter a valid email address.",
+      });
+    }
+    const recent = (resetAsks.get(email) ?? []).filter((time) => now() - time < HOUR_MS);
+    if (recent.length >= RESET_LIMIT_PER_HOUR) {
+      return fail(429, "rate_limited", "Too many requests. Try again later.");
+    }
+    resetAsks.set(email, [...recent, now()]);
+    // Same answer whether or not the account exists.
+    return json(202, { status: "accepted" });
+  }
+
+  function resetPassword(input: Record<string, unknown>): Response {
+    const token = String(input.token ?? "");
+    const newPassword = String(input.new_password ?? "");
+    if (!token.startsWith(MOCK_TOKEN_PREFIX)) {
+      return fail(422, "validation_error", BAD_TOKEN, { token: BAD_TOKEN });
+    }
+    if (newPassword.length < 10) {
+      return fail(422, "validation_error", "Use at least 10 characters.", {
+        new_password: "Use at least 10 characters.",
+      });
+    }
+    // "mock-someone@example.com" changes that account's password. Any other mock- token just succeeds.
+    const email = token.slice(MOCK_TOKEN_PREFIX.length).toLowerCase();
+    const all = users();
+    if (all.some((user) => user.email === email)) {
+      store.saveUsers(all.map((user) => (user.email === email ? { ...user, password: newPassword } : user)));
+    }
+    store.setSession(null); // A reset signs the person out everywhere.
+    return json(200, { status: "password_changed" });
   }
 
   return async (input, init = {}) => {
@@ -125,12 +317,60 @@ export function createMockFetch(store: MockStore): FetchLike {
 
     if (method === "POST" && path === "/auth/signup") return signup(body);
     if (method === "POST" && path === "/auth/login") return login(body);
+    if (method === "POST" && path === "/auth/verify-email") return verifyEmail(body);
+    if (method === "POST" && path === "/auth/reset-request") return resetRequest(body);
+    if (method === "POST" && path === "/auth/reset") return resetPassword(body);
 
     const user = currentUser();
     if (!user) return fail(401, "unauthenticated", "Please log in to continue.");
 
     if (method !== "GET" && headers.get("X-CSRF-Token") !== csrfFor(user.id)) {
       return fail(403, "forbidden", "Your session check failed. Refresh the page and try again.");
+    }
+
+    if (path === "/seekers/me") {
+      if (user.role !== "seeker") {
+        return fail(403, "forbidden", "Only job seekers can use this.");
+      }
+      const profiles = store.loadProfiles();
+      if (method === "GET") {
+        const saved = profiles[user.id];
+        return json(200, saved ?? { ...EMPTY_PROFILE, completeness: mockCompleteness(EMPTY_PROFILE) });
+      }
+      if (method === "PUT") {
+        const fields = checkProfile(body);
+        if (Object.keys(fields).length > 0) {
+          return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+        }
+        // Keep only the contract keys. Completeness is read only and always worked out here.
+        const input = body as unknown as SeekerProfileInput;
+        const built: SeekerProfile = {
+          headline: input.headline.trim(),
+          summary: input.summary.trim(),
+          location: input.location.trim(),
+          expected_salary: input.expected_salary ?? null,
+          availability: input.availability,
+          skills: input.skills.map((skill) => ({ name: skill.name.trim().toLowerCase(), years: skill.years })),
+          experience: input.experience.map((job) => ({
+            company: job.company.trim(),
+            title: job.title.trim(),
+            start: job.start,
+            end: job.end ?? null,
+            description: job.description ?? "",
+          })),
+          education: input.education.map((item) => ({
+            school: item.school.trim(),
+            qualification: item.qualification.trim(),
+            start: item.start ?? null,
+            end: item.end ?? null,
+          })),
+          completeness: 0,
+        };
+        built.completeness = mockCompleteness(built);
+        const saved = sortProfile(built);
+        store.saveProfiles({ ...profiles, [user.id]: saved });
+        return json(200, saved);
+      }
     }
 
     if (method === "GET" && path === "/auth/me") {
@@ -148,7 +388,12 @@ export function createMockFetch(store: MockStore): FetchLike {
 export function createMemoryStore(): MockStore {
   let saved: StoredUser[] | null = null;
   let session: string | null = null;
+  let profiles: Record<string, SeekerProfile> = {};
   return {
+    loadProfiles: () => profiles,
+    saveProfiles: (next) => {
+      profiles = next;
+    },
     loadUsers: () => saved,
     saveUsers: (next) => {
       saved = next;
@@ -162,10 +407,28 @@ export function createMemoryStore(): MockStore {
 
 const COOKIE = "lily_mock_session";
 const USERS_KEY = "lily_mock_users";
+const PROFILES_KEY = "lily_mock_profiles";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
   return {
+    // This is the pretend server database, so profiles survive a reload in mock mode.
+    // The app itself never keeps a profile in browser storage.
+    loadProfiles() {
+      try {
+        const raw = window.localStorage.getItem(PROFILES_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, SeekerProfile>) : {};
+      } catch {
+        return {};
+      }
+    },
+    saveProfiles(next) {
+      try {
+        window.localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+      } catch {
+        /* Storage blocked: the profile only lasts for this page. */
+      }
+    },
     loadUsers() {
       try {
         const raw = window.localStorage.getItem(USERS_KEY);
