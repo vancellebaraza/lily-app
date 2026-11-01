@@ -94,7 +94,11 @@ async def test_duplicate_email_is_a_conflict_even_with_different_case(
     await signup(client)
     r = await signup(client, {**SEEKER, "email": "JANE@example.com"})
     assert r.status_code == 409
-    assert r.json()["error"]["code"] == "conflict"
+    assert r.json()["error"] == {
+        "code": "conflict",
+        "message": "An account with this email already exists.",
+        "fields": {"email": "An account with this email already exists."},
+    }
 
 
 async def test_signup_validation_uses_contract_error_shape(client: httpx.AsyncClient) -> None:
@@ -281,3 +285,111 @@ def test_session_cookie_is_secure_only_in_production(monkeypatch: pytest.MonkeyP
     assert "secure" not in cookie_for("development")
     production = cookie_for("production")
     assert "secure" in production and "httponly" in production and "samesite=lax" in production
+
+
+# --- review of verify-email and reset ----------------------------------------------------
+
+
+async def test_one_time_tokens_are_stored_only_as_hashes(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    await signup(client)
+    verify_raw = token_from_email()
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    reset_raw = token_from_email()
+    async with owner_engine.connect() as conn:
+        stored = set()
+        for table in ("email_verifications", "password_resets"):
+            query = text(f"SELECT token_hash FROM {table}")  # noqa: S608
+            stored |= set((await conn.execute(query)).scalars())
+    assert stored == {hash_token(verify_raw), hash_token(reset_raw)}
+    assert verify_raw not in stored and reset_raw not in stored
+
+
+async def test_expired_tokens_stop_working(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    await signup(client)
+    verify_raw = token_from_email()
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    reset_raw = token_from_email()
+    async with owner_engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE email_verifications SET expires_at = now() - interval '1 second'")
+        )
+        await conn.execute(
+            text("UPDATE password_resets SET expires_at = now() - interval '1 second'")
+        )
+    assert (
+        await client.post("/api/auth/verify-email", json={"token": verify_raw})
+    ).status_code == 422
+    done = await client.post(
+        "/api/auth/reset", json={"token": reset_raw, "new_password": "a brand new password"}
+    )
+    assert done.status_code == 422
+
+
+async def test_a_newer_reset_token_cancels_the_older_one(client: httpx.AsyncClient) -> None:
+    await signup(client)
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    older = token_from_email()
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    newer = token_from_email()
+    assert older != newer
+    body = {"new_password": "a brand new password"}
+    assert (await client.post("/api/auth/reset", json={"token": older, **body})).status_code == 422
+    assert (await client.post("/api/auth/reset", json={"token": newer, **body})).status_code == 200
+
+
+async def test_reset_signs_out_every_session(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    await signup(client)
+    creds = {"email": "jane@example.com", "password": SEEKER["password"]}
+    for _ in range(2):
+        assert (await client.post("/api/auth/login", json=creds)).status_code == 200
+    async with owner_engine.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM sessions"))).scalar_one() == 3
+    await client.post("/api/auth/reset-request", json={"email": "jane@example.com"})
+    done = await client.post(
+        "/api/auth/reset",
+        json={"token": token_from_email(), "new_password": "a brand new password"},
+    )
+    assert done.status_code == 200
+    async with owner_engine.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM sessions"))).scalar_one() == 0
+
+
+async def test_reset_request_does_the_same_database_work_for_unknown_emails(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    from sqlalchemy import event
+
+    from app.db import get_engine
+
+    await signup(client)
+
+    def statements(email: str) -> list[str]:
+        return seen[email]
+
+    seen: dict[str, list[str]] = {}
+    current: list[str] = []
+
+    def record(conn, cursor, statement, *args):  # type: ignore[no-untyped-def]  # noqa: ANN001, ANN002, ANN202
+        current.append(statement.split("(")[0].split(" WHERE")[0][:90])
+
+    sync_engine = get_engine().sync_engine
+    event.listen(sync_engine, "before_cursor_execute", record)
+    try:
+        for email in ("jane@example.com", "ghost@example.com"):
+            current.clear()
+            await client.post("/api/auth/reset-request", json={"email": email})
+            seen[email] = [s for s in current if "password_resets" in s or "get_unlocked" in s]
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", record)
+
+    known, unknown = statements("jane@example.com"), statements("ghost@example.com")
+    assert known and len(known) - len(unknown) <= 1  # the only difference is the insert
+    assert any("UPDATE password_resets" in s for s in unknown)
+    assert any("get_unlocked_contact" in s for s in unknown)
+    assert outbox().outbox[-1].to == "jane@example.com" and len(outbox().outbox) == 2

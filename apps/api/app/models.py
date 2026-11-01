@@ -5,7 +5,7 @@ through the SQL functions in app/repositories/contacts.py.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import ARRAY, DateTime, ForeignKey, Numeric, String, Text, func
@@ -108,3 +108,45 @@ class EmployerProfile(Base):
     website: Mapped[str] = mapped_column(Text, default="")
     description: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Skill(Base):
+    __tablename__ = "skills"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(String(80))
+
+
+class SeekerSkill(Base):
+    __tablename__ = "seeker_skills"
+
+    seeker_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seeker_profiles.user_id"), primary_key=True
+    )
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("skills.id"), primary_key=True
+    )
+    years: Mapped[Decimal] = mapped_column(Numeric(4, 1), default=Decimal(0))
+
+
+class Experience(Base):
+    __tablename__ = "experiences"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    seeker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seeker_profiles.user_id"))
+    company: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    start_date: Mapped[date]
+    end_date: Mapped[date | None]
+    description: Mapped[str] = mapped_column(Text, default="")
+
+
+class Education(Base):
+    __tablename__ = "education"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    seeker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seeker_profiles.user_id"))
+    school: Mapped[str] = mapped_column(Text)
+    qualification: Mapped[str] = mapped_column(Text)
+    start_date: Mapped[date | None]
+    end_date: Mapped[date | None]

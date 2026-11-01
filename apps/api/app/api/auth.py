@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Request, Response
 
 from app import ratelimit
 from app.access import COOKIE_NAME, DB, any_user, public
 from app.config import get_settings
 from app.errors import unauthenticated
+from app.integrations.email import get_email
 from app.principal import Principal
 from app.repositories.accounts import AccountRepository
 from app.route_check import LilyRouter
@@ -81,10 +82,14 @@ async def logout(me: Me, db: DB) -> Response:
 @router.post(
     "/reset-request", status_code=202, response_model=StatusOut, dependencies=[Depends(public)]
 )
-async def reset_request(data: ResetRequestIn, request: Request, db: DB) -> StatusOut:
+async def reset_request(
+    data: ResetRequestIn, request: Request, background: BackgroundTasks, db: DB
+) -> StatusOut:
     await ratelimit.hit(f"reset:{ratelimit.client_ip(request)}", 5, 3600)
     await ratelimit.hit(f"reset-email:{hash_email(data.email)}", 3, 3600)
-    await AuthService(db).request_reset(data.email)
+    outgoing = await AuthService(db).request_reset(data.email)
+    if outgoing is not None:
+        background.add_task(get_email().send, outgoing.to, outgoing.subject, outgoing.body)
     return StatusOut(status="accepted")
 
 
