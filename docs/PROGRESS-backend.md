@@ -83,6 +83,40 @@ slice before the frontend relies on it.
 Known limit: rate limits use the direct client address. Behind a proxy, the real client address
 must be passed through before the per-IP limits mean anything in production.
 
+## Slice 2, Feature 1: contract file and auth review: done
+
+- `docs/api-contract.md` is now the single source of truth for the frontend. Every route is marked
+  built or planned. Built: health, signup, verify-email, login, logout, me, reset-request, reset,
+  and the seeker profile routes.
+- Review of verify-email and reset. Checked and already right: tokens are stored only as SHA-256
+  hashes; verification tokens last 3 days and reset tokens 1 hour; both work once; a newer reset
+  request cancels older links; a reset ends every session of the user in the same transaction as
+  the password change. Added tests for each of these (hashes, expiry, replaced token, several
+  sessions).
+- Found and fixed: `reset-request` returned straight away for an unknown email, while a known one
+  wrote to the database, committed and sent mail, so timing showed which accounts exist. Now both
+  paths do the same lookups, the same retire-old-tokens write and a commit, and the email is sent
+  after the response in a background task. A test compares the SQL run on both paths.
+- Not a bug, but worth knowing: nothing resends a verification email yet, and a lockout from
+  repeated wrong passwords is not cleared by a password reset.
+- Added on request: the signup 409 now carries `fields: {"email": "An account with this email
+  already exists."}`, with a test and a contract entry.
+
+## Slice 2, Feature 2: seeker profile: done
+
+- `GET /api/seekers/me` and `PUT /api/seekers/me` (role seeker only). PUT replaces everything in
+  one transaction and locks the profile row, so two saves cannot mix. The repository takes the
+  acting user and touches only that user's rows.
+- Skills are stored lower case in `skills` and `seeker_skills`, and `seeker_profiles.skill_names`
+  is rewritten on every save so the GIN index matches. `years_experience` is the total time across
+  jobs with overlaps counted once. `status` is not touched here (search will decide that).
+- Limits: 30 skills, 20 experience entries, 10 education entries, length limits on every text
+  field, unknown fields (including email and phone) rejected. The formula for `completeness` is
+  in `docs/api-contract.md`; the CV part stays 0 until CV upload exists.
+- Tests: first save, update/replace, search column in step, validation errors in the contract
+  shape, one seeker cannot reach another, employer and admin get 403, anonymous 401, CSRF, and
+  completeness as fields are filled. The role-matrix test covers the new routes automatically.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

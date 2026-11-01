@@ -126,6 +126,9 @@ Limits and rules:
 | experience | up to 20. `company` and `title` 1 to 200 characters, `description` up to 2000 characters, `start` required, `end` optional (`null` = current job) and not before `start` |
 | education | up to 10. `school` and `qualification` 1 to 200 characters, `start` and `end` optional, `end` not before `start` |
 
+Order of returned lists: skills by `years` (highest first) then name; experience and education
+newest `start` first. The order sent in a PUT is not kept.
+
 Dates are ISO dates (`2021-03-01`). The profile never contains an email or phone number; unknown
 fields (including `email` or `phone`) are rejected with **422**. Contact details are changed
 nowhere in this payload.
