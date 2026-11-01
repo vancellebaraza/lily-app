@@ -1,14 +1,25 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 
-const { replace, verifyEmail, resetRequest, resetPassword, clearUser, refresh, show } = vi.hoisted(
+const {
+  replace,
+  verifyEmail,
+  resetRequest,
+  resetPassword,
+  resendVerification,
+  clearUser,
+  refresh,
+  show,
+} = vi.hoisted(
   () => ({
     replace: vi.fn(),
     verifyEmail: vi.fn(),
     resetRequest: vi.fn(),
     resetPassword: vi.fn(),
+    resendVerification: vi.fn(),
     clearUser: vi.fn(),
     refresh: vi.fn(),
     show: vi.fn(),
@@ -25,7 +36,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/lib/api", async () => {
   const client = await import("@/lib/api/client");
-  return { ApiError: client.ApiError, api: { verifyEmail, resetRequest, resetPassword } };
+  return { ApiError: client.ApiError, api: { verifyEmail, resetRequest, resetPassword, resendVerification } };
 });
 vi.mock("@/features/auth/session", () => ({ useSession: () => ({ clearUser, refresh }) }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ show }) }));
@@ -157,5 +168,81 @@ describe("VerifyNotice", () => {
     expect(screen.getByRole("status")).toHaveTextContent("a@b.co");
     await userEvent.click(screen.getByRole("button", { name: "Dismiss email reminder" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("VerifyNotice resend", () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const resendButton = () => screen.getByRole("button", { name: /^Resend/ });
+
+  it("sends once, thanks the person, and counts down 60 seconds before it can be used again", async () => {
+    resendVerification.mockResolvedValue({ status: "accepted" });
+    render(<VerifyNotice email="a@b.co" />);
+    await setup().click(resendButton());
+    await act(async () => {}); // let React run the effect that starts the clock
+
+    expect(resendVerification).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith("We sent a new link.", "success");
+    expect(resendButton()).toBeDisabled();
+    expect(resendButton()).toHaveTextContent("Resend in 60s");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(resendButton()).toHaveTextContent("Resend in 45s");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
+    });
+    expect(resendButton()).toBeEnabled();
+    expect(resendButton()).toHaveTextContent("Resend email");
+  });
+
+  it("does not send again while the button is waiting", async () => {
+    resendVerification.mockResolvedValue({ status: "accepted" });
+    render(<VerifyNotice email="a@b.co" />);
+    const user = setup();
+    const button = resendButton();
+    await user.click(button);
+    await act(async () => {});
+    await user.click(button); // it is disabled now, so nothing happens
+    expect(resendVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the countdown out of the live region", async () => {
+    resendVerification.mockResolvedValue({ status: "accepted" });
+    render(<VerifyNotice email="a@b.co" />);
+    await setup().click(resendButton());
+    expect(screen.getByRole("status")).not.toHaveTextContent("Resend in");
+  });
+
+  it("shows the too-many-times message on a 429 and also waits", async () => {
+    resendVerification.mockRejectedValue(new ApiError(429, "rate_limited", "Slow down."));
+    render(<VerifyNotice email="a@b.co" />);
+    await setup().click(resendButton());
+    expect(show).toHaveBeenCalledWith(
+      "You asked too many times. Please wait and try again.",
+      "error",
+    );
+    expect(resendButton()).toBeDisabled();
+  });
+
+  it("shows other errors and lets the person try again straight away", async () => {
+    resendVerification.mockRejectedValue(new ApiError(0, "network_error", "No connection."));
+    render(<VerifyNotice email="a@b.co" />);
+    await setup().click(resendButton());
+    expect(show).toHaveBeenCalledWith("No connection.", "error");
+    expect(resendButton()).toBeEnabled();
+  });
+
+  it("never mentions whether the email was already verified", async () => {
+    resendVerification.mockResolvedValue({ status: "accepted" });
+    const { container } = render(<VerifyNotice email="a@b.co" />);
+    await setup().click(resendButton());
+    expect(container.textContent?.toLowerCase()).not.toContain("already");
+    expect(JSON.stringify(show.mock.calls).toLowerCase()).not.toContain("already");
   });
 });

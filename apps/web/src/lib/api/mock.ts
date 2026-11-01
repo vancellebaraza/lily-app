@@ -197,6 +197,7 @@ function publicUser(stored: StoredUser): User {
 
 export const MOCK_TOKEN_PREFIX = "mock-";
 const RESET_LIMIT_PER_HOUR = 3;
+const RESEND_LIMIT_PER_HOUR = 3;
 const HOUR_MS = 60 * 60 * 1000;
 const BAD_TOKEN = "This link is invalid or has expired.";
 
@@ -211,6 +212,7 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
   assertMockMode();
   const users = () => store.loadUsers() ?? SEED;
   const resetAsks = new Map<string, number[]>();
+  const resendAsks = new Map<string, number[]>();
 
   function currentUser(): StoredUser | null {
     const id = store.getSession();
@@ -334,6 +336,16 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
 
     if (method !== "GET" && headers.get("X-CSRF-Token") !== csrfFor(user.id)) {
       return fail(403, "forbidden", "Your session check failed. Refresh the page and try again.");
+    }
+
+    if (method === "POST" && path === "/auth/resend-verification") {
+      // 3 per hour per user. The answer never says whether the email was already verified.
+      const recent = (resendAsks.get(user.id) ?? []).filter((time) => now() - time < HOUR_MS);
+      if (recent.length >= RESEND_LIMIT_PER_HOUR) {
+        return fail(429, "rate_limited", "Too many attempts. Try again later.");
+      }
+      resendAsks.set(user.id, [...recent, now()]);
+      return json(202, { status: "accepted" });
     }
 
     if (path === "/seekers/me") {

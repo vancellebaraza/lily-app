@@ -102,6 +102,9 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     me: () => remember(request<AuthResponse>("GET", "/auth/me")),
     verifyEmail: (token: string) =>
       request<StatusResponse<"verified">>("POST", "/auth/verify-email", { token }),
+    /** Always answers 202, whether or not the email was already verified. */
+    resendVerification: () =>
+      request<StatusResponse<"accepted">>("POST", "/auth/resend-verification"),
     resetRequest: (email: string) =>
       request<StatusResponse<"accepted">>("POST", "/auth/reset-request", { email }),
     resetPassword: (token: string, newPassword: string) =>
