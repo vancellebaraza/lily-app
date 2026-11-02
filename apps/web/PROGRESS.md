@@ -212,3 +212,10 @@ Open app instead of being redirected.
   and button at least 44px).
 - **Not checked:** a real phone, and real traffic (speed was not measured, only that the one image
   is optimised and there is no motion).
+
+### Slice 3b proof
+
+Commits on `frontend`: item 1 `3179079`, item 2 `97d8255`. At the end: lint, typecheck, build,
+`check:live-bundle`, 181 unit tests (17 files) and 19 Playwright journeys all pass in mock mode. The built
+output has no reference to Google Fonts, and 11 font files are served from our own domain. Port 3010
+was freed.
