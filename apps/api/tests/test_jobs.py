@@ -528,6 +528,7 @@ def test_matrix_lists_the_job_routes_with_the_right_roles() -> None:
         ("PUT", f"{MINE}/{{job_id}}"),
         ("POST", f"{MINE}/{{job_id}}/publish"),
         ("POST", f"{MINE}/{{job_id}}/close"),
+        ("GET", f"{MINE}/{{job_id}}/applications"),
     }
     assert all(
         found[k]["x-roles"] == ["employer"] and found[k]["x-requires-approval"] is True

@@ -1,13 +1,15 @@
 from typing import Annotated
 
-from fastapi import Depends, Response
+from fastapi import Depends, Query, Response
 
 from app import ratelimit
 from app.access import DB, seeker_only
 from app.principal import Principal
+from app.repositories.applications import SeekerApplicationRepository
 from app.repositories.seeker_profiles import SeekerProfileRepository
 from app.route_check import LilyRouter
 from app.schemas.cv import DownloadUrlOut, UploadUrlIn, UploadUrlOut
+from app.schemas.jobs import MyApplicationPage
 from app.schemas.profile import ProfileIn, ProfileOut
 from app.services.cv import CvService
 
@@ -48,3 +50,13 @@ async def cv_download_url(me: Me, db: DB) -> DownloadUrlOut:
 async def cv_delete(me: Me, db: DB) -> Response:
     await CvService(db).delete(me)
     return Response(status_code=204)
+
+
+@router.get("/me/applications", response_model=MyApplicationPage)
+async def my_applications(
+    me: Me,
+    db: DB,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> MyApplicationPage:
+    return await SeekerApplicationRepository(db).list_own(me, limit, cursor)

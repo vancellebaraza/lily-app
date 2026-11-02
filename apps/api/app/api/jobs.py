@@ -4,10 +4,12 @@ from typing import Annotated
 from fastapi import Depends, Query, Request
 
 from app import ratelimit
-from app.access import DB, public
+from app.access import DB, public, seeker_only
+from app.principal import Principal
+from app.repositories.applications import SeekerApplicationRepository
 from app.repositories.jobs import PublicJobRepository
 from app.route_check import LilyRouter
-from app.schemas.jobs import PublicJobDetailOut, PublicJobPage
+from app.schemas.jobs import ApplicationOut, PublicJobDetailOut, PublicJobPage
 
 router = LilyRouter(prefix="/jobs", tags=["jobs"])
 
@@ -42,3 +44,12 @@ async def list_jobs(
 async def get_job(job_id: uuid.UUID, request: Request, db: DB) -> PublicJobDetailOut:
     await _board_limit(request)
     return await PublicJobRepository(db).get(job_id)
+
+
+@router.post("/{job_id}/apply", response_model=ApplicationOut, status_code=201)
+async def apply(
+    job_id: uuid.UUID, me: Annotated[Principal, Depends(seeker_only)], db: DB
+) -> ApplicationOut:
+    application = await SeekerApplicationRepository(db).apply(me, job_id)
+    await db.commit()
+    return application

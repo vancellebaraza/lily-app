@@ -196,6 +196,19 @@ must be passed through before the per-IP limits mean anything in production.
 - Moved the cursor helpers to `app/pagination.py`; the approvals queue uses them too.
 - Applicant counts read the `applications` table, which has no routes yet (item 2).
 
+## Slice 4b, Item 2: apply and applications: done
+
+- `POST /api/jobs/{id}/apply` (seeker only). The job must be open and its employer still approved,
+  else 404. The unique `(job_id, seeker_id)` constraint is used through `ON CONFLICT DO NOTHING`, so
+  two identical requests racing still give one 201 and one 409.
+- `GET /api/seekers/me/applications`: own applications only, newest first, keyset paged, with job
+  title, company name, job status and application status.
+- `GET /api/employers/me/jobs/{id}/applications`: approved employer, own job only. The applicant
+  view is built from `seeker_profiles` and the skills tables, with its own response types that have
+  no contact field. It never reads `users.email`, `users.phone` or the contact functions. A leak
+  test checks the keys and searches the raw JSON for the seekers' real emails and phone numbers.
+- Skills for a page of applicants come from one query.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

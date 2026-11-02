@@ -1,6 +1,104 @@
 {
   "components": {
     "schemas": {
+      "ApplicantOut": {
+        "properties": {
+          "candidate": {
+            "$ref": "#/components/schemas/CandidateSummary"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "candidate"
+        ],
+        "title": "ApplicantOut",
+        "type": "object"
+      },
+      "ApplicantPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicantOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ApplicantPage",
+        "type": "object"
+      },
+      "ApplicationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "status",
+          "created_at"
+        ],
+        "title": "ApplicationOut",
+        "type": "object"
+      },
       "ApprovalItem": {
         "properties": {
           "company": {
@@ -134,6 +232,49 @@
           }
         },
         "title": "ApproveIn",
+        "type": "object"
+      },
+      "CandidateSummary": {
+        "description": "What an employer sees of an applicant. Deliberately no email, phone or CV link.",
+        "properties": {
+          "completeness": {
+            "title": "Completeness",
+            "type": "integer"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "seeker_id": {
+            "format": "uuid",
+            "title": "Seeker Id",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillLevel"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "years_experience": {
+            "title": "Years Experience",
+            "type": "number"
+          }
+        },
+        "required": [
+          "seeker_id",
+          "headline",
+          "location",
+          "years_experience",
+          "skills",
+          "completeness"
+        ],
+        "title": "CandidateSummary",
         "type": "object"
       },
       "CvOut": {
@@ -679,6 +820,90 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "MyApplicationOut": {
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_status": {
+            "enum": [
+              "draft",
+              "open",
+              "closed"
+            ],
+            "title": "Job Status",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "status",
+          "created_at",
+          "job_title",
+          "company_name",
+          "job_status"
+        ],
+        "title": "MyApplicationOut",
+        "type": "object"
+      },
+      "MyApplicationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyApplicationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MyApplicationPage",
+        "type": "object"
+      },
       "ProfileIn": {
         "additionalProperties": false,
         "properties": {
@@ -1143,6 +1368,24 @@
           "years"
         ],
         "title": "SkillItem",
+        "type": "object"
+      },
+      "SkillLevel": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "years": {
+            "title": "Years",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "years"
+        ],
+        "title": "SkillLevel",
         "type": "object"
       },
       "StatusOut": {
@@ -2113,6 +2356,82 @@
         ]
       }
     },
+    "/api/employers/me/jobs/{job_id}/applications": {
+      "get": {
+        "operationId": "job_applicants_api_employers_me_jobs__job_id__applications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicantPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Applicants",
+        "tags": [
+          "employers"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
     "/api/employers/me/jobs/{job_id}/close": {
       "post": {
         "operationId": "close_job_api_employers_me_jobs__job_id__close_post",
@@ -2393,6 +2712,53 @@
         ]
       }
     },
+    "/api/jobs/{job_id}/apply": {
+      "post": {
+        "operationId": "apply_api_jobs__job_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply",
+        "tags": [
+          "jobs"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
     "/api/seekers/me": {
       "get": {
         "operationId": "get_profile_api_seekers_me_get",
@@ -2452,6 +2818,72 @@
           }
         },
         "summary": "Put Profile",
+        "tags": [
+          "seekers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/seekers/me/applications": {
+      "get": {
+        "operationId": "my_applications_api_seekers_me_applications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyApplicationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Applications",
         "tags": [
           "seekers"
         ],

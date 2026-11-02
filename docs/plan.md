@@ -416,7 +416,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 2: verify-email, reset-request and reset reviewed and fixed, `docs/api-contract.md`, seeker profile GET/PUT
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
 - [x] Slice 4a: employer company profile, admin approval queue (pushed, 216 tests)
-- [ ] Slice 4b: jobs (employer posts, public board, seeker apply)
+- [x] Slice 4b: jobs (employer posts, public board), seeker apply, applications lists (pushed)
 - [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1)
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
 - [ ] Slice 7: courses, enrollment on payment, outline, presigned playback
@@ -450,6 +450,7 @@ Add one line per finished slice: date, what, commit.
 - Slice 1 to 2 (frontend): auth screens, verify and reset, seeker profile. 109 unit tests, 3 Playwright journeys. Merged to main (PR 2).
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Backend slice 4a: employer company profile and admin approval queue. 216 tests. Pushed to `backend`, not yet merged.
+- Backend slice 4b: employer jobs, public job board, apply, applications lists. Pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button committed (`061f580`, `7f4244c`), CV card in progress.
 
 ## 13. Open decisions and owner to-dos

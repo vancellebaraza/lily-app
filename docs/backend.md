@@ -114,6 +114,7 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
 
 ### Slice 4: employers, approvals, jobs
 - 4a (built): `GET/PUT /api/employers/me` and the admin approval queue.
+- 4b (built): employer jobs, public job board, apply, applications lists.
 - Employer jobs: create, edit, publish, close, list own. Salary, skills with minimum years, minimum experience.
 - Public job board `GET /api/jobs` with keyset paging, and `GET /api/jobs/{id}`.
 - Seeker apply: `POST /api/jobs/{id}/apply`, `GET /api/seekers/me/applications`. One application per job per seeker.

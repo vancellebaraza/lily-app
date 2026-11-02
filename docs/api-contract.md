@@ -198,9 +198,25 @@ needed). Your current CV is never touched by a failed confirm.
 **4. DELETE /api/seekers/me/cv**, needs `X-CSRF-Token`. Deletes the file and clears the CV.
 Returns **204** (also when there was no CV). `completeness` drops by 10.
 
-### POST /api/jobs/{id}/apply: planned
+### POST /api/jobs/{id}/apply: built
+Role `seeker`, needs `X-CSRF-Token`. No body. The job must be open (and its employer still
+approved); a draft, closed or unknown job gives **404** `not_found`. A second application to the
+same job gives **409** `conflict`. Returns **201**:
 
-### GET /api/seekers/me/applications: planned
+```
+application = {id, job_id, status: "submitted"|"reviewed"|"rejected", created_at}
+```
+
+### GET /api/seekers/me/applications: built
+Role `seeker`. `?limit=20&cursor=`, limit 1 to 100. The seeker's own applications, newest first,
+keyset paged by `(created_at, id)`. Returns `{items: [my_application], next_cursor}`:
+
+```
+my_application = application + {job_title, company_name, job_status: "draft"|"open"|"closed"}
+```
+
+A job that has since been closed still shows, with `job_status: "closed"`. Other seekers'
+applications are never visible.
 
 ## Employer
 
@@ -265,6 +281,19 @@ first, then by name.
   description gives **422** with `fields`. Any other state gives **409**. Returns **200** `job`.
 - **POST /api/employers/me/jobs/{id}/close**: open to closed. Any other state gives **409**.
   Returns **200** `job`.
+
+- **GET /api/employers/me/jobs/{id}/applications**: approved employer, own job only (another
+  employer's job is **404**). `?limit=20&cursor=`, limit 1 to 100. Applicants newest first, keyset
+  paged by `(created_at, id)`. Returns `{items: [applicant], next_cursor}`:
+
+  ```
+  applicant = {id, status, created_at,
+               candidate: {seeker_id, headline, location, years_experience,
+                           skills: [{name, years}], completeness}}
+  ```
+
+  There is **no email, phone, CV link or any other contact field**. Contact details still need an
+  unlock (slice 6). Works for closed jobs too.
 
 There is no delete route; close a job instead.
 

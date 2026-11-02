@@ -5,11 +5,12 @@ from fastapi import Depends, Query
 
 from app.access import DB, employer_any, employer_approved
 from app.principal import Principal
+from app.repositories.applications import ApplicantRepository
 from app.repositories.employer_profiles import EmployerProfileRepository
 from app.repositories.jobs import EmployerJobRepository
 from app.route_check import LilyRouter
 from app.schemas.employer import EmployerProfileIn, EmployerProfileOut
-from app.schemas.jobs import JobIn, JobOut, JobSummaryPage
+from app.schemas.jobs import ApplicantPage, JobIn, JobOut, JobSummaryPage
 
 router = LilyRouter(prefix="/employers", tags=["employers"])
 
@@ -72,3 +73,14 @@ async def close_job(job_id: uuid.UUID, me: ApprovedMe, db: DB) -> JobOut:
     job = await EmployerJobRepository(db).close(me, job_id)
     await db.commit()
     return job
+
+
+@router.get("/me/jobs/{job_id}/applications", response_model=ApplicantPage)
+async def job_applicants(
+    job_id: uuid.UUID,
+    me: ApprovedMe,
+    db: DB,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> ApplicantPage:
+    return await ApplicantRepository(db).list_for_job(me, job_id, limit, cursor)
