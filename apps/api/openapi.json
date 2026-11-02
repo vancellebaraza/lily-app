@@ -234,6 +234,102 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "CandidatePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateResult"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "CandidatePage",
+        "type": "object"
+      },
+      "CandidateResult": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "now",
+              "1_month",
+              "3_months"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "completeness": {
+            "title": "Completeness",
+            "type": "integer"
+          },
+          "expected_salary": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Salary"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchOut"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillLevel"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "years_experience": {
+            "title": "Years Experience",
+            "type": "number"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "headline",
+          "location",
+          "years_experience",
+          "availability",
+          "expected_salary",
+          "completeness",
+          "skills",
+          "match"
+        ],
+        "title": "CandidateResult",
+        "type": "object"
+      },
       "CandidateSummary": {
         "description": "What an employer sees of an applicant. Deliberately no email, phone or CV link.",
         "properties": {
@@ -818,6 +914,53 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "MatchOut": {
+        "description": "Points each factor contributed (out of its weight), the integer total, and skills hit.",
+        "properties": {
+          "experience": {
+            "title": "Experience",
+            "type": "number"
+          },
+          "location": {
+            "title": "Location",
+            "type": "number"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "number"
+          },
+          "salary": {
+            "title": "Salary",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "skills": {
+            "title": "Skills",
+            "type": "number"
+          }
+        },
+        "required": [
+          "score",
+          "skills",
+          "experience",
+          "location",
+          "salary",
+          "quality",
+          "matched_skills"
+        ],
+        "title": "MatchOut",
         "type": "object"
       },
       "MyApplicationOut": {
@@ -2756,6 +2899,184 @@
         "x-requires-approval": false,
         "x-roles": [
           "seeker"
+        ]
+      }
+    },
+    "/api/search/candidates": {
+      "get": {
+        "operationId": "search_candidates_api_search_candidates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skills",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skills"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "in": "query",
+            "name": "availability",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "now",
+                    "1_month",
+                    "3_months"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Availability"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_experience_years",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Experience Years"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_salary",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Salary"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Candidates",
+        "tags": [
+          "search"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
         ]
       }
     },

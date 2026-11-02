@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.errors import forbidden
 from app.models import Education, Experience, SeekerProfile, SeekerSkill, Skill, StoredFile
 from app.principal import Principal
+from app.repositories.app_settings import searchable_min_completeness
 from app.schemas.profile import (
     CvOut,
     EducationItem,
@@ -46,6 +47,13 @@ class SeekerProfileRepository:
             row = (await self.db.execute(query)).scalar_one()
         return row
 
+    async def _sync_status(self, profile: SeekerProfile) -> None:
+        """Searchable (approved) at or above the threshold, draft below it. Hidden stays hidden."""
+        if profile.status == "hidden":
+            return
+        threshold = await searchable_min_completeness(self.db)
+        profile.status = "approved" if profile.completeness >= threshold else "draft"
+
     async def get_own(self, actor: Principal) -> ProfileOut:
         self._require_seeker(actor)
         return await self._read(await self._profile_row(actor))
@@ -56,6 +64,7 @@ class SeekerProfileRepository:
         profile = await self._profile_row(actor, lock=True)
         current = await self._read(profile)
         profile.completeness = completeness(current, has_cv=current.cv is not None)
+        await self._sync_status(profile)
         await self.db.flush()
         return current.model_copy(update={"completeness": profile.completeness})
 
@@ -110,6 +119,7 @@ class SeekerProfileRepository:
         profile.skill_names = sorted(names)  # keeps the search index in step with the skills
         profile.years_experience = years_of_experience(data)
         profile.completeness = completeness(data, has_cv=profile.cv_file_id is not None)
+        await self._sync_status(profile)
         await self.db.flush()
         return await self._read(profile)
 

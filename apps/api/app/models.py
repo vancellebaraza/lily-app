@@ -215,3 +215,11 @@ class Application(Base):
     seeker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seeker_profiles.user_id"))
     status: Mapped[str] = mapped_column(default="submitted")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())

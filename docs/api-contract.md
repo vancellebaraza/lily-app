@@ -315,12 +315,72 @@ public_job = {id, title, location, salary_max, min_experience_years, skills: [{n
 - **GET /api/jobs/{id}**: `public_job` plus `description`. A draft, closed or unknown job, or one
   of an employer who is no longer approved, gives **404**.
 
-## Search: planned
+## Search
 
-### POST /api/search/candidates
-Body `{job_id?, filters: {skills[], location, min_years, max_salary, availability}, limit, cursor}`.
-Returns items `[{candidate_id, headline, location, years_experience, top_skills[], expected_salary, score, unlocked}]`.
-Never contains any contact field.
+### Searchable profiles: built
+A seeker profile has a `status`: `draft`, `approved` or `hidden`. It is **searchable** when it is
+`approved`. The server sets this on every profile save, CV confirm and CV delete (they change
+`completeness`): at or above `settings.searchable_min_completeness` (default **60**) the profile
+becomes `approved`, below it goes back to `draft`. A `hidden` profile is never changed by this.
+Raising or lowering the setting takes effect for a profile at its next save or CV change.
+
+### GET /api/search/candidates: built
+Role `employer`, **approved** only (pending or rejected: **403** `not_approved`; seekers and
+admins **403** `forbidden`; signed out **401**). Limit: **60 requests per minute per user**
+(**429** `rate_limited`). All parameters are optional:
+
+| Parameter | Meaning |
+| --- | --- |
+| `job_id` | One of the employer's own jobs (another's or unknown: **404**). Supplies defaults: its skills (with `min_years`), `min_experience_years`, `location` (if not empty) and `salary_max` as the salary ceiling |
+| `skills` | Repeatable (`skills=python&skills=sql`), trimmed and lower-cased, up to 20. Replaces the job's skills; required years are then 0 |
+| `location` | Text, up to 100 characters |
+| `availability` | `now`, `1_month` or `3_months`: candidates available **by then** (`1_month` also returns `now`; `3_months` returns all) |
+| `min_experience_years` | 0 to 60 |
+| `max_salary` | The employer's ceiling, integer KES from 0 |
+| `limit` | 1 to 50, default 20 |
+| `cursor` | The `next_cursor` of the previous page |
+
+Anything given explicitly overrides what `job_id` supplied. A bad value gives **422**.
+
+**Hard filters**, applied first in this order: (1) profile status `approved`; (2) `availability`,
+if given; (3) `location`, if given: a case-insensitive match on the whole value after trimming
+(`nairobi` matches `Nairobi` but not `Nairobi, Kenya`); (4) `max_salary`, if given: a candidate
+whose `expected_salary` is above it is removed, one with no expected salary stays; (5) `skills`,
+if any are asked for: the candidate must have **at least one** of them.
+
+**Score** (rounded to a whole number out of 100) for what is left. The weights come from
+`settings.scoring_weights` (defaults `skills 40, experience 25, location 15, salary 10,
+quality 10`; a missing key uses its default). Each factor is between 0 and 1 and is multiplied by
+its weight:
+
+| Factor | Rule |
+| --- | --- |
+| skills | for each requested skill: the candidate's years divided by the required years, at most 1; 1 when the required years are 0 and the candidate has the skill; 0 when the candidate lacks it. The factor is the average over the requested skills |
+| experience | `min(years_experience / min_experience_years, 1)`; 1 when the minimum is 0 or not given |
+| location | 1 on a case-insensitive match, 0 otherwise; 1 when no location was asked for |
+| salary | 1 when `expected_salary` is at or below the ceiling; 0.5 when the candidate has none; 1 when no ceiling was given |
+| quality | `completeness / 100` |
+
+When a criterion is absent its factor is 1 for everyone, so it does not change the order.
+Worked example (job wants python 4 years and sql 2 years; candidate has python 2 and sql 2,
+completeness 80, nothing else asked): skills `(0.5 + 1) / 2 = 0.75` gives 30, experience 25,
+location 15, salary 10, quality 8: total **88**.
+
+Order: score descending, then candidate id ascending, so ties are stable. Keyset paged on
+`(score, id)`; `cursor` is opaque.
+
+Returns **200** `{"items": [result], "next_cursor": null | "string"}`:
+
+```
+result = {candidate_id, headline, location, years_experience, availability, expected_salary,
+          completeness, skills: [{name, years}],
+          match: {score, skills, experience, location, salary, quality, matched_skills: [string]}}
+```
+
+`candidate_id` is the seeker's user id (use it with the candidate routes). `match.skills` to
+`match.quality` are the points each factor gave (out of its weight, one decimal); `score` is their
+sum rounded to an integer. **There is no name, email, phone or other contact field**, and the
+response type does not have one.
 
 ### GET /api/candidates/{id}
 Profile summary without contact details, plus `unlocked`.

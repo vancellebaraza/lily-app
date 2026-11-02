@@ -209,6 +209,50 @@ must be passed through before the per-IP limits mean anything in production.
   test checks the keys and searches the raw JSON for the seekers' real emails and phone numbers.
 - Skills for a page of applicants come from one query.
 
+## Slice 5, Item 1: searchable profiles and candidate search: done
+
+- Migration `0004_searchable_profiles`: setting `searchable_min_completeness` (60) and a backfill
+  that sets existing draft profiles at or above it to `approved`. A test downgrades to 0003 and
+  migrates forward to check the backfill. A profile's `status` is now synced on every save and on
+  CV confirm and delete (`SeekerProfileRepository._sync_status`); `hidden` is never touched.
+- `GET /api/search/candidates` (approved employers, 60 per minute per user). Filtering and scoring
+  are one SQL statement (`app/repositories/candidate_search.py`); the weights are read from
+  `settings` inside that statement. The result type has no name or contact field; tests check the
+  keys, the model fields, and search the raw JSON for the seekers' real emails and phones.
+- The per-skill score is a `LEFT JOIN LATERAL` per candidate. A first version used a grouped CTE
+  joined back to the candidates; EXPLAIN showed it re-running once per candidate, so it was
+  replaced before commit. The lateral part is skipped when no skill was asked for.
+- Keyset cursor is `(score, id)`; the score is the rounded integer, so ties are stable.
+
+EXPLAIN (ANALYZE) on a seeded `lily_test` set of 1,000 seeker profiles (about 80% approved, 30
+skills, 4 per person, random location, availability, salary and completeness), run as
+`lily_migrator`, then truncated again. Case A: skills `skill3` (2 years) and `skill7` (1 year),
+location `nairobi`, ceiling 150000, minimum experience 4; 25 candidates pass the hard filters.
+Planning 8.3 ms, **execution 3.8 ms**:
+
+```
+Limit (actual rows=21)
+  -> Sort (actual rows=21)                            top-N by score desc, user_id
+     -> Nested Loop (actual rows=25)                  cross join to the one-row weights CTE
+        -> Nested Loop Left Join (actual rows=25)
+           -> Seq Scan on seeker_profiles p (actual rows=25)
+                Filter: salary, skill_names && '{skill3,skill7}', status = 'approved', location
+                Rows Removed by Filter: 975
+           -> Aggregate (actual rows=1 loops=25)      the lateral skill score, once per candidate
+              -> Nested Loop Left Join (actual rows=2 loops=25)
+                 -> Hash Right Join: skills s with the 2 requested names (Function Scan)
+                 -> Memoize -> Index Scan using seeker_skills_pkey (seeker_id, skill_id)
+Execution Time: 3.792 ms
+```
+
+Case B, no filters (browse everyone approved, 823 rows scored, skill part skipped): execution
+8.1 ms with a sequential scan. At this size the planner prefers a sequential scan over
+`seeker_profiles_skills_gin`, and even with `enable_seqscan = off` it chose the
+`(status, availability, location)` index, because 'skill3 or skill7' matches about 19% of
+profiles. The GIN index (`skill_names &&`) is there for selective skill filters on a larger
+table; it has not been shown to be used on this data. Re-check with `EXPLAIN` when profiles pass
+about 10,000.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

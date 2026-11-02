@@ -241,7 +241,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 ## 7. Database (PostgreSQL 16)
 
 27 tables, UUID primary keys (`gen_random_uuid()`), foreign keys with indexes, CHECK constraints.
-Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`.
+Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`.
 
 | Table | Purpose and key columns |
 | --- | --- |
@@ -271,7 +271,7 @@ Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`,
 | `messages` | `conversation_id`, `sender_id`, `body` (1 to 4000), `sent_at` |
 | `notifications` | `user_id`, `type`, `title`, `body`, `read_at` |
 | `audit_log` | `actor_id`, `action`, `target_type`, `target_id`, `meta` jsonb. Append-only for the app |
-| `settings` | `key`, `value` jsonb. Seeded: `scoring_weights` `{"skills":40,"experience":25,"location":15,"salary":10,"quality":10}`, `unlock_price_kes` `500` (placeholder price) |
+| `settings` | `key`, `value` jsonb. Seeded: `scoring_weights` `{"skills":40,"experience":25,"location":15,"salary":10,"quality":10}`, `unlock_price_kes` `500` (placeholder price), `searchable_min_completeness` `60` (migration 0004) |
 
 ### Database logins and the two locks
 
@@ -378,12 +378,13 @@ returns the full profile. `download-url` gives `{download_url, expires_in: 300}`
 experience 20, education 10, CV 10. Without a CV the most a profile can score is 90. The server
 computes it, the client never sends it.
 
-**Search (planned).** Hard filters first: approved profile, location, availability, salary
+**Search (built).** Hard filters first: approved profile, location, availability, salary
 expectation above the employer's ceiling removes the candidate. Then rank the rest out of 100:
 skills overlap 40, experience 25, location 15, salary fit 10, profile quality 10. One SQL query,
 GIN index on skills, keyset paging on (score, id). The response type has no contact fields. Weights
-live in `settings.scoring_weights`. Profile `status` becomes `approved` (searchable) in the search
-slice, not before.
+live in `settings.scoring_weights`. A profile's `status` becomes `approved` (searchable) when its
+completeness reaches `settings.searchable_min_completeness` (60); exact rules are in
+`docs/api-contract.md`.
 
 **Unlock and payment flow (planned).** The client sends only the target and phone. The server reads
 the price (`settings.unlock_price_kes`, `courses.price_kes`). The API starts an STK push and stores a
@@ -417,7 +418,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
 - [x] Slice 4a: employer company profile, admin approval queue (pushed, 216 tests)
 - [x] Slice 4b: jobs (employer posts, public board), seeker apply, applications lists (pushed)
-- [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1)
+- [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1). 5a candidate search done, 5b candidate detail and contact next
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
 - [ ] Slice 7: courses, enrollment on payment, outline, presigned playback
 - [ ] Slice 8: chat WebSocket, Redis fan-out, notifications
