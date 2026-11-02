@@ -1,0 +1,162 @@
+# Lily: backend guide
+
+For the backend agent. Read `plan.md` first (product, database, security, status), then this file,
+then `docs/PROGRESS-backend.md` and `docs/api-contract.md`.
+
+Work in `lily-backend` on branch `backend`. Python 3.12 in a virtual environment. Build one slice
+at a time and stop when it is done.
+
+## 1. Commands
+
+Windows (PowerShell) first, because that is the owner's machine. Run from the repo root.
+
+| What | Command |
+| --- | --- |
+| Rebuild venv, start containers, migrate | `scripts\setup.ps1` (Linux/macOS: `scripts/setup`) |
+| Run the API on 8010 | `scripts\run-api.ps1` (`scripts/run-api`) |
+| Check R2 (needs keys) | `scripts\check_r2.ps1` (`scripts/check_r2`) |
+| Lint | `ruff check .` (in `apps/api`) |
+| Types | `mypy .` (in `apps/api`) |
+| Tests | `pytest` (in `apps/api`). Use `pytest path::test` while working |
+| New migration | `alembic revision -m "..."` (in `apps/api`, as `lily_migrator`) |
+| Seed dev data (idempotent, refuses production) | `python -m scripts.seed_dev` |
+| First admin | `python -m scripts.create_admin` (hidden password prompt, never printed) |
+| Regenerate `openapi.json` | `python -m scripts.export_openapi` |
+
+Only containers `lily-postgres` (5433) and `lily-redis` (6380) may run. Tests use a separate
+`lily_test` database rebuilt from the migrations, never dev data.
+
+## 2. Code layout (`apps/api`)
+
+```
+app/
+  main.py              app factory, startup checks
+  config.py            settings (refuses mock payments or lily-dev bucket in production)
+  db.py                async engine and session
+  models.py            SQLAlchemy models
+  errors.py            one handler producing the contract error shape
+  logging_setup.py     JSON logs, masks phones and secrets
+  principal.py         the acting user
+  access.py            role dependencies (public, any_user, seeker_only, employer_any, employer_approved, admin_only)
+  route_check.py       fails startup if a route has no role label
+  security.py          argon2, session tokens, CSRF, keyed email hash
+  ratelimit.py         Redis limits (fail open)
+  redis_client.py
+  api/                 routers: auth.py, health.py, seekers (profile, cv)
+  services/            business logic: auth.py, ...
+  repositories/        data access, takes the acting user: accounts.py, contacts.py, ...
+  schemas/             Pydantic request and response types
+  integrations/        email/, storage/ (base.py, mock.py, real.py), later payments/, sms/, video/, live/, cvparser/
+alembic/versions/      0001_initial_schema.py, 0002_cv_upload.py
+scripts/               check_r2, create_admin, export_openapi, seed_dev
+tests/                 conftest, actors, helpers, test_* (role matrix, route declarations, code rules, db security)
+```
+
+Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Routers never write SQL.
+
+## 3. Rules that never bend
+
+1. **Every route declares its role.** No label, no startup. Labels appear as `x-roles` in `openapi.json`.
+2. **Every repository method takes the acting user** and adds the ownership filter itself.
+3. **Seeker contacts.** No code outside `repositories/contacts.py` names `seeker_contacts` or calls
+   `get_unlocked_contact` / `upsert_seeker_contact`. The source-scan test fails the build if it does.
+   Search and list response types have no contact fields at all.
+4. **Payments.** Only the payment service calls `fulfil_payment`. Nothing else creates an unlock
+   or enrollment. The client never sends an amount.
+5. **Errors** always use the contract shape and codes (plan.md section 9). Add `fields` for 422
+   and for the duplicate-email 409.
+6. **Unknown fields are rejected** (`extra="forbid"`) on every request body.
+7. **Secrets** only from the environment. Never in code, logs, tests or commits. Never print keys.
+8. **Logs** never hold passwords, tokens or full phone numbers.
+9. **Migrations** are new files. Never edit an old migration. Each has a working downgrade where
+   possible, and takes no long locks.
+10. **Time and money.** UTC everywhere. Money is integer KES.
+11. **Network calls inside async code** (boto3, etc.) run in a worker thread so they do not block.
+12. **No commit carries AI attribution.**
+
+## 4. Add a route: checklist
+
+1. Write the schema (request, response) in `schemas/`.
+2. Add the repository method (takes the acting user, ownership filter inside).
+3. Add the service function (rules, transaction boundary, rate limit if needed).
+4. Add the router function with its role label. Signed-in writes need CSRF automatically through the dependency.
+5. Update `docs/api-contract.md` in the same commit (path, role, request, response, errors, limits).
+6. Tests: happy path, validation errors in contract shape, another user's records give 404 or 403,
+   every wrong role gives 403, anonymous gives 401, CSRF missing gives 403 on writes.
+   The role-matrix test picks up new routes from OpenAPI. Add the route to it where needed.
+7. Regenerate `openapi.json`.
+8. Run `ruff`, `mypy`, and the full `pytest` once.
+
+## 5. Auth details (built)
+
+- Signup: seekers' email and phone go only to `seeker_contacts` via `upsert_seeker_contact`; the
+  `users` row keeps the keyed email hash. Employers start `pending`. Duplicate email gives 409 with
+  `fields.email = "An account with this email already exists."`.
+- Login finds the account by the keyed hash. Unknown email still verifies a dummy hash.
+- Verification tokens last 3 days, reset tokens 1 hour, both single use and stored as hashes. A newer
+  reset request cancels older links. A reset ends every session and clears the failed-login
+  counter and lockout (Redis, cleared just after the database commit).
+- Reset-request: same lookups, same write and commit for known and unknown emails. A test compares
+  the SQL on both paths. The email goes out in a background task.
+- Resend-verification: signed in, any role, CSRF. Already verified gives 202 and sends nothing.
+
+## 6. Seeker profile and CV (built)
+
+- `PUT /api/seekers/me` replaces the whole profile in one transaction and locks the profile row.
+  `skill_names` is rewritten on every save. `years_experience` counts overlapping jobs once and is
+  not in the payload. Profile `status` stays `draft`; the search slice decides when it becomes `approved`.
+- CV: pending upload is a `files` row (`status = pending`). The profile points at the active CV through
+  `cv_file_id`. Confirm uses `head_object` (exists, size, type). A too-big or wrong-type file is deleted.
+  A confirm for a file that has not arrived keeps the pending row so the client can retry. A good file
+  replaces the old CV and the old object is deleted after the commit (a failed delete is logged only).
+
+## 7. What the slices still need
+
+### Slice 4: employers, approvals, jobs
+- `GET/PUT /api/employers/me` (employer, any status can edit own company profile).
+- Admin approval queue: list pending employers, approve or reject with a reason. Writes `approval_decided_by/at` and `audit_log`.
+- Employer jobs: create, edit, publish, close, list own. Salary, skills with minimum years, minimum experience.
+- Public job board `GET /api/jobs` with keyset paging, and `GET /api/jobs/{id}`.
+- Seeker apply: `POST /api/jobs/{id}/apply`, `GET /api/seekers/me/applications`. One application per job per seeker.
+- Notify the employer on a new application and the seeker on approval once notifications exist (slice 8). Until then, only write the audit row.
+
+### Slice 5: search
+- `GET /api/search/candidates` for approved employers only. Filters: skills, location, availability, salary ceiling, experience. Hard filters first, then score (plan.md section 10). One SQL query, keyset paging.
+- `GET /api/candidates/{id}`: profile without contacts. `GET /api/candidates/{id}/contact`: 403 `not_unlocked` unless an unlock exists, then `get_unlocked_contact`.
+- Profile becomes searchable (`status = approved`) when completeness reaches a threshold the owner confirms.
+- Tests: no contact field in any search response, ordering and tie-breaks, keyset paging, filters.
+
+### Slice 6: payments and unlock (mock)
+- `PaymentProvider` interface and a mock (phone ending `0` fails, else success after about 3 seconds via the real callback handler).
+- `POST /api/payments/stk`, `GET /api/payments/{id}/status`, `POST /api/payments/callback/{secret}` (stores the raw body, then queries the provider).
+- Celery: re-check pending after 30 seconds, sweep every minute, expire after 15 minutes.
+- Tests: replayed callback never unlocks twice, wrong amount or status in the callback is ignored, expiry, two payments racing.
+
+### Slice 7: courses
+Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.
+
+### Slice 8: chat and notifications
+WebSocket `/ws/chat` using the session cookie. Save, then publish to Redis. Conversation created by one function that checks the unlock. `notify()` writes the in-app row and queues email and SMS through the interfaces.
+
+### Slice 9 to 11
+Admin console routes, security pass (contact-leak scan, replay tests, `pip-audit`), Dockerfiles and compose, backups with a restore drill.
+
+### Backlog (small, do when told)
+- CV confirm: check the first bytes (`%PDF`, zip header) and not only the browser's content type.
+- Download link with the original filename (Content-Disposition option on the storage interface).
+- Cleanup job for CV uploads that were never confirmed. No lifecycle rule on `cvs/`.
+- Pass the real client IP through the proxy before the per-IP limits count for anything.
+- Run `scripts/check_r2` once the keys exist.
+
+## 8. Definition of done for a slice
+
+- `ruff`, `mypy` and the full test suite pass. The test count only goes up.
+- `docs/api-contract.md`, `docs/PROGRESS-backend.md` and `plan.md` (section 11 and 12) are updated.
+- Role-matrix test covers every new route.
+- Nothing left running except `lily-postgres` and `lily-redis`.
+- Committed in small steps with plain messages, no AI attribution, pushed to `backend`.
+
+## 9. Report format
+
+When you stop, reply short: what was built, decisions you made that the brief did not cover,
+anything you noticed and left alone, and anything not verified (for example R2 not tried for real).
