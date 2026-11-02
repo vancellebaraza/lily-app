@@ -178,3 +178,40 @@ class AuditLog(Base):
     target_id: Mapped[str | None]
     meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    employer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str]
+    description: Mapped[str] = mapped_column(Text, default="")
+    min_experience_years: Mapped[Decimal] = mapped_column(Numeric(4, 1), default=Decimal(0))
+    location: Mapped[str] = mapped_column(Text, default="")
+    salary_max: Mapped[int | None]
+    status: Mapped[str] = mapped_column(default="draft")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class JobSkill(Base):
+    __tablename__ = "job_skills"
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("jobs.id"), primary_key=True
+    )
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("skills.id"), primary_key=True
+    )
+    min_years: Mapped[Decimal] = mapped_column(Numeric(4, 1), default=Decimal(0))
+
+
+class Application(Base):
+    __tablename__ = "applications"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id"))
+    seeker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seeker_profiles.user_id"))
+    status: Mapped[str] = mapped_column(default="submitted")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -180,6 +180,22 @@ must be passed through before the per-IP limits mean anything in production.
   only in the test; nothing test-only is in the real app.
 - Added an `AuditLog` model (the table already existed).
 
+## Slice 4b, Item 1: jobs: done
+
+- Migration `0003_job_title_search`: a GIN index on `to_tsvector('english', title)` for the board.
+- Employer routes under `/api/employers/me/jobs` (create as draft, own list with applicant count,
+  get, replace, publish, close). All are `employer_approved`. `EmployerJobRepository` takes the
+  acting user and filters by `employer_id` inside, so another employer's job is a 404. State
+  changes lock the job row. A closed job is read-only (409).
+- Public board `GET /api/jobs` and `GET /api/jobs/{id}`: public routes, 60 per minute per address.
+  Open jobs of approved, active employers only. Filters `q` (Postgres full-text on the title),
+  `location` (case-insensitive contains, `%` and `_` are literal) and `skill`. Keyset paged by
+  `(created_at, id)`. Skills for a page are fetched in one query.
+- The board's types hold no employer contact field; a test searches the raw JSON for the
+  employer's email, phone and id.
+- Moved the cursor helpers to `app/pagination.py`; the approvals queue uses them too.
+- Applicant counts read the `applications` table, which has no routes yet (item 2).
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

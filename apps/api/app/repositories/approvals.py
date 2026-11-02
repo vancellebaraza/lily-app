@@ -4,7 +4,6 @@ Every method takes the acting user and refuses anyone who is not an admin, on to
 own role check. A decision and its audit row are written in the caller's transaction.
 """
 
-import base64
 import uuid
 from datetime import UTC, datetime
 from typing import Literal, cast
@@ -12,31 +11,15 @@ from typing import Literal, cast
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.errors import conflict, forbidden, not_found, validation_error
+from app.errors import conflict, forbidden, not_found
 from app.models import AuditLog, EmployerProfile, User
+from app.pagination import decode_cursor, encode_cursor
 from app.principal import Principal
 from app.schemas.approvals import ApprovalItem, ApprovalPage, ApprovalStatus
 from app.schemas.employer import EmployerProfileOut
 
 Decision = Literal["approved", "rejected"]
 AUDIT_ACTION = {"approved": "approval.approve", "rejected": "approval.reject"}
-
-
-def encode_cursor(created_at: datetime, user_id: uuid.UUID) -> str:
-    raw = f"{created_at.astimezone(UTC).isoformat()}|{user_id}"
-    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
-
-
-def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
-    try:
-        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
-        stamp, _, ident = raw.partition("|")
-        when = datetime.fromisoformat(stamp)
-        if when.tzinfo is None:
-            raise ValueError("time without a zone")
-        return when, uuid.UUID(ident)
-    except ValueError:  # bad base64, bad utf-8, bad time or bad uuid
-        raise validation_error("Some fields are invalid.", {"cursor": "Invalid cursor."}) from None
 
 
 class ApprovalRepository:

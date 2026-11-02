@@ -198,9 +198,6 @@ needed). Your current CV is never touched by a failed confirm.
 **4. DELETE /api/seekers/me/cv**, needs `X-CSRF-Token`. Deletes the file and clears the CV.
 Returns **204** (also when there was no CV). `completeness` drops by 10.
 
-### GET /api/jobs: planned
-Open jobs (list shape above).
-
 ### POST /api/jobs/{id}/apply: planned
 
 ### GET /api/seekers/me/applications: planned
@@ -232,10 +229,62 @@ including `email`, `phone` and `role`, give **422** with the field name in `fiel
 An invalid website gives **422** with `fields.website` ("Enter a valid web address starting with
 http:// or https://."). One employer can never read or change another's profile.
 
-### GET, POST /api/employers/me/jobs: planned
+### Employer jobs: built
+All six routes need an **approved** employer: a pending or rejected employer gets **403**
+`not_approved`, seekers and admins **403** `forbidden`, signed-out callers **401**. Writes need
+`X-CSRF-Token`. Another employer's job is **404** `not_found` on every route.
 
-### GET, PUT, DELETE /api/employers/me/jobs/{id}: planned
-`job = {title, description, skills: [{name, min_years}], min_experience_years, location, salary_max, status: "draft"|"open"|"closed"}`
+```
+job_input = {title, description?, location?, min_experience_years?, salary_max?, skills?}
+job = {id, title, description, location, min_experience_years, salary_max, status: "draft"|"open"|"closed",
+       skills: [{name, min_years}], applicant_count, created_at, updated_at}
+job_summary = job without description, skills and updated_at
+```
+
+| Field | Rule |
+| --- | --- |
+| title | required, 1 to 200 characters after trimming |
+| description | up to 5000 characters (default empty) |
+| location | up to 100 characters (default empty) |
+| min_experience_years | 0 to 60, one decimal (default 0) |
+| salary_max | integer KES from 0 to 10,000,000, or `null` (default) |
+| skills | up to 20 of `{name, min_years}`. `name` 1 to 80 characters, trimmed and lower-cased like seeker skills; `min_years` 0 to 60, one decimal (default 0). Two entries with the same name after that give **422** `fields.skills`. Skills share the `skills` table with seekers |
+
+Unknown fields (`status`, `employer_id`, ...) give **422**. Skills are returned highest `min_years`
+first, then by name.
+
+- **POST /api/employers/me/jobs**: body `job_input`. Returns **201** `job` with `status: "draft"`.
+- **GET /api/employers/me/jobs**: `?limit=20&cursor=`, limit 1 to 100. Own jobs, newest first,
+  keyset paged by `(created_at, id)`. Returns `{items: [job_summary], next_cursor}`. `applicant_count`
+  is the number of applications.
+- **GET /api/employers/me/jobs/{id}**: **200** `job`.
+- **PUT /api/employers/me/jobs/{id}**: body `job_input`. **Replaces** the whole job, skills
+  included, in one transaction. Works on a draft or an open job; an open job cannot be saved with
+  an empty description (**422**). A closed job is read-only: **409** `conflict`.
+- **POST /api/employers/me/jobs/{id}/publish**: draft to open. A job with no title or no
+  description gives **422** with `fields`. Any other state gives **409**. Returns **200** `job`.
+- **POST /api/employers/me/jobs/{id}/close**: open to closed. Any other state gives **409**.
+  Returns **200** `job`.
+
+There is no delete route; close a job instead.
+
+### Public job board: built
+Public (no login), limited to **60 requests per minute per address** across both routes (**429**
+`rate_limited` with `Retry-After`). Only jobs with status `open` whose employer is still approved
+appear. No response contains an employer email, phone or user id.
+
+```
+public_job = {id, title, location, salary_max, min_experience_years, skills: [{name, min_years}],
+              created_at, company_name}
+```
+
+- **GET /api/jobs**: `?q=&location=&skill=&limit=20&cursor=`. Newest first, keyset paged by
+  `(created_at, id)`, returns `{items: [public_job], next_cursor}`. `q` is a full-text search on
+  the title (English word stems, all words must match, up to 100 characters). `location` is a
+  case-insensitive "contains". `skill` is one skill name (case-insensitive, exact). Filters
+  combine with AND. `company_name` comes from the employer profile (empty if not filled in).
+- **GET /api/jobs/{id}**: `public_job` plus `description`. A draft, closed or unknown job, or one
+  of an employer who is no longer approved, gives **404**.
 
 ## Search: planned
 
