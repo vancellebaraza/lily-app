@@ -1,11 +1,18 @@
 import type { ButtonHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "quiet";
+/** `lg` is for the one main action on a screen: taller, bolder, with the press squeeze. */
+type Size = "md" | "lg";
 
 const base =
-  "inline-flex min-h-control min-w-touch items-center justify-center gap-2 rounded-pill px-6 " +
-  "text-body font-medium transition-colors duration-(--motion-duration) ease-calm " +
+  "inline-flex min-w-touch items-center justify-center gap-2 rounded-pill px-6 " +
+  "transition-colors duration-(--motion-duration) ease-calm " +
   "disabled:cursor-not-allowed disabled:opacity-60";
+
+const sizes: Record<Size, string> = {
+  md: "min-h-control text-body font-medium",
+  lg: "press min-h-14 text-lead font-semibold",
+};
 
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-strong active:bg-accent-strong",
@@ -14,18 +21,20 @@ const variants: Record<Variant, string> = {
 };
 
 /** Class names for anything that should look like a button, such as a link. */
-export function buttonClass(variant: Variant = "primary", extra = ""): string {
-  return `${base} ${variants[variant]} ${extra}`.trim();
+export function buttonClass(variant: Variant = "primary", extra = "", size: Size = "md"): string {
+  return `${base} ${sizes[size]} ${variants[variant]} ${extra}`.trim();
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
+  size?: Size;
   /** Shows a short wait message and blocks a second press. */
   loading?: boolean;
 };
 
 export function Button({
   variant = "primary",
+  size = "md",
   loading = false,
   className = "",
   children,
@@ -36,7 +45,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={buttonClass(variant, className)}
+      className={buttonClass(variant, className, size)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { SignupForm } from "@/features/auth/SignupForm";
 
 export const metadata: Metadata = { title: "Create account · Lily" };
 
+/** The form is drawn by AuthCard in the shared layout. */
 export default function SignupPage() {
-  return <SignupForm />;
+  return null;
 }

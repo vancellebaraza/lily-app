@@ -4,6 +4,20 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  [role="tab"],
+  a {
+    touch-action: manipulation;
   }
 
   body {
@@ -40,7 +54,8 @@
 .press {
   transition:
     transform var(--motion-press) var(--ease-press),
-    background-color var(--motion-duration) var(--ease-calm);
+    background-color var(--motion-duration) var(--ease-calm),
+    color var(--motion-duration) var(--ease-calm);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }

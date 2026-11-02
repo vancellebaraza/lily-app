@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 async function logInAsSeeker(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill("seeker@lily.test");
-  await page.getByLabel("Password").fill("lily-demo-1234");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Password", { exact: true }).fill("lily-demo-1234");
+  await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/seeker$/);
 }
 

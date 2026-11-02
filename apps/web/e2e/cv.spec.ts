@@ -6,8 +6,8 @@ const PDF = "application/pdf";
 test("a seeker uploads a CV, sees it after a reload, replaces it, and removes it", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("seeker@lily.test");
-  await page.getByLabel("Password").fill("lily-demo-1234");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Password", { exact: true }).fill("lily-demo-1234");
+  await page.getByRole("button", { name: "Sign In" }).click();
   await page.getByRole("link", { name: "Edit your profile" }).click();
 
   const card = page.getByRole("group", { name: "Your CV" });

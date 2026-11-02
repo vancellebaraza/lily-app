@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { MailIcon, PhoneIcon, UserIcon } from "@/components/ui/icons";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { TextField } from "@/components/ui/TextField";
 import { api } from "@/lib/api";
 import { normalisePhone } from "@/lib/format";
@@ -18,11 +18,19 @@ import { useSession } from "./session";
 const FIELDS = ["role", "full_name", "email", "phone", "password"] as const;
 
 const roleOptions = [
-  { value: "seeker", title: "I’m looking for work", note: "Find jobs and apply." },
-  { value: "employer", title: "I’m hiring", note: "Post jobs and find people." },
+  { value: "seeker", title: "Job seeker" },
+  { value: "employer", title: "Employer" },
 ] as const;
 
-export function SignupForm() {
+type Role = (typeof roleOptions)[number]["value"];
+
+/** Reads ?role=seeker or ?role=employer from a link. Anything else is ignored. */
+export function roleFromParam(value: string | null | undefined): Role | undefined {
+  return value === "seeker" || value === "employer" ? value : undefined;
+}
+
+/** The signup form. The card, tabs and footer line around it live in AuthCard. */
+export function SignupForm({ defaultRole }: { defaultRole?: Role }) {
   const router = useRouter();
   const { setUser } = useSession();
   const [formError, setFormError] = useState<string | null>(null);
@@ -31,8 +39,13 @@ export function SignupForm() {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors, isSubmitting },
-  } = useForm<SignupValues>({ resolver: zodResolver(signupSchema) });
+  } = useForm<SignupValues>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { role: defaultRole ?? "seeker" },
+  });
+  const role = useWatch({ control, name: "role" });
 
   async function onSubmit(values: SignupValues) {
     setFormError(null);
@@ -48,38 +61,44 @@ export function SignupForm() {
   }
 
   return (
-    <Card className="rise-in flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-display font-semibold">Create your account</h1>
+        <h2 className="text-headline font-bold">Create your account</h2>
         <p className="text-ink-soft">It takes a minute.</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {formError ? (
-          <p role="alert" className="rounded-control bg-danger-tint p-4 text-small text-danger">
+          <p
+            role="alert"
+            className="rise-in rounded-control bg-danger-tint p-4 text-small [overflow-wrap:anywhere] text-danger"
+          >
             {formError}
           </p>
         ) : null}
 
-        <fieldset className="flex flex-col gap-2" aria-describedby={errors.role ? "role-error" : undefined}>
-          <legend className="mb-1.5 text-small font-medium">How will you use Lily?</legend>
-          {roleOptions.map((option) => (
-            <label
-              key={option.value}
-              className="flex min-h-touch cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-4 has-checked:border-accent has-checked:bg-accent-tint"
-            >
-              <input
-                type="radio"
-                value={option.value}
-                className="mt-1 size-5 accent-accent"
-                {...register("role")}
-              />
-              <span className="flex flex-col">
-                <span className="font-medium">{option.title}</span>
-                <span className="text-small text-ink-soft">{option.note}</span>
-              </span>
-            </label>
-          ))}
+        <fieldset
+          className="flex min-w-0 flex-col gap-1.5"
+          aria-describedby={errors.role ? "role-error" : undefined}
+        >
+          <legend className="mb-1.5 text-small font-medium">I am a</legend>
+          <div className="relative grid grid-cols-2 rounded-control border border-line bg-canvas p-1">
+            {/* The thumb slides under the chosen option. It only moves with transform. */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-[0.625rem] bg-surface shadow-card transition-transform duration-(--motion-duration) ease-calm"
+              style={{ transform: role === "employer" ? "translateX(100%)" : "translateX(0)" }}
+            />
+            {roleOptions.map((option) => (
+              <label
+                key={option.value}
+                className="press relative flex min-h-touch cursor-pointer items-center justify-center rounded-[0.625rem] px-2 text-center whitespace-nowrap font-medium text-ink-soft outline-offset-2 has-checked:text-ink has-focus-visible:[outline:var(--focus-ring)]"
+              >
+                <input type="radio" value={option.value} className="sr-only" {...register("role")} />
+                {option.title}
+              </label>
+            ))}
+          </div>
           {errors.role ? (
             <p id="role-error" className="text-small text-danger">
               {errors.role.message}
@@ -90,6 +109,7 @@ export function SignupForm() {
         <TextField
           label="Full name"
           autoComplete="name"
+          icon={<UserIcon />}
           error={errors.full_name?.message}
           {...register("full_name")}
         />
@@ -98,6 +118,7 @@ export function SignupForm() {
           type="email"
           autoComplete="email"
           inputMode="email"
+          icon={<MailIcon />}
           error={errors.email?.message}
           {...register("email")}
         />
@@ -106,30 +127,23 @@ export function SignupForm() {
           type="tel"
           autoComplete="tel"
           inputMode="tel"
+          icon={<PhoneIcon />}
           hint="For example 0712 345 678"
           error={errors.phone?.message}
           {...register("phone")}
         />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           hint={`At least ${MIN_PASSWORD_LENGTH} characters`}
           error={errors.password?.message}
           {...register("password")}
         />
 
-        <Button type="submit" loading={isSubmitting}>
+        <Button type="submit" loading={isSubmitting} size="lg" className="w-full">
           Create account
         </Button>
       </form>
-
-      <p className="text-center text-small text-ink-soft">
-        Already have an account?{" "}
-        <Link href="/login" className="inline-flex min-h-touch items-center font-medium text-accent underline">
-          Log in
-        </Link>
-      </p>
-    </Card>
+    </div>
   );
 }

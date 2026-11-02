@@ -46,11 +46,87 @@ Not used for this card: `animate-expo`, `write-swift`, `ask-sonner`, `pick-ui-li
 `improve-animations`, `find-animation-opportunities`, `remove-animations`,
 `animation-performance`, `animation-vocabulary`.
 
+## Public entry: login, signup and landing
+
+The first thing a visitor sees was redesigned from a reference picture (`docs/design/auth-reference.png`)
+and a clean background photo (`public/images/auth-background.jpg`). We took the layout and the
+mood. We did **not** take the name or logo (the brand is undecided, so the shell uses the
+`Wordmark` component), the red and black (colours come from `tokens.css` only) or the
+glassmorphism (the card is a solid surface with the normal card radius and a soft shadow).
+
+### Typography (replaces the old "system fonts only" rule)
+
+| Use | Family | Weights | Why |
+| --- | --- | --- | --- |
+| Headings, tabs | Plus Jakarta Sans | 600, 700, 800 | Geometric with open shapes and a friendly, confident tone. It stays sharp at large sizes and takes tight tracking well, which is what makes a big headline look designed. |
+| Body, forms, buttons | Inter | 400, 500, 600 | Made for screens. Tall x-height and clear letters at 16 to 17px on small, low-resolution Android phones. Plain enough that it never competes with the headline. |
+
+Both come from `next/font/google` in `app/layout.tsx`: downloaded at build, served from our own
+domain, `display: swap`, latin subset only, six small files in total, no runtime request to Google
+and no new dependency. The system stack stays as the fallback after each family. Optical sizing,
+from the `apple-design` skill: the larger the text, the tighter the tracking and the line
+(hero -0.028em at 1.04, display -0.022em at 1.1, body normal at 1.5). The variables and sizes are in
+`tokens.css`. The first build needs the network to fetch the fonts once.
+
+### Photo and legibility
+
+The photo is decoration, so it has empty alt text. A pale scrim (`--color-scrim`, canvas colour at
+80%) sits behind the left text: a fade on wide screens, a full veil on a phone. Contrast was measured
+from real screenshots (worst pixel behind each line of text) at 360, 768, 1024, 1280, 1440 and
+1920px: every line of text is 5.0:1 or better, and the headline accent word is 5.7:1.
+Photo against accent: see the report. The red corner of the photo turns a dusty pink under the
+scrim, bottom left. It does not touch any text or control.
+
+### Login and signup (one shell, one card)
+
+- `/login` and `/signup` are in the `(auth)` route group and share one layout, so the photo, the pitch
+  and the card stay put. The card keeps the tab state; the address is updated with
+  `history.pushState`, with no reload. Back and forward work. Direct links work. The guest-only
+  guard is kept (`GuestOnly embedded`: waiting and error states sit inside the card).
+- Tabs follow the ARIA tab pattern: `tablist`, `tab`, `tabpanel`, `aria-selected`, roving
+  `tabindex`, Left, Right, Home and End. Focus stays on the tab while arrowing (that is how
+  the pattern works and it keeps a phone keyboard from popping up on a tap). When the footer link
+  switches tabs, that link disappears, so focus moves to the first field.
+- Motion, in order: the tab indicator slides (transform), the old form fades out in 120ms
+  (opacity), the new one starts 8px low and fades in over 180ms (opacity and transform, ease-out
+  `--ease-calm`), and the card eases to its new height. Everything is a transition, not a keyframe,
+  so a second click retargets from where it is. Reduced motion: the form swaps with no fade, no
+  movement and no height ease.
+- The one exception to "transform and opacity only" is the card height. A card that jumps pushes the
+  footer and looks broken; a height change cannot be done with transform without squashing the
+  text. It is one element, 180ms, measured with a `ResizeObserver`, no `transition: all`.
+- Login: email, password with a 44px show/hide button (`aria-pressed`, label stays "Show password"),
+  "Forgot your password?", one large primary Sign In. No "Remember me" (the backend has none, see
+  `CONTRACT-ISSUES.md`), no Google button, no "or" divider.
+- Signup: role as a segmented control (Job seeker, Employer) with a sliding thumb, then name,
+  email, phone, password. It starts on Job seeker, and `/signup?role=employer` pre-selects Employer.
+  Field icons are inline SVG with `aria-hidden`. All old validation and error mapping, including
+  the 409 under email, is unchanged.
+- Buttons: the shared `Button` has a new `size="lg"` for the one main action. It squeezes to
+  0.97 on press over 140ms (`.press`), hover colours only where a mouse exists (Tailwind wraps
+  `hover:` in `(hover: hover)`), 44px or more everywhere, the same 3px accent focus ring.
+- Phone: one column, wordmark and headline first, then the card; feature chips and the supporting
+  sentence are hidden so the form starts high. `viewport-fit=cover`, safe-area padding with
+  `env(safe-area-inset-*)`, `min-h-dvh` (never `vh`), 16px+ inputs, no tap flash, `theme-color` equal to the
+  canvas token (a test keeps them in step). No manifest, icons or service worker yet.
+
+### Where each skill changed the login and signup screen
+
+| Skill | What it changed |
+| --- | --- |
+| `apple-design` | Optical sizing and tracking per type size, a plain hierarchy (one h1, one primary action, quiet secondary links), a solid card instead of glass, a sliding thumb and indicator as continuous feedback, and calm, honest copy. Its guidance on glass and blur was read and deliberately not used. |
+| `emil-design-eng` | Press squeeze 0.97 over 140ms on the large Sign In and on tabs, ease-out only, exact transition properties (no `transition: all`), hover gated to real mice, and the decision to give a tab switch a short fade (an occasional action) but no extra flourish. |
+| `animate` | The tab change as one sequence: slide, fade out, rise in, height ease. CSS transitions so it can be interrupted, a two-frame "pre" state so the entrance really animates, and the reduced-motion path. |
+| `animation-performance` | Only transform and opacity animate, except one measured height on one element. Nothing animates scroll or the photo. The photo is a single static `next/image`. |
+| `mobile-native` | `dvh`, safe areas, `viewport-fit=cover`, 16px+ inputs, `touch-action: manipulation`, no tap flash, hover only where it exists, `theme-color`. Not tried on a real phone. |
+| `break-ui` | Tried a 120-character name, a 170-character email, a 400-character server error and a 320px wide phone: errors wrap (`overflow-wrap: anywhere`), the card cannot stretch the page, no sideways scroll (unit and Playwright tests). |
+| `review-animations` | Checked the finished motion against its rules by reading the code and by sampling the real page during a switch (fade out, slide, height and fade in all run, in that order). Made sure the switch uses transitions, not keyframes, so it can be interrupted, and added `color` to the `.press` transition list so a tab colour change is not instant. Not judged on a real phone. |
+
 ## How it should feel
 
 - Calm and uncluttered. One thing to do per screen.
 - Generous whitespace. Content sits in a narrow column on forms and a wider one when signed in.
-- Large, clear type on the system font stack. No fonts are downloaded.
+- Real typography: Plus Jakarta Sans for headings and Inter for body text, both self-hosted by `next/font` at build time (see above). Nothing is fetched from Google when a visitor opens the app.
 - Rounded corners and soft shadows. Cards float on a light grey page.
 - One accent colour (blue), used for the main action and links only.
 - High contrast. Body text is near black on white. Secondary text still passes AA.
@@ -62,7 +138,7 @@ Everything lives in `src/styles/tokens.css`:
 
 - Colours: canvas, surface, ink, ink-soft, line, hairline, accent, danger, success. Tailwind's
   default palette is switched off, so a stray `bg-blue-500` will not compile into anything.
-- Type: the system stack and the sizes `display`, `headline`, `lead`, `body`, `small`.
+- Type: the two font variables and the sizes `hero`, `display`, `headline`, `lead`, `body`, `small`, each with its own tracking and line height.
 - Shape: control, card and pill radii; card and toast shadows.
 - Size: touch (44px), control (48px) and header heights, plus the narrow and page widths.
 - Motion: `--motion-duration` and the easing. Reduced motion sets the duration to near zero.

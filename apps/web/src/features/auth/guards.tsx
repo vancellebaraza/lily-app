@@ -11,12 +11,20 @@ import type { Role } from "@/lib/api";
 import { homeFor, LOGIN_PATH, PENDING_PATH, roleLabels } from "./routes";
 import { useSession } from "./session";
 
-function Redirect({ to }: { to: string }) {
+function Redirect({ to, embedded = false }: { to: string; embedded?: boolean }) {
   const router = useRouter();
   useEffect(() => {
     router.replace(to);
   }, [router, to]);
-  return <Waiting />;
+  return embedded ? <WaitingCard /> : <Waiting />;
+}
+
+function WaitingCard() {
+  return (
+    <Card role="status" className="text-center text-ink-soft">
+      Loading…
+    </Card>
+  );
 }
 
 function Waiting() {
@@ -27,24 +35,30 @@ function Waiting() {
   );
 }
 
-function CannotReach({ onRetry }: { onRetry: () => void }) {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-narrow flex-col justify-center gap-4 px-4">
-      <Card role="alert" className="flex flex-col gap-4">
-        <h1 className="text-headline font-semibold">We can’t reach Lily</h1>
-        <p className="text-ink-soft">Check your connection, then try again.</p>
-        <Button onClick={onRetry}>Try again</Button>
-      </Card>
-    </main>
+function CannotReach({ onRetry, embedded = false }: { onRetry: () => void; embedded?: boolean }) {
+  const card = (
+    <Card role="alert" className="flex flex-col gap-4">
+      <h2 className="text-headline font-semibold">We can’t reach Lily</h2>
+      <p className="text-ink-soft">Check your connection, then try again.</p>
+      <Button onClick={onRetry}>Try again</Button>
+    </Card>
   );
+  if (embedded) return card;
+  return <main className="mx-auto flex min-h-dvh max-w-narrow flex-col justify-center gap-4 px-4">{card}</main>;
 }
 
-/** For login and signup: someone already signed in is sent to their own home. */
-export function GuestOnly({ children }: { children: React.ReactNode }) {
+/**
+ * For login and signup: someone already signed in is sent to their own home.
+ * `embedded` is for a page that already has its own frame (the auth screen): the waiting and
+ * error states then sit inside a card instead of taking over the whole page.
+ */
+export function GuestOnly({ children, embedded = false }: { children: React.ReactNode; embedded?: boolean }) {
   const { loading, failed, user, retry } = useSession();
-  if (loading) return <Waiting />;
-  if (failed) return <CannotReach onRetry={retry} />;
-  if (user) return <Redirect to={homeFor(user)} />;
+  if (loading) {
+    return embedded ? <WaitingCard /> : <Waiting />;
+  }
+  if (failed) return <CannotReach onRetry={retry} embedded={embedded} />;
+  if (user) return <Redirect to={homeFor(user)} embedded={embedded} />;
   return <>{children}</>;
 }
 

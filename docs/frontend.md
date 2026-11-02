@@ -30,7 +30,8 @@ each. Make sure port 3010 is free when you finish. Do not start the real backend
 
 ```
 app/
-  (public)/        landing, login, signup (guest-only layout)
+  (public)/        landing (open to everyone)
+  (auth)/          login and signup: one shared shell and card, guest-only
   (open)/          verify-email, forgot-password, reset-password (work signed in or out, no-referrer header)
   (app)/           signed-in area
     seeker/        home, profile
@@ -96,8 +97,7 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 | Route | Screen | Notes |
 | --- | --- | --- |
 | `/` | Landing | Public |
-| `/signup` | Signup | Role choice, fields `email`, `password`, `full_name`, `phone`, `role`. 409 shows under email |
-| `/login` | Login | Wrong password shows "Invalid email or password." at the top. "Forgot your password?" link |
+| `/signup`, `/login` | Auth card | One shell and one card with two tabs (Login, Sign Up), switched without a reload. Signup: role segmented control (`?role=employer` pre-selects), fields `email`, `password`, `full_name`, `phone`, `role`, 409 shows under email. Login: show/hide password, wrong password shows "Invalid email or password." at the top of the card |
 | `/verify-email` | Verify email | Reads token once, strips it, calls once (strict-mode safe), success, bad link, retry |
 | `/forgot-password` | Forgot password | Always says "If that account exists…". Friendly message on 429 |
 | `/reset-password` | Reset password | 10 character rule, signs out locally, toast, goes to login |

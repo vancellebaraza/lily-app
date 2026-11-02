@@ -25,7 +25,7 @@ vi.mock("@/lib/api", async () => {
 vi.mock("./session", () => ({ useSession: () => ({ setUser }) }));
 
 import { LoginForm } from "./LoginForm";
-import { SignupForm } from "./SignupForm";
+import { roleFromParam, SignupForm } from "./SignupForm";
 
 const seeker = {
   id: "1",
@@ -42,8 +42,7 @@ beforeEach(() => {
 });
 
 async function fillSignup(overrides: { phone?: string; password?: string } = {}) {
-  await userEvent.click(screen.getByLabelText(/looking for work/i));
-  await userEvent.type(screen.getByLabelText("Full name"), "Wanjiru Kamau");
+    await userEvent.type(screen.getByLabelText("Full name"), "Wanjiru Kamau");
   await userEvent.type(screen.getByLabelText("Email"), "wanjiru@example.com");
   await userEvent.type(screen.getByLabelText("Phone number"), overrides.phone ?? "0712 345 678");
   await userEvent.type(screen.getByLabelText("Password"), overrides.password ?? "ten-chars-ok");
@@ -54,7 +53,7 @@ describe("SignupForm", () => {
     render(<SignupForm />);
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(await screen.findByText("Choose how you will use Lily.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter your full name.")).toBeInTheDocument();
     expect(screen.getByLabelText("Full name")).toHaveAccessibleDescription("Enter your full name.");
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Enter your email.");
     expect(screen.getByLabelText("Phone number")).toHaveAccessibleDescription("Enter your phone number.");
@@ -108,10 +107,78 @@ describe("SignupForm", () => {
   });
 });
 
+describe("Role choice", () => {
+  it("starts on Job seeker and can be switched to Employer", async () => {
+    render(<SignupForm />);
+    expect(screen.getByRole("radio", { name: "Job seeker" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Employer" }));
+    expect(screen.getByRole("radio", { name: "Employer" })).toBeChecked();
+  });
+
+  it("is pre-selected from a link such as /signup?role=employer", () => {
+    render(<SignupForm defaultRole="employer" />);
+    expect(screen.getByRole("radio", { name: "Employer" })).toBeChecked();
+  });
+
+  it("reads only the two known roles from the address", () => {
+    expect(roleFromParam("employer")).toBe("employer");
+    expect(roleFromParam("seeker")).toBe("seeker");
+    expect(roleFromParam("admin")).toBeUndefined();
+    expect(roleFromParam(null)).toBeUndefined();
+  });
+
+  it("sends an employer role when Employer is chosen", async () => {
+    signup.mockResolvedValue({ user: { ...seeker, role: "employer", approval_status: "pending" }, csrf_token: "t" });
+    render(<SignupForm defaultRole="employer" />);
+    await fillSignup();
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(signup).toHaveBeenCalledWith(expect.objectContaining({ role: "employer" })));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/pending-approval"));
+  });
+});
+
 describe("LoginForm", () => {
+  it("has no Google button, no Remember me and no or-divider", () => {
+    render(<LoginForm />);
+    expect(screen.queryByText(/google/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/remember me/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^or$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute("href", "/forgot-password");
+  });
+
+  it("shows and hides the password with a button that says whether it is on", async () => {
+    render(<LoginForm />);
+    const password = screen.getByLabelText("Password");
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(password).toHaveAttribute("type", "password");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.type(password, "secret-value");
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("secret-value");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "password");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("lets a very long error message wrap instead of stretching the card", async () => {
+    const long = "x".repeat(400);
+    login.mockRejectedValue(new ApiError(401, "unauthenticated", long));
+    render(<LoginForm />);
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
+    await userEvent.type(screen.getByLabelText("Password"), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(long);
+    expect(alert.className).toContain("overflow-wrap:anywhere");
+  });
+
   it("asks for both fields", async () => {
     render(<LoginForm />);
-    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
     expect(await screen.findByText("Enter your email.")).toBeInTheDocument();
     expect(screen.getByText("Enter your password.")).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
@@ -122,7 +189,7 @@ describe("LoginForm", () => {
     render(<LoginForm />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Password"), "wrong-password");
-    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That email or password is not right.");
   });
 
@@ -134,7 +201,7 @@ describe("LoginForm", () => {
     render(<LoginForm />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Password"), "ten-chars-ok");
-    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/pending-approval"));
   });
 });

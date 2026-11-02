@@ -171,3 +171,28 @@ its own and does not wait for "Save profile".
 - **Not checked:** live mode against the real backend and a real R2 bucket. See
   `CONTRACT-ISSUES.md` for the browser-to-storage questions. Drag and drop was written but only
   tried in unit tests, not by hand. Motion was not judged on a real phone.
+
+## Slice 3b — Public entry redesign
+
+### Item 1 — Login and signup (done)
+
+Built: the login and signup screens as one shell (full-screen photo, pitch on the left, one solid
+card on the right) with two tabs that switch without a reload. Real typography with `next/font`.
+Details and the per-skill notes are in `DESIGN.md`.
+
+- **Routes:** `/login` and `/signup` moved into an `(auth)` group with one shared layout. The card
+  keeps the tab state and updates the address with `history.pushState`. Direct links, back and
+  forward, and the guest-only guard all work. `/signup?role=employer` pre-selects the role.
+- **Motion:** indicator slides, old form fades out, new form rises in, card height eases. Transitions,
+  so a quick second click retargets. Reduced motion swaps with no movement.
+- **Form:** login has show/hide password, "Forgot your password?" and one large Sign In. No Remember me
+  (question added to `CONTRACT-ISSUES.md`), no Google button, no divider. Signup has a Job seeker /
+  Employer segmented control that starts on Job seeker. All old validation and error mapping is kept.
+- **Fonts:** Plus Jakarta Sans (headings) and Inter (body), self-hosted by `next/font`. No dependency added.
+- **Meta:** `viewport-fit=cover`, `theme-color` from the canvas token (a test keeps them equal).
+- **Tests:** form tests updated, 11 tab and card tests, 3 meta tests, 9 Playwright journeys for the auth
+  page including axe scans of both tabs at 360 and 1440px.
+- **Checked by measurement:** text contrast over the photo from real screenshots (5.0:1 or better at
+  six widths), the motion order by sampling the page during a switch.
+- **Not checked:** a real phone (keyboard, safe areas, tap feel), live mode. The first build needs the
+  network once to fetch the fonts.

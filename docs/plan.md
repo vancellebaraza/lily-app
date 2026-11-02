@@ -167,6 +167,7 @@ Tailwind palette is switched off, so only the names below exist.
 | `accent` | `#0066cc` | The one accent: main action, links | 5.6:1 |
 | `accent-strong` | `#004fa3` | Hover and pressed | n/a |
 | `on-accent` | `#ffffff` | Text on accent | n/a |
+| `scrim` | `canvas` at 80% | Veil over the photo behind text | n/a |
 | `accent-tint` | `#e8f1fb` | Soft accent backgrounds | n/a |
 | `danger` | `#b3261e` | Errors | 6.5:1 |
 | `danger-tint` | `#fdecea` | Error background | n/a |
@@ -177,12 +178,23 @@ Text needs 4.5:1 (WCAG 2.1 AA). Control edges need 3:1.
 
 ### Type
 
-System font stack (nothing downloaded): `-apple-system, BlinkMacSystemFont, "SF Pro Text",
-"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`.
+Two families, loaded with `next/font/google` in `app/layout.tsx`. Next downloads them at build and
+serves them from our own domain (`display: swap`, latin subset, no runtime request to Google, no
+new dependency). This replaces the old "system fonts only, nothing downloaded" rule. The system
+stack stays as the fallback.
+
+| Use | Family | Weights |
+| --- | --- | --- |
+| Headings (`font-display`, all h1 to h3, tabs) | Plus Jakarta Sans | 600, 700, 800 |
+| Body, forms, buttons (`font-sans`) | Inter | 400, 500, 600 |
+
+The variables are `--font-heading-face` and `--font-body-face` (set on `<html>`), mapped to
+`--font-display` and `--font-sans` in `tokens.css`. The first build needs network access once.
 
 | Name | Size | Line height | Letter spacing |
 | --- | --- | --- | --- |
-| `display` | 2.25rem | 1.1 | -0.02em |
+| `hero` | 3.5rem | 1.04 | -0.028em |
+| `display` | 2.25rem | 1.1 | -0.022em |
 | `headline` | 1.5rem | 1.2 | -0.01em |
 | `lead` | 1.1875rem | 1.5 | n/a |
 | `body` | 1.0625rem | 1.5 | n/a |
@@ -196,12 +208,15 @@ System font stack (nothing downloaded): `-apple-system, BlinkMacSystemFont, "SF 
 | `radius-card` | 1.5rem |
 | `radius-pill` | 999px |
 | `shadow-card` | `0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.06)` |
+| `shadow-lift` | `0 1px 2px rgb(0 0 0 / 0.06), 0 16px 44px rgb(0 0 0 / 0.24)` (a card on a photo) |
 | `shadow-toast` | `0 8px 30px rgb(0 0 0 / 0.18)` |
 | `spacing-touch` | 2.75rem (44px, smallest tap target) |
 | `spacing-control` | 3rem (48px, default control height) |
 | `spacing-header` | 3.5rem |
 | `container-narrow` | 26rem (forms) |
 | `container-page` | 60rem (signed-in pages) |
+| `container-auth` | 28rem (the login and signup card) |
+| `container-wide` | 76rem (auth layout and landing) |
 | `ease-calm` | `cubic-bezier(0.2, 0.8, 0.2, 1)` |
 | `--motion-duration` | 180ms (about 0 when the person prefers reduced motion) |
 | `--focus-ring` | `3px solid` accent |
@@ -216,7 +231,7 @@ One `Button` component and a `buttonClass()` helper for links that look like but
 | `secondary` | `accent-tint` background, `accent-strong` text, `hairline` on hover | Other actions |
 | `quiet` | No background, accent text, `accent-tint` on hover | Low-priority actions |
 
-All buttons: pill shape, `min-h-control` (48px), `min-w-touch` (44px), `px-6`, body size, medium
+`size="lg"` (3.5rem, bolder, press squeeze) is for the one main action, such as Sign In. All buttons: pill shape, `min-h-control` (48px), `min-w-touch` (44px), `px-6`, body size, medium
 weight, colour transition at `--motion-duration`. Disabled is 60% opacity and not clickable.
 `loading` shows "Please wait…", sets `aria-busy` and blocks a second press.
 
@@ -224,7 +239,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 
 `Button`, `TextField` (label, hint, error), `Card`, `Toast` (our own, no library), `Wordmark`
 (text "Lily"), `PublicLayout`, `AppLayout` (header, optional notice strip), `SelectField`,
-`TextAreaField`, `VerifyNotice`. Feature folders: `features/auth`, `features/account`,
+`TextAreaField`, `VerifyNotice`, `PasswordField` (show/hide), `AuthShell` and `AuthCard` (login and signup), `icons` (inline SVG, no icon library). `TextField` takes an `icon` and a `trailing` slot. Feature folders: `features/auth`, `features/account`,
 `features/profile`.
 
 ### Design rules
@@ -430,7 +445,8 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] F0 Shell: Next.js app, tokens, Button/TextField/Card/Toast, layouts, API client with mock and live modes
 - [x] Slice 1: signup, login, logout, role homes, pending-approval screen, route guards
 - [x] Slice 2: verify-email, forgot and reset password, verify notice, seeker profile editor with completeness meter
-- [ ] Slice 3: resend-verification button (committed locally, not pushed), CV upload card (in progress)
+- [x] Slice 3: resend-verification button, CV upload card (pushed)
+- [x] Slice 3b: public entry redesign, item 1: login and signup on one shell with animated tabs, real typography
 - [ ] Slice 4: employer profile, jobs (create, edit, list), job board and apply (seeker)
 - [ ] Slice 5: employer candidate search and candidate view, filters and result cards
 - [ ] Slice 6: unlock flow (pay by M-Pesa, waiting state, result), contact view after unlock
@@ -448,7 +464,8 @@ Add one line per finished slice: date, what, commit.
 - Slice 1 to 2 (backend): auth, verify/reset review, seeker profile. 108 tests. Head `6db7535`, merged to main (PR 1).
 - Slice 1 to 2 (frontend): auth screens, verify and reset, seeker profile. 109 unit tests, 3 Playwright journeys. Merged to main (PR 2).
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
-- Frontend slice 3: resend button committed (`061f580`, `7f4244c`), CV card in progress.
+- Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
+- Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Commit hash in `apps/web/PROGRESS.md`.
 
 ## 13. Open decisions and owner to-dos
 

@@ -72,3 +72,14 @@ wrong. These are gaps in what it says, found while building the card. The app wo
    message, and falls back to the top-level message.
 
 Nothing else open.
+
+## Slice 3b, public entry redesign
+
+Questions for the backend owner. Nothing was built that needs an answer.
+
+1. **"Remember me" (question).** The reference picture has a "Remember me" box on the login form.
+   The contract has no such option: login takes only `email` and `password`, and the session
+   lifetime is fixed on the server. The box is not built. Is a longer-lived session wanted? If yes the
+   contract would need a field (for example `remember: boolean`) and a rule for how long it lasts.
+2. **"Continue with Google" (question).** The reference also has a Google button. There is no OAuth
+   route in the contract and none was built.
