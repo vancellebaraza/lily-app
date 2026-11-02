@@ -1,0 +1,43 @@
+import uuid
+from typing import Annotated
+
+from fastapi import Depends, Query
+
+from app.access import DB, admin_only
+from app.principal import Principal
+from app.repositories.approvals import ApprovalRepository
+from app.route_check import LilyRouter
+from app.schemas.approvals import ApprovalItem, ApprovalPage, ApprovalStatus, ApproveIn, RejectIn
+
+router = LilyRouter(prefix="/admin", tags=["admin"])
+
+Admin = Annotated[Principal, Depends(admin_only)]
+
+
+@router.get("/approvals", response_model=ApprovalPage)
+async def list_approvals(
+    me: Admin,
+    db: DB,
+    status: ApprovalStatus = "pending",
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> ApprovalPage:
+    return await ApprovalRepository(db).list(me, status, limit, cursor)
+
+
+@router.post("/approvals/{user_id}/approve", response_model=ApprovalItem)
+async def approve(
+    user_id: uuid.UUID, me: Admin, db: DB, data: ApproveIn | None = None
+) -> ApprovalItem:
+    item = await ApprovalRepository(db).decide(
+        me, user_id, "approved", data.reason if data else None
+    )
+    await db.commit()
+    return item
+
+
+@router.post("/approvals/{user_id}/reject", response_model=ApprovalItem)
+async def reject(user_id: uuid.UUID, data: RejectIn, me: Admin, db: DB) -> ApprovalItem:
+    item = await ApprovalRepository(db).decide(me, user_id, "rejected", data.reason)
+    await db.commit()
+    return item

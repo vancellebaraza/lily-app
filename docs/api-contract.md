@@ -272,10 +272,49 @@ Returns `{email, phone}`, or **403** `not_unlocked`.
 - `WS /ws/chat` sends `{type: "message", conversation_id, body, sent_at, sender_id}`
 - `GET /api/notifications`, `POST /api/notifications/{id}/read`
 
-## Admin: planned
+## Admin
 
-- `GET /api/admin/users`, `GET /api/admin/approvals`
-- `POST /api/admin/approvals/{user_id}` body `{decision: "approved"|"rejected", reason?}`
+### GET /api/admin/approvals: built
+Role `admin` only (others **403**, signed-out **401**). Employer accounts by approval status.
+Query: `status=pending|approved|rejected` (default `pending`), `limit` 1 to 100 (default 20),
+`cursor`. Oldest signup first, keyset paged by `(created_at, id)`: a decision made between two
+page requests never makes an item repeat or vanish. Returns **200**
+`{"items": [approval], "next_cursor": null | "string"}`; pass `next_cursor` back as `cursor`. A bad
+`status`, `limit` or `cursor` gives **422**.
+
+```
+approval = {user_id, full_name, email, phone, status: "pending"|"approved"|"rejected",
+            company: company_profile, created_at, decided_at: null|time, reason: null|string}
+```
+
+`company` has the same six fields as `GET /api/employers/me` (blank strings when the employer has
+not filled it in). `reason` is the admin's note from the latest decision.
+
+### POST /api/admin/approvals/{user_id}/approve: built
+Role `admin`, needs `X-CSRF-Token`. Body is optional: `{reason?}` (up to 500 characters; unknown
+fields give **422**). Returns **200** `approval` with the new status.
+
+### POST /api/admin/approvals/{user_id}/reject: built
+Role `admin`, needs `X-CSRF-Token`. Body `{reason}`, required, 1 to 500 characters after trimming
+(**422** otherwise). Returns **200** `approval`.
+
+Rules for both decisions:
+
+- Only users with role `employer` can be decided. An unknown id, or a seeker or admin id, gives
+  **404** `not_found`.
+- Deciding to the status the employer already has gives **409** `conflict` and changes nothing.
+  Changing a decision (rejected to approved, approved to rejected) is allowed. An approve without
+  a reason clears the old reason.
+- One transaction sets `approval_status`, `approval_reason`, `approval_decided_by` and
+  `approval_decided_at`, and writes an `audit_log` row (`approval.approve` or `approval.reject`,
+  target the user id, meta `{previous_status, reason}`).
+- The employer's own session sees the new status on its next request, no new login needed. An
+  approved employer passes routes that need approval; a pending or rejected one gets **403**
+  `not_approved`.
+
+### Still planned
+
+- `GET /api/admin/users`
 - `GET, POST, PUT /api/admin/courses`
 - `GET /api/admin/payments`, `GET /api/admin/audit`
 

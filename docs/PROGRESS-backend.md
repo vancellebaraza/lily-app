@@ -164,6 +164,22 @@ must be passed through before the per-IP limits mean anything in production.
 - Tests: blanks, missing row, every approval status, replace, trimming, unknown fields, each limit
   at and over, bad and good websites, one employer cannot reach another, role matrix, CSRF.
 
+## Slice 4a, Item 2: admin approval queue: done
+
+- `GET /api/admin/approvals` (admin only, `status` filter defaulting to pending, keyset paged by
+  `(created_at, id)`, oldest first), `POST .../approve` and `POST .../reject`. The repository takes
+  the acting user and refuses anyone who is not an admin as well as the route label doing it.
+- A decision locks the user row (`FOR UPDATE`), so two admins cannot both win, then sets the four
+  approval columns and appends the audit row in one transaction. A test makes the audit insert fail
+  and checks that the status change rolls back with it.
+- 404 for an unknown id or a user who is not an employer. 409 when the status is already the
+  decision. Changing a decision is allowed.
+- The principal is read from the database on every request, so a decision takes effect on the
+  employer's existing session. A test uses a throwaway app with one `employer_approved` route to
+  show pending 403 `not_approved`, approved 200, rejected 403, approved 200. That probe route lives
+  only in the test; nothing test-only is in the real app.
+- Added an `AuditLog` model (the table already existed).
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

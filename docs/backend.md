@@ -113,8 +113,7 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
 ## 7. What the slices still need
 
 ### Slice 4: employers, approvals, jobs
-- `GET/PUT /api/employers/me` (employer, any status can edit own company profile).
-- Admin approval queue: list pending employers, approve or reject with a reason. Writes `approval_decided_by/at` and `audit_log`.
+- 4a (built): `GET/PUT /api/employers/me` and the admin approval queue.
 - Employer jobs: create, edit, publish, close, list own. Salary, skills with minimum years, minimum experience.
 - Public job board `GET /api/jobs` with keyset paging, and `GET /api/jobs/{id}`.
 - Seeker apply: `POST /api/jobs/{id}/apply`, `GET /api/seekers/me/applications`. One application per job per seeker.
