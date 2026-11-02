@@ -418,7 +418,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
 - [x] Slice 4a: employer company profile, admin approval queue (pushed, 216 tests)
 - [x] Slice 4b: jobs (employer posts, public board), seeker apply, applications lists (pushed)
-- [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1). 5a candidate search done, 5b candidate detail and contact next
+- [x] Slice 5: searchable profiles, candidate search with scoring, candidate detail, contact behind the unlock check (pushed) (G1)
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
 - [ ] Slice 7: courses, enrollment on payment, outline, presigned playback
 - [ ] Slice 8: chat WebSocket, Redis fan-out, notifications
@@ -452,6 +452,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Backend slice 4a: employer company profile and admin approval queue. 216 tests. Pushed to `backend`, not yet merged.
 - Backend slice 4b: employer jobs, public job board, apply, applications lists. Pushed to `backend`, not yet merged.
+- Backend slice 5: searchable profiles (migration 0004), candidate search, candidate detail, contact behind the unlock. 337 tests. Pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button committed (`061f580`, `7f4244c`), CV card in progress.
 
 ## 13. Open decisions and owner to-dos
@@ -473,6 +474,7 @@ To-dos for the owner:
 
 ## 14. Known gaps and ideas not yet done
 
+- Free text (summary, headline, experience descriptions) can contain a phone number or email and let an employer skip the unlock. Detect contact details in free text before launch.
 - CV upload: the file type is trusted from the browser. Add a first-bytes check (`%PDF`, zip header) at confirm.
 - Uploaded but never confirmed CV objects stay in the bucket. Add a cleanup job. Do **not** use a lifecycle rule on `cvs/`, it would delete real CVs too.
 - Download link has no original filename (needs a Content-Disposition option on the storage interface).

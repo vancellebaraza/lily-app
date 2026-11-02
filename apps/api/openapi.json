@@ -234,6 +234,187 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "CandidateDetail": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "now",
+              "1_month",
+              "3_months"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "completeness": {
+            "title": "Completeness",
+            "type": "integer"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateEducation"
+            },
+            "title": "Education",
+            "type": "array"
+          },
+          "expected_salary": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Salary"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateExperience"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
+          "has_cv": {
+            "title": "Has Cv",
+            "type": "boolean"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillLevel"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "boolean"
+          },
+          "years_experience": {
+            "title": "Years Experience",
+            "type": "number"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "headline",
+          "summary",
+          "location",
+          "expected_salary",
+          "availability",
+          "years_experience",
+          "completeness",
+          "skills",
+          "experience",
+          "education",
+          "has_cv",
+          "unlocked"
+        ],
+        "title": "CandidateDetail",
+        "type": "object"
+      },
+      "CandidateEducation": {
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "qualification": {
+            "title": "Qualification",
+            "type": "string"
+          },
+          "school": {
+            "title": "School",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "school",
+          "qualification",
+          "start",
+          "end"
+        ],
+        "title": "CandidateEducation",
+        "type": "object"
+      },
+      "CandidateExperience": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "title",
+          "start",
+          "end",
+          "description"
+        ],
+        "title": "CandidateExperience",
+        "type": "object"
+      },
       "CandidatePage": {
         "properties": {
           "items": {
@@ -371,6 +552,24 @@
           "completeness"
         ],
         "title": "CandidateSummary",
+        "type": "object"
+      },
+      "ContactOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "phone"
+        ],
+        "title": "ContactOut",
         "type": "object"
       },
       "CvOut": {
@@ -2217,6 +2416,100 @@
         "x-requires-approval": false,
         "x-roles": [
           "public"
+        ]
+      }
+    },
+    "/api/candidates/{candidate_id}": {
+      "get": {
+        "operationId": "get_candidate_api_candidates__candidate_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Candidate",
+        "tags": [
+          "candidates"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
+    "/api/candidates/{candidate_id}/contact": {
+      "get": {
+        "operationId": "get_candidate_contact_api_candidates__candidate_id__contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Candidate Contact",
+        "tags": [
+          "candidates"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
         ]
       }
     },

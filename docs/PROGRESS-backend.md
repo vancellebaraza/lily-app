@@ -253,6 +253,20 @@ profiles. The GIN index (`skill_names &&`) is there for selective skill filters 
 table; it has not been shown to be used on this data. Re-check with `EXPLAIN` when profiles pass
 about 10,000.
 
+## Slice 5, Item 2: candidate detail and contact: done
+
+- `GET /api/candidates/{id}`: the full profile of a searchable candidate (summary, experience,
+  education, skills, `has_cv` as a boolean only) plus `unlocked` for this employer. No contact
+  field; the CV file is not served to employers. Draft, hidden and unknown profiles are 404.
+- `GET /api/candidates/{id}/contact`: goes through `ContactRepository.get_unlocked`, so the SQL
+  function `get_unlocked_contact` decides and writes the audit row itself. No unlock gives 403
+  `not_unlocked` (also for an unknown id). `seeker_contacts` is still named nowhere outside the
+  contacts repository; the source-scan tests pass.
+- Tests create unlocks (with a payment row) on the owner login, as the app login cannot; a test
+  checks that the app login really cannot insert one.
+- Contact views are audited only when they succeed. A route handler commits after the call so the
+  function's audit row is kept.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

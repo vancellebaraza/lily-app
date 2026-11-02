@@ -382,11 +382,31 @@ result = {candidate_id, headline, location, years_experience, availability, expe
 sum rounded to an integer. **There is no name, email, phone or other contact field**, and the
 response type does not have one.
 
-### GET /api/candidates/{id}
-Profile summary without contact details, plus `unlocked`.
+### GET /api/candidates/{id}: built
+Role `employer`, **approved** only (others as for search). `id` is the `candidate_id` from search.
+Returns **200**:
 
-### GET /api/candidates/{id}/contact
-Returns `{email, phone}`, or **403** `not_unlocked`.
+```
+candidate = {candidate_id, headline, summary, location, expected_salary: integer | null,
+             availability, years_experience, completeness,
+             skills: [{name, years}],
+             experience: [{company, title, start, end, description}],
+             education: [{school, qualification, start, end}],
+             has_cv: boolean, unlocked: boolean}
+```
+
+Only a searchable (`approved`) profile can be viewed; a draft, hidden or unknown profile gives
+**404** `not_found`. `unlocked` is true when this employer has an unlock for this candidate; other
+employers' unlocks never count. `has_cv` says whether a CV exists and nothing more: employers
+cannot download the file. **There is no name, email, phone or other contact field.** Experience
+and education are newest first.
+
+### GET /api/candidates/{id}/contact: built
+Role `employer`, **approved** only. Returns **200** `{"email": "...", "phone": "254..."}` when this
+employer has an unlock for the candidate; otherwise **403** `not_unlocked` (also for an unknown
+id, so it reveals nothing). Every successful view writes an `audit_log` row (`contact.view`, actor
+the employer, target the candidate). Unlocks are created by payment (slice 6); there is no other
+way to get one.
 
 ## Payments: planned
 

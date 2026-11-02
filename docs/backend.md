@@ -120,7 +120,7 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
 - Seeker apply: `POST /api/jobs/{id}/apply`, `GET /api/seekers/me/applications`. One application per job per seeker.
 - Notify the employer on a new application and the seeker on approval once notifications exist (slice 8). Until then, only write the audit row.
 
-### Slice 5: search
+### Slice 5: search (built)
 - `GET /api/search/candidates` for approved employers only. Filters: skills, location, availability, salary ceiling, experience. Hard filters first, then score (plan.md section 10). One SQL query, keyset paging.
 - `GET /api/candidates/{id}`: profile without contacts. `GET /api/candidates/{id}/contact`: 403 `not_unlocked` unless an unlock exists, then `get_unlocked_contact`.
 - Profile becomes searchable (`status = approved`) when completeness reaches a threshold the owner confirms.
