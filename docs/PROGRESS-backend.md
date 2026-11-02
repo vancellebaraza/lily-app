@@ -152,6 +152,18 @@ must be passed through before the per-IP limits mean anything in production.
   asks for a new link (which deletes it) or deletes their CV. A lifecycle rule on the `cvs/`
   prefix in R2, or a cleanup job, should sweep these.
 
+## Slice 4a, Item 1: employer company profile: done
+
+- `GET /api/employers/me` and `PUT /api/employers/me` (role employer, any approval status, so a
+  pending employer can fill it in). Seekers and admins get 403. The repository takes the acting
+  user and reads or writes only that user's `employer_profiles` row.
+- A new employer with no row gets blanks from GET. PUT replaces the whole profile with one upsert
+  statement (it also creates a missing row). Unknown fields (email, phone, role) give 422. Length
+  limits: company_name 200, industry 100, size 50, location 100, website 300, description 5000.
+  `website` is empty or an http/https address with a host.
+- Tests: blanks, missing row, every approval status, replace, trimming, unknown fields, each limit
+  at and over, bad and good websites, one employer cannot reach another, role matrix, CSRF.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

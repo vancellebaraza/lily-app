@@ -90,6 +90,92 @@
         "title": "EducationItem",
         "type": "object"
       },
+      "EmployerProfileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Company Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "industry": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Industry",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Location",
+            "type": "string"
+          },
+          "size": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Size",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "EmployerProfileIn",
+        "type": "object"
+      },
+      "EmployerProfileOut": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Company Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "industry": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Industry",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Location",
+            "type": "string"
+          },
+          "size": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Size",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "EmployerProfileOut",
+        "type": "object"
+      },
       "ExperienceItem": {
         "additionalProperties": false,
         "properties": {
@@ -988,6 +1074,74 @@
         "x-requires-approval": false,
         "x-roles": [
           "public"
+        ]
+      }
+    },
+    "/api/employers/me": {
+      "get": {
+        "operationId": "get_company_api_employers_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployerProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Company",
+        "tags": [
+          "employers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "employer"
+        ]
+      },
+      "put": {
+        "operationId": "put_company_api_employers_me_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployerProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployerProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Company",
+        "tags": [
+          "employers"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "employer"
         ]
       }
     },

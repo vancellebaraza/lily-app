@@ -207,8 +207,30 @@ Open jobs (list shape above).
 
 ## Employer
 
-### GET, PUT /api/employers/me: planned
-Body `{company_name, industry, size, location, website, description}`.
+### GET /api/employers/me, PUT /api/employers/me: built
+Role `employer`, any approval status (a pending employer can fill the profile in while waiting).
+Seekers and admins get **403**, signed-out callers **401**. PUT needs `X-CSRF-Token`. Both return
+**200**:
+
+```
+company_profile = {company_name, industry, size, location, website, description}
+```
+
+All six are strings. A new employer with no saved profile gets all of them as empty strings. PUT
+**replaces** the whole profile (a missing field becomes empty). Text is trimmed. Unknown fields,
+including `email`, `phone` and `role`, give **422** with the field name in `fields`.
+
+| Field | Rule |
+| --- | --- |
+| company_name | up to 200 characters |
+| industry | up to 100 characters |
+| size | up to 50 characters (free text, for example `11-50`) |
+| location | up to 100 characters |
+| website | empty, or an `http://` or `https://` address with a host, up to 300 characters |
+| description | up to 5000 characters |
+
+An invalid website gives **422** with `fields.website` ("Enter a valid web address starting with
+http:// or https://."). One employer can never read or change another's profile.
 
 ### GET, POST /api/employers/me/jobs: planned
 
