@@ -1,7 +1,7 @@
 # Lily: master plan
 
 The single source of truth for what Lily is, what is built and what is left.
-Every agent reads this file first, then `backend.md` or `frontend.md` for its own side.
+Every agent reads this file first, then `backend.md` or `frontend.md` for its own side (frontend agents also `frontend-skills.md`).
 
 Snapshot: 2026-11-02. Facts were taken from the repo up to backend slice 2 and frontend slice 1,
 and from the agents' slice 3 reports. **If the code or `docs/api-contract.md` disagrees with this
@@ -18,7 +18,9 @@ file, the code and the contract win. Fix this file in the same commit.**
 5. Do not change a decision in this file on your own. If a decision looks wrong, say so in your
    report and wait.
 6. Commits carry no AI attribution lines (no Co-Authored-By, no "Generated with").
-7. The owner's laptop is slow. Run only the tests you need while working. Run the full suite once
+7. Frontend agents: before any UI work read `docs/frontend-skills.md`, pick the design skills that
+   fit, follow them, and say in your report which you used and what each changed.
+8. The owner's laptop is slow. Run only the tests you need while working. Run the full suite once
    at the end. Never start containers other than `lily-postgres` and `lily-redis`. Never touch
    containers you did not create. Free your dev server port when you finish.
 
@@ -83,7 +85,7 @@ Repo: `github.com/vancellebaraza/lily-app` (private). Default branch `main`.
 lily-app/
   apps/api/      FastAPI backend       (backend agent)
   apps/web/      Next.js frontend      (frontend agent)
-  docs/          plan.md, backend.md, frontend.md, api-contract.md, PROGRESS-backend.md, R2-SETUP.md
+  docs/          plan.md, backend.md, frontend.md, frontend-skills.md, api-contract.md, PROGRESS-backend.md, R2-SETUP.md
   infra/         docker-compose.dev.yml, postgres-init.sql
   scripts/       setup / setup.ps1, run-api / run-api.ps1, check_r2 / check_r2.ps1
   .github/workflows/  backend.yml, frontend.yml
