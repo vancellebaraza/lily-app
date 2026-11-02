@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import conflict, forbidden, not_found, validation_error
@@ -77,26 +77,41 @@ class ApprovalRepository:
     async def list(
         self, actor: Principal, status: ApprovalStatus, limit: int, cursor: str | None
     ) -> ApprovalPage:
-        """Oldest signup first, keyset paged by (created_at, id)."""
+        """Pending: oldest signup first. Decided: newest decision first. Keyset paged."""
         self._require_admin(actor)
         query = (
             select(User, EmployerProfile)
             .outerjoin(EmployerProfile, EmployerProfile.user_id == User.id)
             .where(User.role == "employer", User.approval_status == status)
-            .order_by(User.created_at, User.id)
             .limit(limit + 1)
         )
+        # The cursor holds the sort time of the last item: signup time for pending, decision
+        # time otherwise (falling back to signup time for rows decided outside the API).
+        sort_col = (
+            User.created_at
+            if status == "pending"
+            else func.coalesce(User.approval_decided_at, User.created_at)
+        )
+        if status == "pending":
+            query = query.order_by(sort_col, User.id)
+        else:
+            query = query.order_by(sort_col.desc(), User.id.desc())
         if cursor is not None:
             when, last_id = decode_cursor(cursor)
-            query = query.where(
-                or_(User.created_at > when, and_(User.created_at == when, User.id > last_id))
+            after = (
+                or_(sort_col > when, and_(sort_col == when, User.id > last_id))
+                if status == "pending"
+                else or_(sort_col < when, and_(sort_col == when, User.id < last_id))
             )
+            query = query.where(after)
         rows = (await self.db.execute(query)).tuples().all()
         page = rows[:limit]
         next_cursor = None
         if len(rows) > limit:
             last = page[-1][0]
-            next_cursor = encode_cursor(last.created_at, last.id)
+            stamp = last.created_at if status == "pending" else last.approval_decided_at
+            stamp = stamp or last.created_at
+            next_cursor = encode_cursor(stamp, last.id)
         return ApprovalPage(items=[self._item(u, p) for u, p in page], next_cursor=next_cursor)
 
     async def decide(

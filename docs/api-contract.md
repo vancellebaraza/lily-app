@@ -277,7 +277,8 @@ Returns `{email, phone}`, or **403** `not_unlocked`.
 ### GET /api/admin/approvals: built
 Role `admin` only (others **403**, signed-out **401**). Employer accounts by approval status.
 Query: `status=pending|approved|rejected` (default `pending`), `limit` 1 to 100 (default 20),
-`cursor`. Oldest signup first, keyset paged by `(created_at, id)`: a decision made between two
+`cursor`. Order: `pending` is oldest signup first (`created_at`, `id`); `approved` and `rejected` are newest
+decision first (`decided_at` descending, `id` descending). Keyset paged in both orders: a decision made between two
 page requests never makes an item repeat or vanish. Returns **200**
 `{"items": [approval], "next_cursor": null | "string"}`; pass `next_cursor` back as `cursor`. A bad
 `status`, `limit` or `cursor` gives **422**.

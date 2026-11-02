@@ -185,6 +185,59 @@ async def test_keyset_paging_walks_every_item_once_in_order(
     assert seen == want and pages == 3
 
 
+async def test_decided_lists_are_newest_decision_first_and_page_correctly(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    boss = await admin(owner_engine)
+    # Signup order a, b, c, d; decision times are in a different order, with a tie (c, d).
+    people = [await employer(owner_engine, "pending", m) for m in (1, 2, 3, 4)]
+    when = [3, 1, 2, 2]  # minutes after BASE
+    for who, m in zip(people, when, strict=True):
+        await client.post(approve_url(who.user_id), headers=boss.headers())
+        async with owner_engine.begin() as conn:
+            await conn.execute(
+                text("UPDATE users SET approval_decided_at = :t WHERE id = :u"),
+                {"t": BASE + timedelta(minutes=m), "u": who.user_id},
+            )
+    async with owner_engine.connect() as conn:
+        want = [
+            str(r[0])
+            for r in await conn.execute(
+                text(
+                    "SELECT id FROM users WHERE approval_status='approved' "
+                    "ORDER BY approval_decided_at DESC, id DESC"
+                )
+            )
+        ]
+    assert want[0] == str(people[0].user_id) and want[-1] == str(people[1].user_id)
+    seen: list[str] = []
+    cursor: str | None = None
+    while True:
+        params: dict[str, Any] = {"status": "approved", "limit": 3}
+        if cursor:
+            params["cursor"] = cursor
+        body = (await client.get(LIST, params=params, headers=boss.headers())).json()
+        seen += [i["user_id"] for i in body["items"]]
+        cursor = body["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == want
+    # rejected uses the same order
+    await client.post(reject_url(people[0].user_id), json={"reason": "r"}, headers=boss.headers())
+    later = (await client.get(LIST, params={"status": "rejected"}, headers=boss.headers())).json()
+    assert [i["user_id"] for i in later["items"]] == [str(people[0].user_id)]
+
+
+async def test_pending_stays_oldest_first(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    boss = await admin(owner_engine)
+    late = await employer(owner_engine, "pending", 9)
+    early = await employer(owner_engine, "pending", 1)
+    items = (await client.get(LIST, headers=boss.headers())).json()["items"]
+    assert [i["user_id"] for i in items] == [str(early.user_id), str(late.user_id)]
+
+
 async def test_paging_is_stable_when_a_decision_happens_between_pages(
     client: httpx.AsyncClient, owner_engine: AsyncEngine
 ) -> None:
