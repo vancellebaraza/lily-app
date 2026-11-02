@@ -96,7 +96,7 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 
 | Route | Screen | Notes |
 | --- | --- | --- |
-| `/` | Landing | Public |
+| `/` | Landing | Open to everyone. Hero with "Find a job" and "Hire talent" (to `/signup?role=...`), how it works, courses line, footer. Signed-in visitors see "Open app" |
 | `/signup`, `/login` | Auth card | One shell and one card with two tabs (Login, Sign Up), switched without a reload. Signup: role segmented control (`?role=employer` pre-selects), fields `email`, `password`, `full_name`, `phone`, `role`, 409 shows under email. Login: show/hide password, wrong password shows "Invalid email or password." at the top of the card |
 | `/verify-email` | Verify email | Reads token once, strips it, calls once (strict-mode safe), success, bad link, retry |
 | `/forgot-password` | Forgot password | Always says "If that account exists…". Friendly message on 429 |

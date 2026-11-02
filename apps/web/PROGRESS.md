@@ -196,3 +196,19 @@ Details and the per-skill notes are in `DESIGN.md`.
   six widths), the motion order by sampling the page during a switch.
 - **Not checked:** a real phone (keyboard, safe areas, tap feel), live mode. The first build needs the
   network once to fetch the fonts.
+
+### Item 2 — Landing page (done)
+
+Built: `/` as a one-page landing in the same visual language as the auth page. Top bar (Log in,
+Sign up, or Open app when signed in), hero with the shared headline and two buttons to
+`/signup?role=seeker` and `/signup?role=employer`, "How it works" in two rows of three steps, a
+short courses line, a footer. The page moved out of the guest-only group, so a signed-in visitor sees
+Open app instead of being redirected.
+
+- **Honest content:** no numbers, logos, testimonials or fake links. Footer links are page anchors,
+  login and signup. About, contact, terms and privacy are not there yet.
+- **Tests:** 9 component tests (header for each role, links, no digits, footer links), 5 Playwright
+  checks (CTA to signup with role, Open app, axe at 360 and 1440px, no sideways scroll, every link
+  and button at least 44px).
+- **Not checked:** a real phone, and real traffic (speed was not measured, only that the one image
+  is optimised and there is no motion).

@@ -5,7 +5,7 @@ export function Wordmark({ href = "/" }: { href?: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-touch items-center text-headline font-semibold tracking-tight text-ink"
+      className="inline-flex min-h-touch min-w-touch items-center text-headline font-semibold tracking-tight text-ink"
       aria-label="Lily home"
     >
       Lily

@@ -1,12 +1,6 @@
 import Image from "next/image";
-import { BriefcaseIcon, CapIcon, UsersIcon } from "@/components/ui/icons";
+import { FeatureChips, PitchHeadline, pitchSentence } from "./Pitch";
 import { Wordmark } from "./Wordmark";
-
-const features = [
-  { label: "Top Employers", Icon: BriefcaseIcon },
-  { label: "Short Courses", Icon: CapIcon },
-  { label: "Career Support", Icon: UsersIcon },
-];
 
 /**
  * The frame for login and signup: a full-screen photo, the pitch on the left and one card on the
@@ -41,28 +35,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex max-w-xl flex-col gap-4 lg:gap-5">
-            <h1 className="text-display font-extrabold lg:text-hero">
-              Find Jobs.
-              <br />
-              <span className="text-accent-strong">Build Skills.</span>
-              <br />
-              Grow Your Career.
-            </h1>
+            <PitchHeadline />
             <p className="hidden max-w-[28ch] text-lead sm:block text-ink-soft lg:max-w-[34ch]">
-              Connect with employers and short courses to build your skills and get hired.
+              {pitchSentence}
             </p>
           </div>
 
-          <ul className="hidden items-center gap-6 lg:flex">
-            {features.map(({ label, Icon }) => (
-              <li key={label} className="flex items-center gap-3 text-small font-medium text-ink">
-                <span className="flex size-11 items-center justify-center rounded-pill bg-surface text-ink shadow-card">
-                  <Icon />
-                </span>
-                {label}
-              </li>
-            ))}
-          </ul>
+          <FeatureChips className="hidden lg:flex" />
         </section>
 
         <main id="main" className="w-full min-w-0 self-center justify-self-center lg:justify-self-end">

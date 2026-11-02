@@ -122,6 +122,29 @@ scrim, bottom left. It does not touch any text or control.
 | `break-ui` | Tried a 120-character name, a 170-character email, a 400-character server error and a 320px wide phone: errors wrap (`overflow-wrap: anywhere`), the card cannot stretch the page, no sideways scroll (unit and Playwright tests). |
 | `review-animations` | Checked the finished motion against its rules by reading the code and by sampling the real page during a switch (fade out, slide, height and fade in all run, in that order). Made sure the switch uses transitions, not keyframes, so it can be interrupted, and added `color` to the `.press` transition list so a tab colour change is not instant. Not judged on a real phone. |
 
+### Landing page (`/`)
+
+Same fonts, tokens, buttons and photo treatment as the auth page, and the same headline component
+(`components/layout/Pitch.tsx`), so one edit changes both. The top bar sits over the photo: the
+wordmark on the left and, on the right, a solid pill holding "Log in" (quiet) and "Sign up"
+(primary), or a single "Open app" for someone already signed in. The pill is solid because the right
+side of the photo is dark and accent-coloured text would not pass there. The hero has "Find a job"
+and "Hire talent", both to `/signup` with `?role=seeker` or `?role=employer` (the signup form reads it).
+Under it: "How it works" as two cards of three steps each, a short courses line (placeholder copy),
+and a footer. The page invents no numbers, logos or testimonials (a test checks for digits). Footer
+links only go to anchors on the page and to login and signup. About, contact, terms and privacy
+are left out until those pages exist, rather than pointing at nothing. The page is no longer
+guest-only (a signed-in visitor sees "Open app"). Its only image is the optimised photo.
+
+| Skill | What it changed on the landing page |
+| --- | --- |
+| `apple-design` | The same optical sizing and plain hierarchy: one h1, one primary action in the hero, a secondary action beside it, calm cards with no glass. Steps are icons and short lines, not a wall of text. |
+| `emil-design-eng` | Press squeeze on every button and link button, hover only for mice, exact transition lists, and no scroll-triggered or decorative motion on a page people read once. |
+| `animation-performance` | No animation at all on the page except the press squeeze. The photo is one `next/image` with `priority` and `sizes="100vw"`, so the browser picks a resized file. |
+| `mobile-native` | Safe-area padding on the bar and the footer, `dvh` for the hero height, buttons stack full-width on a phone, 44px targets (a Playwright test measures every link and button at 360px), no tap flash. |
+| `break-ui` | Checked at 360px and 320px with no sideways scroll, text blocks that can wrap (`min-w-0`), and a footer that wraps onto two lines. There is no user data on this page to break. |
+| `review-animations` | Nothing to review beyond the press squeeze, which follows the same rules as the auth page. |
+
 ## How it should feel
 
 - Calm and uncluttered. One thing to do per screen.

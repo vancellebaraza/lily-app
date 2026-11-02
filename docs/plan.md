@@ -239,7 +239,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 
 `Button`, `TextField` (label, hint, error), `Card`, `Toast` (our own, no library), `Wordmark`
 (text "Lily"), `PublicLayout`, `AppLayout` (header, optional notice strip), `SelectField`,
-`TextAreaField`, `VerifyNotice`, `PasswordField` (show/hide), `AuthShell` and `AuthCard` (login and signup), `icons` (inline SVG, no icon library). `TextField` takes an `icon` and a `trailing` slot. Feature folders: `features/auth`, `features/account`,
+`TextAreaField`, `VerifyNotice`, `PasswordField` (show/hide), `AuthShell` and `AuthCard` (login and signup), `Pitch` (shared headline and chips), `LandingHeader`, `icons` (inline SVG, no icon library). `TextField` takes an `icon` and a `trailing` slot. Feature folders: `features/auth`, `features/account`,
 `features/profile`.
 
 ### Design rules
@@ -446,7 +446,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 1: signup, login, logout, role homes, pending-approval screen, route guards
 - [x] Slice 2: verify-email, forgot and reset password, verify notice, seeker profile editor with completeness meter
 - [x] Slice 3: resend-verification button, CV upload card (pushed)
-- [x] Slice 3b: public entry redesign, item 1: login and signup on one shell with animated tabs, real typography
+- [x] Slice 3b: public entry redesign. Item 1: login and signup on one shell with animated tabs, real typography. Item 2: public landing page at `/`
 - [ ] Slice 4: employer profile, jobs (create, edit, list), job board and apply (seeker)
 - [ ] Slice 5: employer candidate search and candidate view, filters and result cards
 - [ ] Slice 6: unlock flow (pay by M-Pesa, waiting state, result), contact view after unlock
@@ -465,7 +465,7 @@ Add one line per finished slice: date, what, commit.
 - Slice 1 to 2 (frontend): auth screens, verify and reset, seeker profile. 109 unit tests, 3 Playwright journeys. Merged to main (PR 2).
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
-- Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Commit hash in `apps/web/PROGRESS.md`.
+- Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
 
 ## 13. Open decisions and owner to-dos
 
