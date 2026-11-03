@@ -8,7 +8,7 @@ export function PendingApproval() {
   const rejected = user?.approval_status === "rejected";
 
   return (
-    <Card className="rise-in mx-auto flex max-w-narrow flex-col gap-3">
+    <Card className="mx-auto flex max-w-narrow flex-col gap-3">
       <h1 className="text-headline font-semibold">
         {rejected ? "Your account was not approved" : "We’re checking your account"}
       </h1>

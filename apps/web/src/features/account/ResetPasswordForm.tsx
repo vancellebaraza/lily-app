@@ -62,7 +62,7 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <Card className="rise-in flex flex-col gap-6">
+    <Card className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-display font-semibold">Choose a new password</h1>
         <p className="text-ink-soft">You’ll be logged out on all your devices.</p>

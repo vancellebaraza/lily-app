@@ -219,3 +219,48 @@ Commits on `frontend`: item 1 `3179079`, item 2 `97d8255`. At the end: lint, typ
 `check:live-bundle`, 181 unit tests (17 files) and 19 Playwright journeys all pass in mock mode. The built
 output has no reference to Google Fonts, and 11 font files are served from our own domain. Port 3010
 was freed.
+
+## Slice 3c — Landing redesign and page transitions (done)
+
+### Item 1 — Landing page at `/`
+
+Built: a rounded hero card inset from the screen edges with the Kenya photo (`next/image`, priority,
+quality 90), pill nav inside it, Instrument Serif headline with an italic accent line, a "What it is
+for" section with three glossy-tile cards, "How it works" with numbered steps, the courses band
+and a three-column footer. Hero entrance (under 1s), photo settle (1.4s), scroll reveal with a stagger,
+hover lift and arrow nudge for pointer devices, reduced motion shows everything at once. New landing-only
+tokens in `tokens.css`; no existing token changed. Login and signup untouched.
+
+- **Photo.** The owner's original `hero-kenya.jpg` was not on disk, so the 1456x819 chat copy was
+  converted to JPEG (quality 93) and used. It is softer than ideal above about 1400px wide and on
+  retina screens: drop the original file in at the same path, no code change needed. The sign in the
+  photo reads "GREAT JOBS BRIGHTER FUTURES"; it shows top right on wide screens and the header pills
+  sit just over its top edge. The photo is decoration (empty alt).
+- **Crop.** No face is cut at 320, 360, 390 or 768 (checked on screenshots). Phones show the two front people.
+- **Measured (production build, 390px phone, 2x):** LCP element is the hero photo (IMG, `hero-kenya`),
+  LCP 236 to 256 ms on this machine on localhost, CLS 0.
+- **Contrast over the photo** (worst pixel behind each text line, from real screenshots, 360, 390, 768,
+  1024, 1280, 1440): headline 6.2:1 or better, italic accent 6.1:1 or better, supporting sentence 6.3:1 or
+  better, wordmark 5.5:1 or better.
+- **Accessibility:** axe, zero violations at 360 and 1440; every link and button 44px or more; the top bar
+  at 320px stays on one row.
+- **Tests:** landing unit tests updated (anchors, cards, footer columns, role links), Playwright updated
+  (axe after scrolling through the page, 44px, 320px bar, reduced motion, LCP and CLS).
+
+### Item 2 — Smooth page transitions
+
+Built: `PageEnter` (200ms fade with a 6px rise, transform and opacity only) used by `template.tsx` in `(app)` and
+`(open)`. Enter only: nothing waits. The signed-in header and the wordmark bar are in the layouts, so they do not
+move. Focus moves to the new page's `h1` (or `main` until it appears), without scrolling. Reduced motion: none.
+Why not View Transitions: see DESIGN.md (the snapshot blocks clicks while it runs).
+Page-level `rise-in` classes on five page cards were removed so a page does not animate twice.
+
+- **Measured:** click to new URL about 260 ms in the mock app, all of it routing and Playwright overhead
+  (the animation adds no delay by design). After six quick back and forward steps exactly one page is mounted,
+  fully opaque, with no animation running.
+- **Tests:** 3 `PageEnter` unit tests, 3 Playwright journeys.
+
+### Slice 3c proof
+
+lint, typecheck, build, `check:live-bundle`, 186 unit tests (18 files) and 25 Playwright journeys pass in mock
+mode. Port 3010 was freed at the end. Not checked: a real phone, live mode, a screen reader.

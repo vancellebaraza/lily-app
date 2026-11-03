@@ -154,6 +154,16 @@ without it.
 Everything lives in `apps/web/src/styles/tokens.css`. Rebrand there and nowhere else. The default
 Tailwind palette is switched off, so only the names below exist.
 
+### Landing-only tokens (slice 3c)
+
+Added to `tokens.css`, never used by signed-in screens, no existing token changed: `cream` (landing canvas),
+`hero` and `hero-raised` (navy sampled from the photo), `on-hero`, `on-hero-soft`, `hero-accent` (italic word on navy),
+`accent-on-cream`, three icon-tile gradients (`tile-blue`, `tile-amber`, `tile-green`, from and to), `radius-hero`,
+`radius-tile`, `shadow-hero`, `shadow-card-lift`, `shadow-tile`, `text-landing-hero` and `text-landing-title` (fluid
+display sizes), `font-editorial` (Instrument Serif, big landing headings only) and the motion times
+`--motion-hero`, `--motion-photo`, `--motion-reveal`, `--motion-page`, `--motion-step`. Motion rules and the page
+transition approach are in `apps/web/DESIGN.md`.
+
 ### Colours
 
 | Token | Hex | Use | Contrast on white |
@@ -217,6 +227,7 @@ The variables are `--font-heading-face` and `--font-body-face` (set on `<html>`)
 | `container-page` | 60rem (signed-in pages) |
 | `container-auth` | 28rem (the login and signup card) |
 | `container-wide` | 76rem (auth layout and landing) |
+| `container-hero` | 100rem (the landing hero card stops growing) |
 | `ease-calm` | `cubic-bezier(0.2, 0.8, 0.2, 1)` |
 | `--motion-duration` | 180ms (about 0 when the person prefers reduced motion) |
 | `--focus-ring` | `3px solid` accent |
@@ -446,6 +457,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 1: signup, login, logout, role homes, pending-approval screen, route guards
 - [x] Slice 2: verify-email, forgot and reset password, verify notice, seeker profile editor with completeness meter
 - [x] Slice 3: resend-verification button, CV upload card (pushed)
+- [x] Slice 3c: landing redesign (rounded photo hero, serif headings, glossy cards, calm motion) and enter-only page transitions for the whole app
 - [x] Slice 3b: public entry redesign. Item 1: login and signup on one shell with animated tabs, real typography. Item 2: public landing page at `/`
 - [ ] Slice 4: employer profile, jobs (create, edit, list), job board and apply (seeker)
 - [ ] Slice 5: employer candidate search and candidate view, filters and result cards
@@ -466,6 +478,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
 - Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 3c: landing page redesigned (hero card with the Kenya photo, Instrument Serif, cream sections) and 200ms enter-only page transitions. Commit hashes in `apps/web/PROGRESS.md`.
 
 ## 13. Open decisions and owner to-dos
 

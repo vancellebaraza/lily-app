@@ -70,3 +70,35 @@
     transform: none;
   }
 }
+
+/*
+ * A new page fades in with a tiny rise. Enter only: a click never waits for an exit animation.
+ * `backwards` (not `both`) so nothing is left applied once it ends: no leftover transform,
+ * which would turn the page into a containing block for fixed children.
+ */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter var(--motion-page) var(--ease-press) backwards;
+}
+
+/* The heading or main landmark that gets focus after a navigation is not a control, so it
+   needs no ring. Keyboard users still see focus on everything they can operate. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+}
