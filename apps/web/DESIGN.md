@@ -124,32 +124,95 @@ scrim, bottom left. It does not touch any text or control.
 
 ### Landing page (`/`)
 
-Same fonts, tokens, buttons and photo treatment as the auth page, and the same headline component
-(`components/layout/Pitch.tsx`), so one edit changes both. The top bar sits over the photo: the
-wordmark on the left and, on the right, a solid pill holding "Log in" (quiet) and "Sign up"
-(primary), or a single "Open app" for someone already signed in. The pill is solid because the right
-side of the photo is dark and accent-coloured text would not pass there. The hero has "Find a job"
-and "Hire talent", both to `/signup` with `?role=seeker` or `?role=employer` (the signup form reads it).
-Under it: "How it works" as two cards of three steps each, a short courses line (placeholder copy),
-and a footer. The page invents no numbers, logos or testimonials (a test checks for digits). Footer
-links only go to anchors on the page and to login and signup. About, contact, terms and privacy
-are left out until those pages exist, rather than pointing at nothing. The page is no longer
-guest-only (a signed-in visitor sees "Open app"). Its only image is the optimised photo.
+Redesigned from a reference (the owner's Alumni Challenge home page): the feel, not the brand, logo or
+wording. A large rounded hero card (`--radius-hero`, 30px) inset 12px (16px from 640px up) from the
+screen edges with a soft large shadow (`--shadow-hero`). The photo (`public/images/hero-kenya.jpg`,
+`next/image` with `fill`, `priority`, quality 90, `sizes`) fills it. Its left third is dark navy, so the
+text sits on it with only a soft gradient from the left edge. No blur, no wash, no glass.
+Inside the card: wordmark (white), a solid dark pill of anchors (How it works, For job seekers, For
+employers, Courses; shown from 1024px), and Log in (dark) and Get started (light, arrow) on the right,
+or one Open app when signed in. On a phone the anchors are hidden and the wordmark and both pills stay.
 
-| Skill | What it changed on the landing page |
+- **Layout switch.** From 1280px the card is a wide hero (text left on the navy, photo right). Below
+  that (tablet and phone) the photo fills the top 76% of the card, a strong gradient rises from the
+  bottom and is solid where the photo ends, and the text block sits at the bottom. On a phone the card
+  is `max(44rem, 200vw)` tall so the crop is the same at every phone width: the window shows the woman
+  and the man in front fully (`object-position: 80%`) and no face is cut at 320, 360, 390 or 768.
+  At 768 to 1279 all four faces show (`object-right`).
+- **Type.** Instrument Serif (see below) for the three headline lines (40px at 360, 80px from about
+  1090px, line height 1, tracking -0.02em) and for the section headings. "Build skills." is italic in
+  `--color-hero-accent`. Body and UI text stay in Inter.
+- **Sections on cream** (`--color-cream`): "What it is for" (eyebrow, serif heading with italic words,
+  three cards with glossy gradient icon tiles: Get found, Find the right people, Build skills),
+  "How it works" (two rows, numbered steps; the number is made by CSS so the page text has no digits),
+  the courses band on navy ("Details are coming soon" stays) and a footer with the wordmark, the
+  tagline and three link columns (Explore, Join in, Good to know). Every link is an anchor on the page,
+  `/login`, `/signup` or `/forgot-password`. Terms, Privacy and Contact are left out until those pages exist.
+- **No invented content.** No numbers, logos or testimonials (a test checks for digits).
+- **Tokens.** All new and landing-only, in `tokens.css`: cream, hero navy, raised navy, accent on navy,
+  accent on cream, the three tile gradients, `--radius-hero`, `--radius-tile`, `--shadow-hero`,
+  `--shadow-card-lift`, `--shadow-tile`, `--container-hero`, `--text-landing-hero`,
+  `--text-landing-title`, the editorial font and the landing motion times. No existing token changed, so
+  signed-in screens and login are untouched.
+
+#### Serif choice
+
+**Instrument Serif** (400, roman and italic) through `next/font/google` in `app/(public)/layout.tsx`,
+self-hosted at build, no runtime Google request, no dependency, loaded only on the landing route. It
+is a high-contrast, slightly condensed editorial display face with a true italic. That gives the
+"refined magazine" feel of the reference and keeps a three-line headline narrow on a phone.
+Trade-off: one weight and thin strokes, so it is used only at 32px and up. Considered and not
+chosen: Fraunces (softer, quirkier) and Playfair Display (heavier, more common).
+
+### Motion rules (public pages)
+
+| What | Duration | Curve | Properties |
+| --- | --- | --- | --- |
+| Hero entrance, each piece (wordmark and nav, chip, three headline lines, sentence, buttons) | 520ms each, starts staggered 0 to 400ms, whole sequence under 1s | `--ease-press` | transform (12px rise), opacity |
+| Photo settles | 1400ms | `--ease-press` | transform (scale 1.04 to 1) |
+| Section and card reveal on scroll (IntersectionObserver, once) | 520ms, 70ms between cards | `--ease-press` | transform (16px rise), opacity |
+| Card hover (pointer devices only) | 180ms | `--ease-press` | transform (-2px) and the opacity of a second shadow layer |
+| Arrow nudge on hover | 180ms | `--ease-press` | transform (2px) |
+| Press squeeze | 140ms | `--ease-press` | transform (0.97) |
+| New page (all pages) | 200ms | `--ease-press` | transform (6px rise), opacity |
+
+Never: `transition: all`, a looping animation, an exit animation that delays a click, animation of
+layout properties, `scale(0)`, `ease-in`, hover on touch. Reduced motion: no animation and no
+movement; everything shows at once. Reveal elements are hidden only when scripts run
+(`@media (scripting: enabled)`), so visitors without scripts still see the page.
+
+### Page transitions (the whole app)
+
+Each new page fades in with a 6px rise over 200ms. Enter only: a click never waits for an exit
+animation. `template.tsx` in `(app)` and `(open)` wraps the page content in `PageEnter` (keyed by the
+path), so the signed-in header and the wordmark bar sit in the layout above and never move. The auth
+shell (`(auth)`) and the landing page have their own motion and no template. After a navigation focus
+moves to the new page's `h1` (or `main` until the `h1` arrives), without scrolling, so a screen reader
+announces it. Next restores scroll on back and forward. `Link` prefetching stays on. Reduced motion: no
+animation.
+
+**Why not the View Transitions API.** Next 16.4 supports React's `<ViewTransition>`, but while a view
+transition runs the browser lays a snapshot over the page, which blocks clicks for the length of the
+animation and keeps the old page on screen. That breaks "never delay or block a navigation". A CSS
+enter animation on the new page can do neither, needs no flag, and works in every browser.
+
+### Where each skill changed the landing page and the transitions
+
+| Skill | What it changed |
 | --- | --- |
-| `apple-design` | The same optical sizing and plain hierarchy: one h1, one primary action in the hero, a secondary action beside it, calm cards with no glass. Steps are icons and short lines, not a wall of text. |
-| `emil-design-eng` | Press squeeze on every button and link button, hover only for mice, exact transition lists, and no scroll-triggered or decorative motion on a page people read once. |
-| `animation-performance` | No animation at all on the page except the press squeeze. The photo is one `next/image` with `priority` and `sizes="100vw"`, so the browser picks a resized file. |
-| `mobile-native` | Safe-area padding on the bar and the footer, `dvh` for the hero height, buttons stack full-width on a phone, 44px targets (a Playwright test measures every link and button at 360px), no tap flash. |
-| `break-ui` | Checked at 360px and 320px with no sideways scroll, text blocks that can wrap (`min-w-0`), and a footer that wraps onto two lines. There is no user data on this page to break. |
-| `review-animations` | Nothing to review beyond the press squeeze, which follows the same rules as the auth page. |
+| `apple-design` | Optical sizing (bigger text, tighter line and tracking), one h1, one primary action, solid surfaces, the photo as the only material (no glass), and the rule that the entrance never hides content or delays an action. |
+| `emil-design-eng` | One strong custom ease-out, exact transition properties, 140ms press squeeze on every pill, hover gated to pointer devices, card depth done with a fading layer instead of animating `box-shadow`, stagger between 30 and 80ms. |
+| `animate` | Decided what animates (hero once, sections once, page enter) and what does not (nothing loops, nothing on keyboard actions). CSS animations for the one-time entrance, CSS transitions for the scroll reveal, a 200ms enter-only page transition. |
+| `animation-performance` | Transform and opacity only. The photo animates by transform on a clipped card. Nothing animates layout, so CLS is 0. The hero photo is the priority image and the LCP element. |
+| `mobile-native` | A width-based phone hero so the crop is stable, safe-area insets on the hero frame and footer, 44px minimum on every link, no tap flash, hover only for real pointers. Not tried on a real phone. |
+| `break-ui` | Checked the top bar at 320px (wordmark and both pills on one row, no sideways scroll), the 40px headline, footer links wrapping, and the hero at 320, 360, 390 and 768 with no face cut. |
+| `review-animations` | Reviewed the motion against its ten standards: no `ease-in`, no `scale(0)`, durations as in the table, reduced motion for every rule, and transitions (not keyframes) for anything that can retrigger (reveal, hover). The one-time entrances are keyframes on mount. |
 
 ## How it should feel
 
 - Calm and uncluttered. One thing to do per screen.
 - Generous whitespace. Content sits in a narrow column on forms and a wider one when signed in.
-- Real typography: Plus Jakarta Sans for headings and Inter for body text, both self-hosted by `next/font` at build time (see above). Nothing is fetched from Google when a visitor opens the app.
+- Real typography: Plus Jakarta Sans for headings and Inter for body text (plus Instrument Serif for the big landing headings), all self-hosted by `next/font` at build time (see above). Nothing is fetched from Google when a visitor opens the app.
 - Rounded corners and soft shadows. Cards float on a light grey page.
 - One accent colour (blue), used for the main action and links only.
 - High contrast. Body text is near black on white. Secondary text still passes AA.

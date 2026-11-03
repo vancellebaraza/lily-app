@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   reactStrictMode: true,
+  // 75 is the default. 90 is for the large hero photo, where compression shows most.
+  images: { qualities: [75, 90] },
   async headers() {
     // These pages carry one-time tokens in the address, so the browser must not pass it on.
     const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];

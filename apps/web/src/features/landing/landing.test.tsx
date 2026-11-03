@@ -24,10 +24,10 @@ beforeEach(() => {
 });
 
 describe("LandingHeader", () => {
-  it("offers Log in and Sign up to a visitor", () => {
+  it("offers Log in and Get started to a visitor", () => {
     render(<LandingHeader />);
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
-    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
     expect(screen.queryByRole("link", { name: "Open app" })).not.toBeInTheDocument();
   });
 
@@ -41,7 +41,7 @@ describe("LandingHeader", () => {
     render(<LandingHeader />);
     expect(screen.getByRole("link", { name: "Open app" })).toHaveAttribute("href", home);
     expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign up" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Get started" })).not.toBeInTheDocument();
   });
 });
 
@@ -55,7 +55,7 @@ describe("Landing page", () => {
   it("has one h1, the shared headline, and the two how-it-works rows", () => {
     render(<Landing />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Find Jobs.Build Skills.Grow Your Career.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Find jobs.Build skills.Grow your career.");
 
     const seekers = screen.getByRole("group", { name: "For job seekers" });
     for (const step of ["Build a profile", "Upload your CV", "Get found"]) {
@@ -66,6 +66,33 @@ describe("Landing page", () => {
       expect(within(employers).getByText(step)).toBeInTheDocument();
     }
     expect(screen.getByText("Short courses to build skills")).toBeInTheDocument();
+  });
+
+  it("has the section anchors the nav points to, and the three cards", () => {
+    render(<Landing />);
+    for (const id of ["how-it-works", "for-job-seekers", "for-employers", "courses", "what-it-is-for"]) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+    const sections = within(screen.getByRole("navigation", { name: "Sections" }));
+    expect(sections.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "#how-it-works",
+      "#for-job-seekers",
+      "#for-employers",
+      "#courses",
+    ]);
+    for (const title of ["Get found", "Find the right people", "Build skills"]) {
+      expect(screen.getByRole("heading", { level: 3, name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByText("Details are coming soon.", { exact: false })).toBeInTheDocument();
+  });
+
+  it("keeps the footer to three columns of real links", () => {
+    render(<Landing />);
+    const footer = within(screen.getByRole("contentinfo"));
+    for (const col of ["Explore", "Join in", "Good to know"]) {
+      expect(footer.getByRole("heading", { name: col })).toBeInTheDocument();
+    }
+    expect(footer.queryByText(/terms|privacy|contact/i)).toBeNull();
   });
 
   it("invents no numbers, logos or testimonials, and its footer links stay on this site", () => {
@@ -81,6 +108,6 @@ describe("Landing page", () => {
 
   it("marks the photo as decoration", () => {
     render(<Landing />);
-    expect(document.querySelector('img[src="/images/auth-background.jpg"]')).toHaveAttribute("alt", "");
+    expect(document.querySelector('img[src="/images/hero-kenya.jpg"]')).toHaveAttribute("alt", "");
   });
 });

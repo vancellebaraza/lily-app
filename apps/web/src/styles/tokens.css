@@ -82,10 +82,68 @@
   --ease-press: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for press feedback */
 }
 
+/*
+ * Landing page only. These are NEW tokens: no value above this block was changed, so the
+ * signed-in screens and the login page look exactly as before. Contrast notes are against the
+ * surface the colour sits on.
+ */
+@theme {
+  --color-cream: #fbf7ef; /* landing canvas, warm paper; ink is 15.9:1 on it */
+  --color-hero: #0b1829; /* dark navy, sampled from the left edge of the hero photo */
+  --color-hero-raised: #15263d; /* chips and hover on the navy; white is 14:1 on it */
+  --color-on-hero: #ffffff;
+  --color-on-hero-soft: #c9d4e3; /* supporting text on the navy, 11:1 */
+  --color-hero-accent: #8ec5ff; /* the italic word on the navy, 9.9:1 */
+  --color-accent-on-cream: #004fa3; /* eyebrow and italic words on cream, 7.9:1 */
+
+  /* Glossy icon tiles: a light top-left stop and a deeper bottom-right stop. White icons on
+     the deeper stop are 4.1:1 or better. */
+  --color-tile-blue-from: #5aa9ff;
+  --color-tile-blue-to: #1458c7;
+  --color-tile-amber-from: #ffb24d;
+  --color-tile-amber-to: #c85d00;
+  --color-tile-green-from: #3fcf9a;
+  --color-tile-green-to: #0b7a55;
+
+  --radius-hero: 1.875rem; /* the big rounded hero and the courses band */
+  --radius-tile: 1.125rem; /* icon tiles */
+
+  --shadow-hero: 0 2px 6px rgb(11 24 41 / 0.1), 0 30px 70px -18px rgb(11 24 41 / 0.5);
+  --shadow-card-lift: 0 2px 4px rgb(11 24 41 / 0.06), 0 18px 40px rgb(11 24 41 / 0.12);
+  --shadow-tile:
+    inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.14),
+    0 8px 18px -6px rgb(11 24 41 / 0.45);
+
+  --container-hero: 100rem; /* the hero card stops growing on very wide screens */
+
+  /* Display type for the big landing headings. Fluid: 40px at 360px wide, 80px from about
+     1090px up. Tight leading and tracking, as in the sizes above. */
+  --text-landing-hero: clamp(2.5rem, 1.2rem + 5.6vw, 5rem);
+  --text-landing-hero--line-height: 1;
+  --text-landing-hero--letter-spacing: -0.02em;
+  --text-landing-title: clamp(2.125rem, 1.4rem + 2.6vw, 3.5rem);
+  --text-landing-title--line-height: 1.04;
+  --text-landing-title--letter-spacing: -0.02em;
+}
+
+/* The serif display face. next/font sets --font-editorial-face on the landing wrapper only, so
+   this one is "inline": the family is resolved where it is used, not on the root. */
+@theme inline {
+  --font-editorial: var(--font-editorial-face), "Iowan Old Style", Georgia, "Times New Roman", serif;
+}
+
 :root {
   --motion-duration: 180ms;
   --motion-press: 140ms;
   --focus-ring: 3px solid var(--color-accent);
+
+  /* Landing motion. Hero text: 520ms rises 12px; the photo settles over 1.4s; sections rise 16px
+     in 520ms with a 70ms step between cards; a new page fades in over 200ms. */
+  --motion-hero: 520ms;
+  --motion-photo: 1400ms;
+  --motion-reveal: 520ms;
+  --motion-page: 200ms;
+  --motion-step: 70ms;
 }
 
 /* People who ask for less motion get none. Every transition reads this value. */
