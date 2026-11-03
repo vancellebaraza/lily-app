@@ -126,23 +126,15 @@ export default function Landing() {
                 the photo fills the card and a soft gradient comes from the left. */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.7)_0%,transparent_20%)] xl:bg-[linear-gradient(to_right,rgb(11_24_41/0.9)_0%,rgb(11_24_41/0.66)_28%,transparent_54%)]"
+              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.8)_0%,rgb(11_24_41/0.66)_10%,transparent_22%)] xl:bg-[linear-gradient(to_bottom,rgb(11_24_41/0.78)_0%,rgb(11_24_41/0.66)_10%,transparent_19%),linear-gradient(to_right,rgb(11_24_41/0.9)_0%,rgb(11_24_41/0.66)_28%,transparent_54%)]"
             />
 
             <div className="flex w-full max-w-[40rem] flex-col items-start gap-5 px-4 pt-28 pb-8 sm:px-8 sm:pb-12 xl:px-14 xl:pt-32 xl:pb-16">
-              <p
-                className="hero-enter inline-flex items-center gap-2 rounded-pill bg-hero-raised px-3 py-1.5 text-[0.8125rem] font-medium text-on-hero sm:px-3.5 sm:py-2 sm:text-small"
-                style={delay(60)}
-              >
-                <span aria-hidden="true" className="size-2 rounded-pill bg-hero-accent" />
-                Jobs and short courses across Kenya
-              </p>
-
               <h1 className="font-editorial text-landing-hero font-normal text-on-hero">
                 <span className="hero-enter block" style={delay(120)}>
                   Find jobs.
                 </span>
-                <span className="hero-enter block text-hero-accent italic" style={delay(190)}>
+                <span className="hero-enter block italic" style={delay(190)}>
                   Build skills.
                 </span>
                 <span className="hero-enter block" style={delay(260)}>

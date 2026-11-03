@@ -86,6 +86,17 @@ describe("Landing page", () => {
     expect(screen.getByText("Details are coming soon.", { exact: false })).toBeInTheDocument();
   });
 
+  it("has no eyebrow chip, and the nav links sit bare on the hero with a hover line", () => {
+    render(<Landing />);
+    expect(screen.queryByText("Jobs and short courses across Kenya")).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    expect(nav.className).not.toMatch(/(bg-|shadow|border|rounded)/);
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link).toHaveClass("nav-link", "text-on-hero");
+    }
+    expect(screen.getByRole("heading", { level: 1 }).innerHTML).not.toContain("hero-accent");
+  });
+
   it("keeps the footer to three columns of real links", () => {
     render(<Landing />);
     const footer = within(screen.getByRole("contentinfo"));

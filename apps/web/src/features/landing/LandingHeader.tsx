@@ -18,8 +18,8 @@ const pill =
   "press inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center gap-2 rounded-pill px-4 text-small font-semibold whitespace-nowrap transition-colors duration-(--motion-duration) ease-calm sm:px-5";
 
 /**
- * The top bar of the landing page, drawn over the hero card: wordmark on the left, a solid dark
- * pill of section links in the middle (wide screens only), and on the right Log in and Get
+ * The top bar of the landing page, drawn over the hero card: wordmark on the left, section links
+ * straight on the photo in the middle (wide screens only), and on the right Log in and Get
  * started, or one Open app for someone already signed in. It is a sibling of `<main>`, so it
  * is the page's banner; the frame classes line it up with the hero card beneath it.
  */
@@ -36,14 +36,14 @@ export function LandingHeader() {
 
           <nav
             aria-label="Sections"
-            className="hero-enter hidden items-center gap-1 rounded-pill bg-hero p-1 shadow-card lg:flex"
+            className="hero-enter hidden items-center gap-1 lg:flex"
             style={{ "--d": 40 } as React.CSSProperties}
           >
             {sections.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                className="press inline-flex min-h-touch items-center rounded-pill px-4 text-small font-medium whitespace-nowrap text-on-hero-soft transition-colors duration-(--motion-duration) ease-calm hover:bg-hero-raised hover:text-on-hero"
+                className="nav-link inline-flex min-h-touch items-center px-4 text-small font-medium whitespace-nowrap text-on-hero"
               >
                 {label}
               </Link>

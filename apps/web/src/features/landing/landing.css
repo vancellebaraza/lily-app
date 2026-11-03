@@ -81,6 +81,34 @@
   }
 }
 
+/* Nav links sit straight on the photo. A 2px line draws in from the left under the link on
+   keyboard focus, and on hover for pointer devices only (touch gets no sticky hover). */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 1rem;
+  bottom: 0.5rem;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-duration) var(--ease-calm);
+}
+
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) {
+  .nav-link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
 /* Numbered steps. The number is generated, so the page text carries no digits and a screen
    reader does not read it twice (the list already counts). */
 .steps {
@@ -105,6 +133,10 @@
   [data-reveal] {
     opacity: 1;
     transform: none;
+    transition: none;
+  }
+
+  .nav-link::after {
     transition: none;
   }
 

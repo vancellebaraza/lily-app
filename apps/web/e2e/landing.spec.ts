@@ -126,3 +126,28 @@ test("the hero photo is the largest paint, and the page does not shift (producti
   expect(m.cls).toBeLessThan(0.001);
   await context.close();
 });
+
+test("the hero nav links are bare, draw a line on hover and keyboard focus, and the chip is gone", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: false });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByText("Jobs and short courses across Kenya")).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  expect(await nav.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  const link = nav.getByRole("link", { name: "Courses" });
+  const scale = () => link.evaluate((el) => getComputedStyle(el, "::after").transform);
+  await page.waitForTimeout(1200);
+  expect(await scale()).toBe("matrix(0, 0, 0, 1, 0, 0)");
+  await link.hover();
+  await page.waitForTimeout(300);
+  expect(await scale()).toBe("matrix(1, 0, 0, 1, 0, 0)");
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(300);
+  expect(await scale()).toBe("matrix(0, 0, 0, 1, 0, 0)");
+  await page.keyboard.press("Tab");
+  await nav.getByRole("link", { name: "How it works" }).focus();
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(300);
+  expect(await nav.getByRole("link", { name: "For job seekers" }).evaluate((el) => getComputedStyle(el, "::after").transform)).toBe("matrix(1, 0, 0, 1, 0, 0)");
+  await context.close();
+});
