@@ -62,6 +62,14 @@ describe("AuthCard tabs", () => {
     expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
+  it("the form heading is the page's one h1, and the first run rises piece by piece until the first switch", async () => {
+    render(<AuthCard />);
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toHaveClass("auth-intro");
+    await userEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
+    expect(screen.getByRole("tabpanel")).not.toHaveClass("auth-intro");
+  });
+
   it("opens on Sign Up when the address is /signup", () => {
     pathname.current = "/signup";
     render(<AuthCard />);

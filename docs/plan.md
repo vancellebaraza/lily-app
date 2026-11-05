@@ -164,6 +164,14 @@ display sizes), `font-editorial` (Instrument Serif, big landing headings only) a
 `--motion-hero`, `--motion-photo`, `--motion-reveal`, `--motion-page`, `--motion-step`. Motion rules and the page
 transition approach are in `apps/web/DESIGN.md`.
 
+### Hero card and login frame tokens (slice 3d)
+
+New only, no existing token changed: `--container-hero-content` (90rem, the hero's inner column; the hero card itself
+has no width cap from 1280px and stays 14px from the edges), `--radius-auth-frame` (the hero radius),
+`--auth-frame-inset` (14px), `--auth-split-photo` and `--auth-split-form` (55fr and 45fr), `--text-auth-heading`
+(34px) and `--text-auth-heading-lg` (44px), `--motion-auth-photo` (1200ms), `--motion-auth-rise` (300ms) and
+`--motion-auth-step` (40ms). Login photo: `public/images/auth-graduates.png`. Rules are in `apps/web/DESIGN.md`.
+
 ### Colours
 
 | Token | Hex | Use | Contrast on white |
@@ -441,6 +449,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] P2 Auth: signup, login, logout, me, sessions, CSRF, rate limits, role labels, role matrix, `create_admin`
 - [x] Slice 2: verify-email, reset-request and reset reviewed and fixed, `docs/api-contract.md`, seeker profile GET/PUT
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
+- [x] Slice 3d: landing hero card follows the window width (14px inset, 90rem content column); login and signup redesigned as a photo panel plus form panel, photo kept mounted between the two
 - [ ] Slice 4: employer profile, admin approval queue, jobs (employer posts, public board, seeker apply)
 - [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1)
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
@@ -478,6 +487,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
 - Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 3d: hero card with a 14px inset at every width from 1280px (content in a 90rem column) and the login and signup redesign (rounded photo panel plus white form panel, serif heading, photo persists between the two forms). LCP is the photo, CLS 0. Commit hashes in `apps/web/PROGRESS.md`.
 - Frontend slice 3c: landing page redesigned (hero card with the Kenya photo, Instrument Serif, cream sections) and 200ms enter-only page transitions. Commit hashes in `apps/web/PROGRESS.md`.
 
 ## 13. Open decisions and owner to-dos

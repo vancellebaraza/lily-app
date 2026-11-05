@@ -62,12 +62,12 @@ export function SignupForm({ defaultRole }: { defaultRole?: Role }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-headline font-bold">Create your account</h2>
+      <div className="auth-head flex flex-col gap-2">
+        <h1 className="font-editorial text-auth-heading font-normal text-ink lg:text-auth-heading-lg">Create your account</h1>
         <p className="text-ink-soft">It takes a minute.</p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="auth-form flex flex-col gap-5">
         {formError ? (
           <p
             role="alert"

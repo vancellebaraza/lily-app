@@ -21,9 +21,10 @@ function Redirect({ to, embedded = false }: { to: string; embedded?: boolean }) 
 
 function WaitingCard() {
   return (
-    <Card role="status" className="text-center text-ink-soft">
+    // Read out but not drawn: a visible line here would jump when the form takes its place (layout shift).
+    <p role="status" className="sr-only">
       Loading…
-    </Card>
+    </p>
   );
 }
 

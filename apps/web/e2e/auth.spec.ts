@@ -7,6 +7,8 @@ const SIZES = [
 ] as const;
 
 async function expectNoAxeViolations(page: Page) {
+  // A scan while something is mid-fade reads half-transparent text as low contrast, so let every animation finish first.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
 }
@@ -54,6 +56,39 @@ test("login works with the show-password button and the Sign In button", async (
   await page.getByLabel("Email").fill("seeker@lily.test");
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/seeker$/);
+});
+
+for (const [who, email, home] of [
+  ["employer", "employer@lily.test", /\/employer$/],
+  ["admin", "admin@lily.test", /\/admin$/],
+] as const) {
+  test(`the demo ${who} logs in and lands on their own home`, async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill("lily-demo-1234");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(page).toHaveURL(home);
+  });
+}
+
+test("the forgot-password link opens the reset request page", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+});
+
+test("the photo panel stays the same element when switching between login and signup", async ({ page }) => {
+  await page.goto("/login");
+  const photo = page.locator("img[src*='auth-graduates']").first();
+  await expect(photo).toBeVisible();
+  await photo.evaluate((img) => ((img as HTMLElement).dataset.kept = "yes"));
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByRole("link", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(photo).toHaveAttribute("data-kept", "yes");
+  // The photo is not over the form and carries no text.
+  expect(await photo.evaluate((img) => img.parentElement?.textContent?.trim())).toBe("");
 });
 
 test("a wrong password shows the message at the top of the card", async ({ page }) => {

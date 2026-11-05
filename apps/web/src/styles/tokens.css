@@ -127,6 +127,26 @@
   --text-landing-title--letter-spacing: -0.02em;
 }
 
+/*
+ * Login and signup frame. NEW tokens only, aliasing the landing ones: the radius is the hero's,
+ * the inset is the wide hero card's. The split is the photo panel against the form panel.
+ */
+@theme {
+  --radius-auth-frame: var(--radius-hero);
+  --text-auth-heading: 2.125rem; /* 34px on a phone */
+  --text-auth-heading--line-height: 1.08;
+  --text-auth-heading--letter-spacing: -0.02em;
+  --text-auth-heading-lg: 2.75rem; /* 44px from 1024px up */
+  --text-auth-heading-lg--line-height: 1.06;
+  --text-auth-heading-lg--letter-spacing: -0.02em;
+}
+
+:root {
+  --auth-frame-inset: 0.875rem; /* the wide hero card's inset */
+  --auth-split-photo: 55fr;
+  --auth-split-form: 45fr;
+}
+
 /* The serif display face. next/font sets --font-editorial-face on the landing wrapper only, so
    this one is "inline": the family is resolved where it is used, not on the root. */
 @theme inline {
@@ -145,6 +165,12 @@
   --motion-reveal: 520ms;
   --motion-page: 200ms;
   --motion-step: 70ms;
+
+  /* Login and signup: the photo settles once over 1.2s; the form rises 12px in 300ms with a
+     40ms step, so the last piece of the longest form is done in under 600ms. */
+  --motion-auth-photo: 1200ms;
+  --motion-auth-rise: 300ms;
+  --motion-auth-step: 40ms;
 }
 
 /* People who ask for less motion get none. Every transition reads this value. */

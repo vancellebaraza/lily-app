@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Card } from "@/components/ui/Card";
 import { LoginForm } from "./LoginForm";
 import { roleFromParam, SignupForm } from "./SignupForm";
 
@@ -42,6 +41,9 @@ export function AuthCard() {
   const [target, setTarget] = useState<AuthTab>(() => tabFromPath(pathname));
   const [shown, setShown] = useState<AuthTab>(target);
   const [phase, setPhase] = useState<Phase>("in");
+  // The first run rises piece by piece (auth-frame.css). It is dropped at the first switch, or
+  // once it has played, so a later switch uses only the card's own fade.
+  const [intro, setIntro] = useState(true);
 
   const targetRef = useRef(target);
   const shownRef = useRef(shown);
@@ -59,6 +61,7 @@ export function AuthCard() {
   function select(next: AuthTab, options: { push?: boolean; focusField?: boolean } = {}) {
     const { push = true, focusField: wantFocus = false } = options;
     if (next === targetRef.current) return;
+    setIntro(false);
     targetRef.current = next;
     setTarget(next);
     focusField.current = wantFocus;
@@ -108,6 +111,11 @@ export function AuthCard() {
     [],
   );
 
+  useEffect(() => {
+    const done = window.setTimeout(() => setIntro(false), 700);
+    return () => window.clearTimeout(done);
+  }, []);
+
   // After a switch from the footer link (which disappears), put the cursor in the first field.
   useEffect(() => {
     if (!focusField.current || phase !== "in" || shown !== target) return;
@@ -152,8 +160,8 @@ export function AuthCard() {
       : { text: "Already have an account?", link: "Log in", to: "login" as const, href: "/login" };
 
   return (
-    <Card className="mx-auto w-full max-w-auth p-0 shadow-lift sm:p-0">
-      <div role="tablist" aria-label="Account" onKeyDown={onKeyDown} className="relative grid grid-cols-2 px-6 pt-2 sm:px-8">
+    <div className="w-full">
+      <div role="tablist" aria-label="Account" onKeyDown={onKeyDown} className="relative grid grid-cols-2">
         {TABS.map((tab) => {
           const selected = tab.id === target;
           return (
@@ -179,11 +187,11 @@ export function AuthCard() {
             </button>
           );
         })}
-        <div aria-hidden="true" className="absolute inset-x-6 bottom-0 h-px bg-hairline sm:inset-x-8" />
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-hairline" />
         {/* The indicator is as wide as half the row and slides with transform only. */}
         <div
           aria-hidden="true"
-          className="absolute bottom-0 left-6 h-0.5 w-[calc((100%-3rem)/2)] bg-accent transition-transform duration-(--motion-duration) ease-calm sm:left-8 sm:w-[calc((100%-4rem)/2)]"
+          className="absolute bottom-0 left-0 h-0.5 w-1/2 bg-accent transition-transform duration-(--motion-duration) ease-calm"
           style={{ transform: `translateX(${activeIndex * 100}%)` }}
         />
       </div>
@@ -203,7 +211,8 @@ export function AuthCard() {
             aria-labelledby={`auth-tab-${shown}`}
             data-phase={phase}
             className={
-              "flex flex-col gap-6 px-6 pt-6 pb-3 sm:px-8 sm:pb-4 " +
+              "flex flex-col gap-6 pt-8 pb-3 sm:pb-4 " +
+              (intro ? "auth-intro " : "") +
               "transition-[opacity,transform] duration-(--motion-duration) ease-calm " +
               "data-[phase=out]:opacity-0 data-[phase=out]:duration-120 " +
               "data-[phase=pre]:translate-y-2 data-[phase=pre]:opacity-0 data-[phase=pre]:transition-none"
@@ -211,7 +220,10 @@ export function AuthCard() {
           >
             {shown === "login" ? <LoginForm key="login" /> : <SignupForm key="signup" defaultRole={roleParam} />}
 
-            <p className="text-center text-small text-ink-soft">
+            <p
+              className="auth-foot text-center text-small text-ink-soft"
+              style={{ "--i": shown === "login" ? 4 : 7 } as React.CSSProperties}
+            >
               {footer.text}{" "}
               <a
                 href={footer.href}
@@ -228,6 +240,6 @@ export function AuthCard() {
           </div>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

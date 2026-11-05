@@ -49,7 +49,7 @@ Not used for this card: `animate-expo`, `write-swift`, `ask-sonner`, `pick-ui-li
 ## Public entry: login, signup and landing
 
 The first thing a visitor sees was redesigned from a reference picture (`docs/design/auth-reference.png`)
-and a clean background photo (`public/images/auth-background.jpg`). We took the layout and the
+and a clean background photo (`public/images/auth-background.jpg`, since replaced: see "Login and signup frame" below). We took the layout and the
 mood. We did **not** take the name or logo (the brand is undecided, so the shell uses the
 `Wordmark` component), the red and black (colours come from `tokens.css` only) or the
 glassmorphism (the card is a solid surface with the normal card radius and a soft shadow).
@@ -76,6 +76,58 @@ from real screenshots (worst pixel behind each line of text) at 360, 768, 1024, 
 1920px: every line of text is 5.0:1 or better, and the headline accent word is 5.7:1.
 Photo against accent: see the report. The red corner of the photo turns a dusty pink under the
 scrim, bottom left. It does not touch any text or control.
+
+### Login and signup frame (redesign, slice 3d)
+
+The login and signup screens use one frame, drawn by `AuthShell` in the `(auth)` layout, so the photo panel
+stays mounted when someone switches between the two (no flash, the photo never re-animates). Only the form side
+changes, with the card's own tab fade.
+
+- **Photo:** `public/images/auth-graduates.png` (a graduate in a black gown and a man in a suit with a laptop,
+  the red "Jobs Skills Career Growth" banner behind them). `next/image` with `fill`, `priority`, quality 85,
+  `sizes="(min-width: 1024px) 55vw, 100vw"`, `object-cover`. Empty alt (decoration). Nothing over the faces: no
+  text, no overlay, no blur, no glass. `auth-background.jpg` is no longer used by any code.
+- **Desktop (1024px and up):** cream page (`--color-cream`). One container with `--radius-auth-frame` (the hero
+  radius), inset `--auth-frame-inset` (14px) from the window edges, `min-height: max(40rem, 100svh - 2 x inset)`
+  (it grows if the signup form is taller than the window). Two panels, `--auth-split-photo` 55fr and
+  `--auth-split-form` 45fr. Right panel: white `--color-surface`, wordmark top-left (dark), the form in a
+  `max-w-narrow` (26rem) column, vertically centred.
+- **Phone and tablet (under 1024px):** stacked. The photo is a rounded banner (`clamp(12.5rem, 28vw + 6rem, 15rem)`
+  tall, 12px inset, safe-area aware), the wordmark and the form below on the cream page, no card, 16px or larger
+  input text (17px, so iOS does not zoom), `min-h-dvh` (never `100vh`), the page scrolls so the keyboard never
+  hides the button.
+- **Crop:** `object-position` 8% 20% on phones and 8% 50% on desktop keeps both faces whole at 360, 390, 768,
+  1024, 1440 and 1920 wide. At 1440 the banner is whole; on narrower desktop panels (about 1024) the crop ends just
+  before the banner rather than cutting its text in half.
+- **Form side:** the existing heading is now the page's `h1` in the landing serif (`font-editorial`, loaded for the
+  auth routes too through `lib/editorialFont.ts`), `--text-auth-heading` 34px on phones and
+  `--text-auth-heading-lg` 44px from 1024px, one ink colour. Fields are the existing field components (48px,
+  control radius and border, a visible label on each, the global 3px accent focus ring). The submit button is the
+  existing `lg` primary pill, full width, pressing at 0.97. Links, tabs, labels, copy and the top-of-form error
+  are unchanged.
+- **Tokens:** NEW in `tokens.css`, nothing existing changed: `--radius-auth-frame`, `--auth-frame-inset`,
+  `--auth-split-photo`, `--auth-split-form`, `--text-auth-heading`, `--text-auth-heading-lg`, `--motion-auth-photo`,
+  `--motion-auth-rise`, `--motion-auth-step`.
+- **Motion (`components/layout/auth-frame.css`):** once per load the photo settles from scale 1.04 to 1 over 1.2s.
+  The heading, each field, the button and the links rise 12px and fade in, 300ms each with a 40ms step (the longest
+  form, signup, finishes in about 580ms). Transform and opacity only, no `transition: all`. AuthCard puts
+  `auth-intro` on the panel for that first run only and removes it at the first switch (or after 700ms), so
+  switching forms never doubles up. Reduced motion shows everything at once.
+- **No layout shift:** the "Loading…" state of the guard and of the Suspense fallback is screen-reader-only, so
+  nothing visible jumps when the form takes its place. CLS 0 on `/login` and `/signup` at 390 and 1440 (production
+  build). The LCP element is the photo at both widths.
+- **Image size note:** the file in use is the 1456 x 819 PNG. Larger screens and retina screens upscale it and it
+  looks soft; see PROGRESS.md for the size that fixes it.
+
+| Skill | What it changed on the login frame |
+| --- | --- |
+| `apple-design` | One h1, one primary action, solid surfaces, the photo as the only material (no glass, no blur), optical sizing on the serif heading. |
+| `emil-design-eng` | Exact transition properties, strong ease-out, 12px rise with a 40ms stagger, 0.97 press on the pill, no `transition: all`. |
+| `animate` | Decided the photo settles once and the form rises once, and that switching forms replays neither. |
+| `animation-performance` | Transform and opacity only; the photo is the priority image and the LCP element; CLS 0. |
+| `mobile-native` | 17px inputs, `min-h-dvh`, safe-area padding, a scrolling page so the keyboard never covers the button, 44px links, no sticky hover. |
+| `break-ui` | A 190-character email, a very long unbroken server error and 200% text at 360 and 1440: no sideways scroll, the error wraps, the button stays reachable. |
+| `review-animations` | No `ease-in`, no `scale(0)`, reduced motion for every rule, keyframes only for the one-time mount, nothing replays on a tab switch. |
 
 ### Login and signup (one shell, one card)
 

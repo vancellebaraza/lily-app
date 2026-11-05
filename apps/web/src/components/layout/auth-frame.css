@@ -1,0 +1,58 @@
+/*
+ * Login and signup frame motion. Transform and opacity only, no `transition: all`, nothing loops.
+ * Times and curves are tokens (tokens.css). Reduced motion shows everything at once.
+ */
+
+/* The photo settles from a touch zoomed in, once per load. The shell lives in the (auth) layout,
+   so switching between login and signup never mounts it again and this never replays. */
+@keyframes auth-photo-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.auth-photo {
+  transform-origin: 30% 40%;
+  animation: auth-photo-settle var(--motion-auth-photo) var(--ease-press) backwards;
+}
+
+/* The form content rises 12px and fades in, one piece after another. AuthCard puts `auth-intro`
+   on the panel for the first run only, then takes it off, so a later switch between the forms
+   uses the card's own short fade and never doubles up. */
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-intro .auth-head,
+.auth-intro .auth-form > *,
+.auth-intro .auth-foot {
+  animation: auth-rise var(--motion-auth-rise) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * var(--motion-auth-step));
+}
+
+.auth-form > :nth-child(1) { --i: 1; }
+.auth-form > :nth-child(2) { --i: 2; }
+.auth-form > :nth-child(3) { --i: 3; }
+.auth-form > :nth-child(4) { --i: 4; }
+.auth-form > :nth-child(5) { --i: 5; }
+.auth-form > :nth-child(6) { --i: 6; }
+.auth-form > :nth-child(n + 7) { --i: 7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-photo,
+  .auth-intro .auth-head,
+  .auth-intro .auth-form > *,
+  .auth-intro .auth-foot {
+    animation: none;
+  }
+}

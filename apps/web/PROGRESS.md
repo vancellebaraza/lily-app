@@ -273,3 +273,49 @@ Phone and tablet layouts unchanged. Photo is softer above its native 1456px (see
 
 lint, typecheck, build, `check:live-bundle`, 186 unit tests (18 files) and 25 Playwright journeys pass in mock
 mode. Port 3010 was freed at the end. Not checked: a real phone, live mode, a screen reader.
+
+## Slice 3d — Hero side padding and login redesign
+
+### Item 1 — Landing hero side padding (done)
+
+From 1280px the hero card has no width cap: it stays inset 14px from the left, right and top at every width
+(1898px wide used to leave about 216px of cream each side). The wordmark, nav, headline, text and buttons sit in a
+centred 90rem column (`--container-hero-content`, `heroInner`). The photo keeps its 96rem x 54rem size pinned to the
+card's right edge with its left edge faded into the navy; the extra width is navy. The soft shade behind the text
+now starts where the 90rem column starts (`.hero-shade`). The card height clamp is unchanged.
+Checked with screenshots at 1280, 1440, 1898 and 2560: no seam (largest column-to-column step 0 of 255), no face
+covered, text on navy or the soft shade. Text contrast (worst per width, minimum 4.5:1): 1280 7.5, 1440 7.9,
+1898 10.0, 2560 11.5. The worst single number is the supporting text at 1280 (7.5:1).
+Spec `e2e/hero-photo.spec.ts` updated to widths 1280, 1440, 1898, 2560 and a new test for the 14px inset, the
+no-cap card width and the 90rem column.
+
+### Item 2 — Login and signup redesign (done)
+
+New frame in the `(auth)` layout (details and the per-skill table in DESIGN.md, "Login and signup frame"): photo
+panel left (55%), white form panel right (45%) in a rounded container on cream from 1024px, a photo banner over the
+form on phones and tablets. Photo `public/images/auth-graduates.png`; `auth-background.jpg` is no longer referenced
+by any code (the file is left in `public/images`, say if you want it deleted). Forgot-password and reset-password
+are in the `(open)` group and were not touched; both open and render.
+
+- **Measured (production build, local):** LCP element is the photo on `/login` and `/signup` at 390 and 1440,
+  about 110 to 640 ms (one cold first run at 636 ms, the rest 112 to 296 ms). CLS 0 in all twelve runs.
+- **Axe:** zero violations at 360 and 1440 on `/login` and `/signup`.
+- **break-ui:** 190-character email, very long unbroken error text and 200% text at 360 and 1440: no sideways
+  scroll; button inside the screen.
+- **Tests:** unit tests now 190 (new `AuthShell.test.tsx`, AuthCard intro test). Playwright: employer and admin
+  demo logins land on `/employer` and `/admin`, forgot-password link, photo stays the same element across
+  login, signup and back, the existing seeker login, wrong password, `?role=employer`, and tab journeys.
+  The axe scans now wait for animations to finish.
+- **Photo softness:** the image in use is the 1456 x 819 PNG (the pasted copy), not the 1672 x 941 original.
+  It fills a panel about 870px tall on a 1440 x 900 window, so it is already stretched about 1.06x on a normal
+  screen and about 2.1x on a retina screen; on a large or retina screen it looks soft. A 3840 x 2160 original
+  (at least 3200 x 1800) would fix it. The 1672 x 941 original is better than what is in the folder now but would
+  still be soft on retina.
+- **Not checked:** a real phone, live mode, a screen reader, a window taller than wide at 1024px (the crop shows
+  the woman fully and may cut the man).
+
+### Slice 3d proof
+
+lint, typecheck, build, `check:live-bundle`, 190 unit tests pass. Playwright: 36 journeys in mock mode; in the
+full run `cv.spec.ts` failed once on a slow first load of the profile page and passed when run alone (not touched
+by this slice).
