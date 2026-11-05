@@ -125,7 +125,7 @@ scrim, bottom left. It does not touch any text or control.
 ### Landing page (`/`)
 
 Redesigned from a reference (the owner's Alumni Challenge home page): the feel, not the brand, logo or
-wording. A large rounded hero card (`--radius-hero`, 30px) inset 12px (16px from 640px up) from the
+wording. A large rounded hero card (`--radius-hero`, 30px) inset 12px (16px from 640px up, 14px from 1280px up) from the
 screen edges with a soft large shadow (`--shadow-hero`). The photo (`public/images/hero-kenya.jpg`,
 `next/image` with `fill`, `priority`, quality 90, `sizes`) fills it. Its left third is dark navy, so the
 text sits on it with only a soft gradient from the left edge. No blur, no wash, no glass.
@@ -134,6 +134,7 @@ employers, Courses; shown from 1024px), and Log in (dark) and Get started (light
 or one Open app when signed in. On a phone the anchors are hidden and the wordmark and both pills stay.
 
 - **Fixed hero image rule (1280px and up).** The photo is always 96rem x 54rem (1536 x 864 px), pinned to the top right of the card and never scaled by the window or browser zoom; the card (height `clamp(36rem, 100svh - 2rem, 54rem)`) crops it from the left and bottom, and a card wider than the photo shows only solid `--color-hero` navy, with a mask fading the photo's left edge into it. Only the text and layout adapt.
+- **Wide card rule (1280px and up).** The card has no max-width: it stays inset 14px from the left, right and top edges at every window width (safe-area insets still win). The wordmark, nav, headline, text and buttons sit in an inner column (`--container-hero-content`, 90rem, centred, `heroInner` in `frame.ts`), so on very wide windows the content does not drift to the edges; the extra width is navy. The soft dark shade behind the text (`.hero-shade`) starts where that column starts, so the text always sits on navy or the shade. Checked at 1280, 1440, 1898 and 2560: no seam (max column-to-column step 0 of 255), worst text contrast 7.5:1 (supporting text at 1280).
 - **Layout switch.** From 1280px the card is a wide hero (text left on the navy, photo right). Below
   that (tablet and phone) the photo fills the top 76% of the card, a strong gradient rises from the
   bottom and is solid where the photo ends, and the text block sits at the bottom. On a phone the card

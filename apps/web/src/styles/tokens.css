@@ -115,6 +115,7 @@
     0 8px 18px -6px rgb(11 24 41 / 0.45);
 
   --container-hero: 100rem; /* the hero card stops growing on very wide screens */
+  --container-hero-content: 90rem; /* the column that holds the hero's wordmark, nav and text; the card behind it has no cap */
 
   /* Display type for the big landing headings. Fluid: 40px at 360px wide, 80px from about
      1090px up. Tight leading and tracking, as in the sizes above. */

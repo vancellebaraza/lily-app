@@ -6,7 +6,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  * the way a browser really does it: the window keeps its physical size, so the CSS viewport gets
  * larger (1440 / 0.67 = 2149 CSS px) and deviceScaleFactor drops to the zoom level.
  */
-const widths = [1280, 1440, 1920, 2560] as const;
+const widths = [1280, 1440, 1898, 2560] as const;
 const zooms = [
   { label: "67% zoom", zoom: 0.67 },
   { label: "80% zoom", zoom: 0.8 },
@@ -31,7 +31,24 @@ async function measure(page: Page) {
   });
 }
 
-test("the hero photo has the same size and position at 1280, 1440, 1920 and 2560 wide and at 67% and 80% zoom", async ({ browser }) => {
+test("from 1280 up the card is the window minus a 14px inset on the left, right and top, with no width cap, and the content column stops at 90rem", async ({ browser }) => {
+  for (const w of widths) {
+    const s = await open(browser, w, 900);
+    const m = await s.page.evaluate(() => {
+      const card = document.querySelector("section[aria-label='Welcome']")!.getBoundingClientRect();
+      const mark = document.querySelector("header a[aria-label='Lily home']")!.getBoundingClientRect();
+      const h1 = document.querySelector("h1")!.getBoundingClientRect();
+      return { left: card.left, right: window.innerWidth - card.right, top: card.top, width: card.width, markLeft: mark.left, h1Left: h1.left, vw: window.innerWidth };
+    });
+    expect({ left: m.left, right: m.right, top: m.top, width: m.width }).toEqual({ left: 14, right: 14, top: 14, width: w - 28 });
+    // The wordmark and the headline share one left edge, and on very wide windows that edge is inside the 90rem (1440px) column, not at the card edge.
+    expect(Math.abs(m.markLeft - m.h1Left)).toBeLessThanOrEqual(1);
+    if (w > 1468) expect(m.h1Left).toBeCloseTo((w - 1440) / 2 + 56, 0);
+    await s.close();
+  }
+});
+
+test("the hero photo has the same size and position at 1280, 1440, 1898 and 2560 wide and at 67% and 80% zoom", async ({ browser }) => {
   const results: Record<string, Awaited<ReturnType<typeof measure>>> = {};
   for (const w of widths) {
     const s = await open(browser, w, 900);
@@ -118,7 +135,7 @@ test("the left edge of the photo fades into the navy with no seam at 2560 wide",
   await s.close();
 });
 
-test("text over the hero photo keeps at least 4.5:1 contrast at 1280, 1440, 1920 and 2560", async ({ browser }) => {
+test("text over the hero photo keeps at least 4.5:1 contrast at 1280, 1440, 1898 and 2560", async ({ browser }) => {
   test.setTimeout(120_000);
   const worst: Record<string, Record<string, number>> = {};
   for (const w of widths) {

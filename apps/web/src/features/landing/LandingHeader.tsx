@@ -5,7 +5,7 @@ import { Wordmark } from "@/components/layout/Wordmark";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { homeFor } from "@/features/auth/routes";
 import { useSession } from "@/features/auth/session";
-import { heroFrame } from "./frame";
+import { heroFrame, heroInner } from "./frame";
 
 const sections = [
   { href: "#how-it-works", label: "How it works" },
@@ -29,7 +29,7 @@ export function LandingHeader() {
   return (
     <header className="absolute inset-x-0 top-0 z-20">
       <div className={heroFrame}>
-        <div className="flex items-center justify-between gap-2 px-4 pt-3 sm:px-8 sm:pt-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-14">
+        <div className={`${heroInner} flex items-center justify-between gap-2 px-4 pt-3 sm:px-8 sm:pt-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-14`}>
           <div className="hero-enter" style={{ "--d": 0 } as React.CSSProperties}>
             <Wordmark tone="light" />
           </div>

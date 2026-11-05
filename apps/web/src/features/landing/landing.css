@@ -39,6 +39,22 @@
   }
 }
 
+/* The soft dark side behind the text. It starts where the inner column starts (the card's left
+   edge, or further in on very wide windows), so the text always sits on navy or on this shade. */
+@media (min-width: 80rem) {
+  .hero-shade {
+    --shade-from: max(0px, calc(50% - 45rem));
+    background-image:
+      linear-gradient(to bottom, rgb(11 24 41 / 0.78) 0%, rgb(11 24 41 / 0.66) 10%, transparent 19%),
+      linear-gradient(
+        to right,
+        rgb(11 24 41 / 0.9) var(--shade-from),
+        rgb(11 24 41 / 0.66) calc(var(--shade-from) + 394px),
+        transparent calc(var(--shade-from) + 760px)
+      );
+  }
+}
+
 .hero-photo {
   transform-origin: 75% 50%;
   animation: photo-settle var(--motion-photo) var(--ease-press) backwards;

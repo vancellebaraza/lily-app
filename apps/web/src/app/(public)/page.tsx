@@ -4,7 +4,7 @@ import Link from "next/link";
 import { pitchSentence } from "@/components/layout/Pitch";
 import { Wordmark } from "@/components/layout/Wordmark";
 import { ArrowRightIcon, BriefcaseIcon, CapIcon, UsersIcon } from "@/components/ui/icons";
-import { heroFrame } from "@/features/landing/frame";
+import { heroFrame, heroInner } from "@/features/landing/frame";
 import { LandingHeader } from "@/features/landing/LandingHeader";
 import { RevealOnScroll } from "@/features/landing/RevealOnScroll";
 import "@/features/landing/landing.css";
@@ -127,9 +127,10 @@ export default function Landing() {
                 the photo fills the card and a soft gradient comes from the left. */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.8)_0%,rgb(11_24_41/0.66)_10%,transparent_22%)] xl:bg-[linear-gradient(to_bottom,rgb(11_24_41/0.78)_0%,rgb(11_24_41/0.66)_10%,transparent_19%),linear-gradient(to_right,rgb(11_24_41/0.9)_0px,rgb(11_24_41/0.66)_394px,transparent_760px)]"
+              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.8)_0%,rgb(11_24_41/0.66)_10%,transparent_22%)] hero-shade"
             />
 
+            <div className={heroInner}>
             <div className="flex w-full max-w-[40rem] flex-col items-start gap-5 px-4 pt-28 pb-8 sm:px-8 sm:pb-12 xl:px-14 xl:pt-32 xl:pb-16">
               <h1 className="font-editorial text-landing-hero font-normal text-on-hero xl:text-[length:clamp(3.5rem,6.4vw-1.25rem,5rem)]">
                 <span className="hero-enter block" style={delay(120)}>
@@ -165,6 +166,7 @@ export default function Landing() {
                   Hire talent
                 </Link>
               </div>
+            </div>
             </div>
           </section>
         </div>
