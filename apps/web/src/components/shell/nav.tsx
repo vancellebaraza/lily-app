@@ -1,0 +1,64 @@
+import type { SVGProps } from "react";
+import {
+  BriefcaseIcon,
+  BuildingIcon,
+  CapIcon,
+  CardIcon,
+  ClipboardIcon,
+  HomeIcon,
+  LayersIcon,
+  SearchIcon,
+  ShieldIcon,
+  UserIcon,
+} from "@/components/ui/icons";
+import type { Role } from "@/lib/api/types";
+
+export type NavItem = {
+  id: string;
+  label: string;
+  Icon: (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
+  /** Real items have a page. Items without one are shown as "Soon" and are not links. */
+  href?: string;
+  /** Other addresses that count as this item (the employer's waiting screen counts as Home). */
+  alsoActiveOn?: readonly string[];
+};
+
+/** One list per role. The sidebar, the phone tab bar and the page title all read it. */
+export const NAV: Record<Role, readonly NavItem[]> = {
+  seeker: [
+    { id: "home", label: "Home", Icon: HomeIcon, href: "/seeker" },
+    { id: "profile", label: "My profile", Icon: UserIcon, href: "/seeker/profile" },
+    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon },
+    { id: "applications", label: "Applications", Icon: ClipboardIcon },
+    { id: "courses", label: "Courses", Icon: CapIcon },
+  ],
+  employer: [
+    { id: "home", label: "Home", Icon: HomeIcon, href: "/employer", alsoActiveOn: ["/pending-approval"] },
+    { id: "company", label: "Company profile", Icon: BuildingIcon },
+    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon },
+    { id: "talent", label: "Find talent", Icon: SearchIcon },
+  ],
+  admin: [
+    { id: "home", label: "Home", Icon: HomeIcon, href: "/admin" },
+    { id: "approvals", label: "Approvals", Icon: ShieldIcon },
+    { id: "payments", label: "Payments", Icon: CardIcon },
+    { id: "content", label: "Content", Icon: LayersIcon },
+  ],
+};
+
+/** The destinations that exist today. */
+export function realItems(role: Role): NavItem[] {
+  return NAV[role].filter((item) => item.href);
+}
+
+export function isActive(item: NavItem, pathname: string): boolean {
+  if (!item.href) return false;
+  if (pathname === item.href || item.alsoActiveOn?.includes(pathname)) return true;
+  // Home is only itself; a deeper page such as /seeker/profile belongs to its own item.
+  return item.id !== "home" && pathname.startsWith(`${item.href}/`);
+}
+
+/** The title in the top bar: the label of the item the page belongs to. */
+export function titleFor(role: Role, pathname: string): string {
+  return NAV[role].find((item) => isActive(item, pathname))?.label ?? "Home";
+}

@@ -163,6 +163,14 @@ describe("ResetPasswordForm", () => {
 });
 
 describe("VerifyNotice", () => {
+  it("is an amber card with a title and the new wording", () => {
+    render(<VerifyNotice email="a@b.co" />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Verify your email");
+    expect(status).toHaveTextContent("We sent a link to a@b.co. Open it to confirm your address.");
+    expect(screen.getByRole("button", { name: "Resend link" })).toBeInTheDocument();
+  });
+
   it("can be dismissed", async () => {
     render(<VerifyNotice email="a@b.co" />);
     expect(screen.getByRole("status")).toHaveTextContent("a@b.co");
@@ -198,7 +206,7 @@ describe("VerifyNotice resend", () => {
       await vi.advanceTimersByTimeAsync(45_000);
     });
     expect(resendButton()).toBeEnabled();
-    expect(resendButton()).toHaveTextContent("Resend email");
+    expect(resendButton()).toHaveTextContent("Resend link");
   });
 
   it("does not send again while the button is waiting", async () => {

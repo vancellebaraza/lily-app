@@ -33,6 +33,7 @@ test("a job seeker signs up, lands on their home page and logs out", async ({ pa
   await page.reload();
   await expect(page.getByRole("heading", { name: "Hello, Wanjiru Kamau" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 

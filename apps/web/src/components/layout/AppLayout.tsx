@@ -1,47 +1,49 @@
-import { Button } from "@/components/ui/Button";
-import { Wordmark } from "./Wordmark";
+"use client";
+
+import { roleLabels } from "@/features/auth/routes";
+import type { User } from "@/lib/api/types";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { TabBar } from "@/components/shell/TabBar";
+import { TopBar } from "@/components/shell/TopBar";
+import "@/components/shell/app-shell.css";
 
 type AppLayoutProps = {
-  /** Name shown in the header. */
-  userName: string;
-  /** Plain-words role, such as "Job seeker". */
-  roleLabel: string;
+  user: User;
   onLogout: () => void;
   loggingOut?: boolean;
-  /** Optional strip shown under the header, such as a reminder. */
+  /** Optional strip shown at the top of the page area, such as a reminder. */
   notice?: React.ReactNode;
   children: React.ReactNode;
 };
 
-/** Frame for signed-in pages: header with who you are and a log out button. */
-export function AppLayout({
-  userName,
-  roleLabel,
-  onLogout,
-  loggingOut = false,
-  notice,
-  children,
-}: AppLayoutProps) {
+/**
+ * Frame for signed-in pages. From 1024px: a floating dark sidebar and, beside it, the cream page
+ * area with the top bar. Under 1024px: a compact top bar and, for roles with more than one page, a
+ * bottom tab bar. The frame lives in the layout, so it does not animate when the page changes.
+ */
+export function AppLayout({ user, onLogout, loggingOut = false, notice, children }: AppLayoutProps) {
+  const roleLabel = roleLabels[user.role];
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-hairline bg-surface">
-        <div className="mx-auto flex min-h-header w-full max-w-page items-center justify-between gap-3 px-4">
-          <Wordmark href="/" />
-          <div className="flex items-center gap-2">
-            <p className="hidden text-right text-small leading-tight sm:block">
-              <span className="block font-medium">{userName}</span>
-              <span className="block text-ink-soft">{roleLabel}</span>
-            </p>
-            <Button variant="quiet" onClick={onLogout} loading={loggingOut}>
-              Log out
-            </Button>
-          </div>
-        </div>
-      </header>
-      {notice}
-      <main id="main" className="mx-auto w-full max-w-page flex-1 px-4 py-8">
-        {children}
-      </main>
+    <div className="min-h-dvh bg-cream lg:flex">
+      <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name} onLogout={onLogout} loggingOut={loggingOut} />
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+        <TopBar
+          role={user.role}
+          name={user.full_name}
+          email={user.email}
+          roleLabel={roleLabel}
+          onLogout={onLogout}
+          loggingOut={loggingOut}
+        />
+        {notice ? <div className="mx-auto w-full max-w-shell px-4 pt-2 lg:px-6">{notice}</div> : null}
+        <main
+          id="main"
+          className="mx-auto w-full max-w-shell flex-1 px-4 pt-4 pb-[calc(var(--shell-tabbar)+1rem)] lg:px-6 lg:pt-4 lg:pb-10"
+        >
+          {children}
+        </main>
+      </div>
+      <TabBar role={user.role} />
     </div>
   );
 }

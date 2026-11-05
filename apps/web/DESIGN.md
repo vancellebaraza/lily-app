@@ -297,3 +297,71 @@ To rebrand, edit that file. The wordmark is the text "Lily" in `components/layou
 
 Button (primary, secondary, quiet), TextField, Card, Toast, public layout, signed-in layout,
 CV card (profile page).
+
+## Signed-in app shell (slice 3e, item 1)
+
+Replaces the old white header. One frame for every signed-in page and every role, built in
+`components/shell/` and `components/layout/AppLayout.tsx`, mounted by `SignedInShell`. It lives in the
+layout, so the sidebar and the bars never re-animate when the page changes; page content keeps the 200ms
+enter-only `PageEnter` fade.
+
+- **Desktop (1024px and up):** a floating dark sidebar, `--shell-inset` (14px) from the top, left and
+  bottom, `--spacing-sidebar` (264px) wide, `--radius-shell` (the hero radius), solid `--color-sidebar` (the
+  landing hero navy), no blur, no glass. It is sticky and `100dvh` tall, in an `aside` landmark. Top: wordmark.
+  Then the role in small caps. Then the nav (it scrolls inside the sidebar if the window is very short).
+  Bottom: the user card (initials avatar, full name truncated with an ellipsis and a tooltip, role, Log out).
+  No collapse toggle.
+- **Nav items:** one config per role in `shell/nav.tsx` (seeker: Home, My profile, and Jobs, Applications,
+  Courses as "Soon"; employer: Home, then Company profile, Jobs, Find talent as "Soon"; admin: Home, then
+  Approvals, Payments, Content as "Soon"). Real items are Next `Link`s with `aria-current="page"` on the active
+  one (the employer's waiting screen counts as Home). "Soon" items are not links: `aria-disabled`, muted, with a
+  small "Soon" chip. Each row is 48px tall, radius 16px, with a glossy 36px tile: soft top-light gradient,
+  inner highlight, tiny shadow (`--shadow-sidebar-tile`). Active: a lighter navy pill and the tile in the accent
+  gradient. Hover lightens (pointer devices only). Press scales to 0.97. Only transform, opacity and
+  background-color change; never `transition: all`.
+- **Page area:** cream (`--color-cream`), content up to `--container-shell` (1180px), gutters 24px (16px on
+  phones). Top bar: the page title on the left (the label of the active nav item, sans, bold, 24px, a `p` so each
+  page keeps its own single `h1`), and two round 44px white buttons with a soft shadow: Messages and
+  Notifications. Admins get the bell only. No search box, no unread badge (nothing is unread).
+- **The two panels** (`HeaderPanels.tsx`, `TopBar.tsx`) are `role="dialog"` with an `aria-label`. The button
+  has `aria-expanded` and `aria-controls`. Focus moves into the panel on open; Escape or a click outside closes
+  it and focus goes back to the button; only one is open at a time; a route change closes it. Desktop: a 360px
+  popover under the button, radius 20px, white, `--shadow-popover`, growing from the button (`transform-origin`
+  top right, scale 0.96 to 1 with opacity, 160ms ease-out, enter only). Phones: a full-width panel under the top
+  bar with 12px gutters and `max-height: 70dvh`. Each panel takes an `items` prop (empty now), so the later
+  backend slice only has to pass a list. No API call, no fake data. Empty states: "No notifications yet." / "New
+  updates will show here." and "No messages yet." with the seeker or employer sentence from the brief.
+- **Phones and tablets (under 1024px):** no sidebar. A compact sticky top bar: the wordmark on the left; Messages,
+  Notifications and an avatar button on the right. The avatar opens the same kind of panel (name, role, email,
+  Log out). A bottom tab bar (56px plus the home-bar inset) lists only the real places of the role, active one in
+  the accent colour, 44px or larger targets. A role with one real place (employer, admin) gets no tab bar, because
+  a bar with one tab says nothing. Content is padded so nothing hides behind the bar; the toast and the profile
+  save bar sit above it (`--shell-tabbar`).
+- **Mobile-native:** safe-area insets on the bars, `min-h-dvh` and never `100vh`, no tap flash, 44px targets,
+  `touch-action: manipulation`, hover only for real pointers, inputs stay 17px.
+- **Verify-your-email strip:** an amber tint card (`--color-notice-tint`, text `--color-notice-ink`) with a glossy
+  amber alert tile, a bold "Verify your email", "We sent a link to {email}. Open it to confirm your address.", a
+  "Resend link" pill and the dismiss button. Behaviour unchanged (dismiss, 60 second countdown, toast, 429
+  message). It sits at the top of the page area under the top bar.
+- **Tokens (NEW in `tokens.css`, none changed):** `--color-sidebar`, `--color-sidebar-raised`,
+  `--color-on-sidebar`, `--color-on-sidebar-soft` (aliases of the hero navy set), `--color-sidebar-muted`,
+  `--color-tile-teal-from/to`, `--color-notice-tint`, `--color-notice-ink`, `--radius-shell`,
+  `--shadow-shell-card`, `--shadow-popover`, `--shadow-sidebar-tile`, `--spacing-sidebar`, `--container-shell`,
+  `--shell-inset`, `--shell-tabbar`, `--shell-topbar`, `--text-welcome` and `--text-welcome-lg` (item 2), and
+  the motion times `--motion-shell-rise`, `--motion-shell-step`, `--motion-ring`, `--motion-panel`.
+- **Fonts:** the landing serif is now also loaded for the signed-in routes (`lib/editorialFont.ts`, used by the
+  `(app)` layout). It is used only for the welcome heading on the seeker home.
+- **Motion:** the sidebar and bars do not animate; a panel grows from its button (160ms, enter only); page
+  content keeps `PageEnter`. Reduced motion removes every animation.
+- **Existing pages** (profile, pending approval, verify email) only inherit the frame and the page colour.
+  Checked at 360, 768, 1024 and 1440.
+
+| Skill | What it changed in the shell |
+| --- | --- |
+| `apple-design` | Solid surfaces (no glass, no blur), one frame for every role, feedback on every control (hover, press, active), the dark sidebar as the one strong surface, honest empty states instead of fake data. |
+| `emil-design-eng` | Press at 0.97 on every control, exact transition properties, a panel that grows from its trigger (`transform-origin` at the button) with an ease-out under 200ms and no exit animation, hover gated to pointer devices. |
+| `animate` | Decided the bars never animate, the panels animate in only, and page content keeps the existing fade; nothing loops. |
+| `animation-performance` | Transform and opacity only in the shell; the panel is a single element; nothing animates layout. |
+| `break-ui` | Sidebar user card and avatar with a 70-letter word, a long mixed emoji and Chinese name, a one-letter name and an empty name: truncation with a tooltip, graphemes (not UTF-16 halves) for the initials, no sideways scroll at 360 or 1440. |
+| `mobile-native` | Safe-area insets, `100dvh`, 56px tab bar with the home-bar inset, toast and profile save bar lifted above it, 44px targets, no sticky hover, avatar menu on a phone. |
+| `review-animations` | No `ease-in`, no `scale(0)` (0.96 start), reduced motion for the panel, no exit animation that could block a click. |

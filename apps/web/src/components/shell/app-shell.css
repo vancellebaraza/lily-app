@@ -1,0 +1,158 @@
+/*
+ * Signed-in shell and seeker home motion. Transform and opacity only (the one exception, the
+ * progress ring, is below), no `transition: all`, nothing loops. Times and curves are tokens.
+ * Reduced motion shows everything at once.
+ */
+
+/* A panel grows from its button. Enter only: closing is instant, so nothing ever blocks. The
+   transform-origin is set by the panel's own class (top right, where the buttons are). */
+@keyframes panel-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.panel-pop {
+  animation: panel-pop var(--motion-panel) var(--ease-press) backwards;
+}
+
+/* The home cards rise 12px and fade in, one after another, once per load. The class on the grid
+   (`shell-intro`) is only there on the first run; each card carries its place in `--i`. */
+@keyframes shell-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shell-intro .shell-rise {
+  animation: shell-rise var(--motion-shell-rise) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * var(--motion-shell-step));
+}
+
+/* The progress ring draws from empty to its value. stroke-dashoffset is a paint property, not
+   a compositor one, but it is one small SVG circle for 700ms, so it stays smooth. */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+.ring-draw {
+  animation: ring-draw var(--motion-ring) var(--ease-press) backwards;
+  animation-delay: calc(var(--motion-shell-step) * 2);
+}
+
+/* A card lifts 2px and its shadow deepens (a second layer that fades in, so only transform and
+   opacity animate). Pointer devices only: touch has no hover. */
+.shell-lift {
+  position: relative;
+  transition: transform var(--motion-duration) var(--ease-press);
+}
+
+.shell-lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-card-lift);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration) var(--ease-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shell-lift:hover {
+    transform: translateY(-2px);
+  }
+
+  .shell-lift:hover::after {
+    opacity: 1;
+  }
+}
+
+/* The welcome card has two layouts. Narrow and tall (phones, and 1024 to 1439px where it shares a
+   row with the profile cards): the photo fills the card and a gradient rises from the bottom, text
+   at the bottom (set by the classes in SeekerHome). Wide (640 to 1023px, and 1440px up): the photo is
+   the right 60% of the card and fades into the navy on its left, the text sits on the navy side. */
+@media (min-width: 40rem) and (max-width: 63.99rem), (min-width: 90rem) {
+  .welcome-card {
+    min-height: 22.5rem;
+    justify-content: space-between;
+  }
+
+  .welcome-photo {
+    left: auto;
+    width: 60%;
+    mask-image: linear-gradient(to right, transparent 0, #000 28%);
+  }
+
+  .welcome-photo img {
+    object-position: right;
+  }
+
+  .welcome-shade {
+    background-image: linear-gradient(
+      to right,
+      rgb(11 24 41 / 0.94) 0%,
+      rgb(11 24 41 / 0.85) 36%,
+      rgb(11 24 41 / 0.4) 46%,
+      transparent 56%
+    );
+  }
+
+  .welcome-text {
+    max-width: 24rem;
+    padding-top: 3rem;
+  }
+
+  .welcome-strip {
+    margin-top: 1.5rem;
+  }
+}
+
+/* The heading is 36px on a phone and 56px from 640px. */
+@media (min-width: 40rem) {
+  .welcome-title {
+    font-size: var(--text-welcome-lg);
+    line-height: 1.02;
+  }
+}
+
+/* The fade of a loading skeleton. Opacity only. */
+@keyframes shell-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.shell-skeleton {
+  animation: shell-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-pop,
+  .shell-intro .shell-rise,
+  .ring-draw,
+  .shell-skeleton {
+    animation: none;
+  }
+
+  .shell-lift,
+  .shell-lift::after {
+    transition: none;
+  }
+
+  .shell-lift:hover {
+    transform: none;
+  }
+}

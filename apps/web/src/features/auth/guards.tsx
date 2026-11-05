@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { VerifyNotice } from "@/features/account/VerifyNotice";
 import { useToast } from "@/components/ui/Toast";
 import type { Role } from "@/lib/api";
-import { homeFor, LOGIN_PATH, PENDING_PATH, roleLabels } from "./routes";
+import { homeFor, LOGIN_PATH, PENDING_PATH } from "./routes";
 import { useSession } from "./session";
 
 function Redirect({ to, embedded = false }: { to: string; embedded?: boolean }) {
@@ -85,8 +85,7 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppLayout
-      userName={user.full_name}
-      roleLabel={roleLabels[user.role]}
+      user={user}
       onLogout={handleLogout}
       loggingOut={loggingOut}
       notice={user.email_verified ? null : <VerifyNotice email={user.email} />}

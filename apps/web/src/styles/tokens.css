@@ -147,6 +147,48 @@
   --auth-split-form: 45fr;
 }
 
+/*
+ * Signed-in app shell. NEW tokens only, aliasing the landing ones (the sidebar is the hero navy,
+ * the shell radius is the hero radius, the card shadow is the normal card shadow). No existing
+ * token was changed.
+ */
+@theme {
+  --color-sidebar: var(--color-hero);
+  --color-sidebar-raised: var(--color-hero-raised);
+  --color-on-sidebar: var(--color-on-hero);
+  --color-on-sidebar-soft: var(--color-on-hero-soft);
+  --color-sidebar-muted: #93a4bb; /* labels on the navy, 7:1 */
+
+  /* The teal icon tile (CV) and the amber notice (verify your email). */
+  --color-tile-teal-from: #4fd6d0;
+  --color-tile-teal-to: #0a7c86;
+  --color-notice-tint: #fff4dc;
+  --color-notice-ink: #5c3a00; /* 9.4:1 on the tint */
+
+  --radius-shell: var(--radius-hero);
+  --shadow-shell-card: var(--shadow-card);
+  --shadow-popover: 0 2px 6px rgb(11 24 41 / 0.08), 0 24px 56px -12px rgb(11 24 41 / 0.28);
+  --shadow-sidebar-tile:
+    inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 2px rgb(0 0 0 / 0.25), 0 2px 5px rgb(0 0 0 / 0.35);
+
+  --spacing-sidebar: 16.5rem; /* 264px */
+  --container-shell: 73.75rem; /* 1180px, the page area */
+
+  /* The welcome heading on the seeker home: 36px on a phone, 56px from 1024px. */
+  --text-welcome: 2.25rem;
+  --text-welcome--line-height: 1.04;
+  --text-welcome--letter-spacing: -0.02em;
+  --text-welcome-lg: 3.5rem;
+  --text-welcome-lg--line-height: 1.02;
+  --text-welcome-lg--letter-spacing: -0.02em;
+}
+
+:root {
+  --shell-inset: 0.875rem; /* the floating sidebar's inset, the same 14px as the wide hero card */
+  --shell-tabbar: calc(3.5rem + env(safe-area-inset-bottom)); /* phone tab bar: 56px plus the home bar */
+  --shell-topbar: 3.5rem;
+}
+
 /* The serif display face. next/font sets --font-editorial-face on the landing wrapper only, so
    this one is "inline": the family is resolved where it is used, not on the root. */
 @theme inline {
@@ -171,6 +213,13 @@
   --motion-auth-photo: 1200ms;
   --motion-auth-rise: 300ms;
   --motion-auth-step: 40ms;
+
+  /* Signed-in shell: cards rise 12px in 320ms with a 40ms step (six cards end under 600ms), the
+     progress ring draws over 700ms, a panel grows from its button in 160ms. */
+  --motion-shell-rise: 320ms;
+  --motion-shell-step: 40ms;
+  --motion-ring: 700ms;
+  --motion-panel: 160ms;
 }
 
 /* People who ask for less motion get none. Every transition reads this value. */

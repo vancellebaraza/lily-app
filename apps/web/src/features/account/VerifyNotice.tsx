@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { GlossTile } from "@/components/ui/GlossTile";
+import { AlertIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiError } from "@/lib/api";
 
@@ -40,7 +42,7 @@ function useCountdown() {
 
 /**
  * Small reminder for people whose email is not verified yet. Dismissing lasts until the page
- * reloads. "Resend email" always gets the same answer from the server, so nothing here says
+ * reloads. "Resend link" always gets the same answer from the server, so nothing here says
  * whether the address was already verified.
  */
 export function VerifyNotice({ email }: { email: string }) {
@@ -74,29 +76,33 @@ export function VerifyNotice({ email }: { email: string }) {
   }
 
   return (
-    <div className="border-b border-hairline bg-accent-tint">
-      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-2 py-1 pr-1 pl-4 text-small">
-        {/* Only this line is a live region, so the countdown on the button is not read out. */}
-        <p role="status" className="min-w-0 flex-1 basis-60 py-2 break-words">
-          Please verify your email. We sent a link to <span className="font-medium">{email}</span>.
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[1.25rem] bg-notice-tint py-3 pr-2 pl-4 text-notice-ink">
+      <GlossTile tone="amber" className="size-10 rounded-xl">
+        <AlertIcon />
+      </GlossTile>
+      {/* Only this block is a live region, so the countdown on the button is not read out. */}
+      <div role="status" className="min-w-0 flex-1 basis-60 text-small">
+        <p className="font-bold">Verify your email</p>
+        <p className="break-words">
+          We sent a link to <span className="font-medium">{email}</span>. Open it to confirm your address.
         </p>
-        <button
-          type="button"
-          onClick={() => void resend()}
-          disabled={sending || waiting}
-          className="min-h-touch rounded-control px-3 font-medium text-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {sending ? "Sending…" : waiting ? `Resend in ${wait.secondsLeft}s` : "Resend email"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="min-h-touch min-w-touch rounded-control font-medium text-accent-strong"
-          aria-label="Dismiss email reminder"
-        >
-          ✕
-        </button>
       </div>
+      <button
+        type="button"
+        onClick={() => void resend()}
+        disabled={sending || waiting}
+        className="press min-h-touch rounded-pill bg-notice-ink px-5 text-small font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {sending ? "Sending…" : waiting ? `Resend in ${wait.secondsLeft}s` : "Resend link"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        className="press min-h-touch min-w-touch rounded-full font-medium"
+        aria-label="Dismiss email reminder"
+      >
+        ✕
+      </button>
     </div>
   );
 }

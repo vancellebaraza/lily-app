@@ -319,3 +319,26 @@ are in the `(open)` group and were not touched; both open and render.
 lint, typecheck, build, `check:live-bundle`, 190 unit tests pass. Playwright: 36 journeys in mock mode; in the
 full run `cv.spec.ts` failed once on a slow first load of the profile page and passed when run alone (not touched
 by this slice).
+
+## Slice 3e — Signed-in app shell and seeker home
+
+### Item 1 — Signed-in app shell (done)
+
+`AppLayout` is now the frame for every signed-in page and role: floating dark sidebar from 1024px (nav config per
+role, "Soon" items as `aria-disabled` rows, user card with Log out), a cream page area (1180px column) with a top
+bar (page title, Messages and Notifications round buttons; admins get the bell only), two real panels with honest
+empty states and an `items` prop, a phone top bar with an avatar menu and a bottom tab bar (only for roles with more
+than one real page), and the restyled amber "Verify your email" card (all behaviour kept). The serif is loaded for
+the signed-in routes. The toast and the profile save bar sit above the tab bar. Details, tokens and the per-skill
+table: `DESIGN.md`, "Signed-in app shell".
+
+- **Tests:** new `shell.test.tsx` (nav config, initials and first names for one-letter, non-Latin, emoji and empty
+  names, sidebar, tab bar, panels), a VerifyNotice wording test, and `e2e/shell.spec.ts`: phone and desktop journeys
+  (keyboard open and close of both panels, one open at a time, click outside, close on route change, profile and
+  back, log out from the sidebar and from the phone menu, Resend link), and axe at 360 and 1440 on seeker, employer
+  and admin pages with each panel open, and on the profile page. The other specs follow the renamed link ("My
+  profile"), and `cv.spec.ts` now waits for the profile heading instead of a timeout.
+- **Found while testing:** an `aria-label` on the avatar button that left out the initials failed axe's
+  label-content-name-mismatch, so its name comes from hidden text; and the sidebar needed an `aside` landmark.
+- **Left alone:** landing, login, signup, routes, API code, every existing token and all form copy.
+- **Not checked:** a real phone, live mode, a screen reader.

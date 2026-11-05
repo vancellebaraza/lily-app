@@ -319,7 +319,7 @@ export function ProfileEditor({ profile }: { profile: SeekerProfile }) {
         ))}
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-hairline bg-surface px-4 py-3">
+      <div className="sticky bottom-(--shell-tabbar) -mx-4 flex lg:bottom-0 items-center gap-3 border-t border-hairline bg-surface px-4 py-3">
         <Button type="submit" loading={isSubmitting} className="flex-1 sm:flex-none">
           Save profile
         </Button>

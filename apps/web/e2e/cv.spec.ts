@@ -8,7 +8,9 @@ test("a seeker uploads a CV, sees it after a reload, replaces it, and removes it
   await page.getByLabel("Email").fill("seeker@lily.test");
   await page.getByLabel("Password", { exact: true }).fill("lily-demo-1234");
   await page.getByRole("button", { name: "Sign In" }).click();
-  await page.getByRole("link", { name: "Edit your profile" }).click();
+  await page.getByRole("link", { name: "My profile" }).click();
+  // Wait for the page itself, not a timeout: the first load of the profile can be slow.
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible({ timeout: 15_000 });
 
   const card = page.getByRole("group", { name: "Your CV" });
   await expect(card.getByRole("button", { name: "Choose a file" })).toBeVisible();

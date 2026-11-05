@@ -11,7 +11,7 @@ async function logInAsSeeker(page: Page) {
 
 test("a seeker fills in the profile, saves it, reloads and sees it again", async ({ page }) => {
   await logInAsSeeker(page);
-  await page.getByRole("link", { name: "Edit your profile" }).click();
+  await page.getByRole("link", { name: "My profile" }).click();
   await expect(page).toHaveURL(/\/seeker\/profile$/);
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");

@@ -41,7 +41,8 @@ app/
   layout.tsx, providers.tsx, globals.css
 components/
   ui/              Button, TextField, SelectField, TextAreaField, Card, Toast
-  layout/          PublicLayout, AppLayout, Wordmark
+  layout/          PublicLayout, AppLayout (the signed-in frame), AuthShell, Wordmark
+  shell/           Sidebar, TopBar, TabBar, HeaderPanels (Messages and Notifications), Avatar, nav.tsx (one nav config per role), initials
 features/
   auth/            LoginForm, SignupForm, session.tsx, guards.tsx, routes.ts, schemas.ts, apiErrors.ts, PendingApproval, RoleHome
   account/         VerifyEmail, ForgotPasswordForm, ResetPasswordForm, VerifyNotice, useUrlToken
@@ -107,7 +108,9 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 | `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message |
 | `/admin` | Admin home | Placeholder |
 
-Also built: dismissible "verify your email" strip under the header for unverified users.
+Also built: dismissible amber "Verify your email" card at the top of the page area for unverified users ("Resend link", 60 second countdown).
+
+Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications panels that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell".
 
 ### In progress (slice 3)
 
@@ -142,6 +145,7 @@ Tokens, colours and button variants are in `plan.md` section 6 and `src/styles/t
   palette is off, a stray `bg-blue-500` produces nothing. Never hard-code a hex value in a component.
 - Use `Button` and `buttonClass()`. One `primary` button per screen. Use `secondary` and `quiet` for the rest.
 - Touch targets at least 44px. Focus ring 3px accent, set once in `globals.css`.
+- Signed-in pages render inside `AppLayout` (sidebar, top bar, tab bar). A page must not add its own header or `main`; it gets the cream page area, a 1180px column and the enter-only fade. To add a nav item, edit `components/shell/nav.tsx` (an item with no `href` shows as "Soon"). To fill the Messages or Notifications panel, pass `items` to `MessagesPanel` or `NotificationsPanel`.
 - Use our own `Toast` (`useToast().show(message, "success" | ...)`). No toast library.
 - Use `aria-live` for progress and result messages. Use `role="alert"` for form errors.
 - Motion: short fade and rise using `--motion-duration` and `ease-calm`. Respect reduced motion.
