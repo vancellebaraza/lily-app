@@ -109,16 +109,17 @@ export default function Landing() {
         <div className={heroFrame}>
           <section
             aria-label="Welcome"
-            className="relative isolate flex min-h-[min(max(44rem,200vw),56rem)] flex-col justify-end overflow-hidden rounded-hero bg-hero shadow-hero sm:min-h-[46rem] xl:min-h-[max(40rem,calc(100svh-2rem))] xl:justify-center"
+            className="relative isolate flex min-h-[min(max(44rem,200vw),56rem)] flex-col justify-end overflow-hidden rounded-hero bg-hero shadow-hero sm:min-h-[46rem] xl:h-[clamp(36rem,calc(100svh-2rem),54rem)] xl:justify-center"
           >
             <Image
               src="/images/hero-kenya.jpg"
               alt=""
-              fill
+              width={1456}
+              height={819}
               priority
               quality={90}
-              sizes="(min-width: 1632px) 1600px, 100vw"
-              className="hero-photo -z-20 object-cover object-[80%_center] max-xl:h-[76%]! sm:object-right"
+              sizes="(min-width: 1280px) 1536px, 100vw"
+              className="hero-photo hero-photo-mask absolute top-0 left-0 -z-20 h-full w-full object-cover object-[80%_center] max-xl:h-[76%] sm:object-right xl:right-0 xl:left-auto xl:h-[54rem] xl:w-[96rem] xl:max-w-none"
             />
             {/* Phone and tablet: the photo fills the top 76% and a strong gradient rises from the
                 bottom, solid where the photo ends, so the text sits on navy and the faces stay clear.
@@ -126,11 +127,11 @@ export default function Landing() {
                 the photo fills the card and a soft gradient comes from the left. */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.8)_0%,rgb(11_24_41/0.66)_10%,transparent_22%)] xl:bg-[linear-gradient(to_bottom,rgb(11_24_41/0.78)_0%,rgb(11_24_41/0.66)_10%,transparent_19%),linear-gradient(to_right,rgb(11_24_41/0.9)_0%,rgb(11_24_41/0.66)_28%,transparent_54%)]"
+              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_28%,rgb(11_24_41/0.88)_42%,rgb(11_24_41/0.72)_52%,rgb(11_24_41/0.3)_60%,transparent_68%),linear-gradient(to_bottom,rgb(11_24_41/0.8)_0%,rgb(11_24_41/0.66)_10%,transparent_22%)] xl:bg-[linear-gradient(to_bottom,rgb(11_24_41/0.78)_0%,rgb(11_24_41/0.66)_10%,transparent_19%),linear-gradient(to_right,rgb(11_24_41/0.9)_0px,rgb(11_24_41/0.66)_394px,transparent_760px)]"
             />
 
             <div className="flex w-full max-w-[40rem] flex-col items-start gap-5 px-4 pt-28 pb-8 sm:px-8 sm:pb-12 xl:px-14 xl:pt-32 xl:pb-16">
-              <h1 className="font-editorial text-landing-hero font-normal text-on-hero">
+              <h1 className="font-editorial text-landing-hero font-normal text-on-hero xl:text-[length:clamp(3.5rem,6.4vw-1.25rem,5rem)]">
                 <span className="hero-enter block" style={delay(120)}>
                   Find jobs.
                 </span>
@@ -142,7 +143,7 @@ export default function Landing() {
                 </span>
               </h1>
 
-              <p className="hero-enter max-w-[34ch] text-lead text-on-hero-soft" style={delay(330)}>
+              <p className="hero-enter max-w-[34ch] text-lead text-on-hero-soft xl:text-[length:clamp(1rem,0.55rem+0.5vw,1.1875rem)]" style={delay(330)}>
                 {pitchSentence}
               </p>
 

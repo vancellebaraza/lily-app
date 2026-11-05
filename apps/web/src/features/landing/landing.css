@@ -31,6 +31,14 @@
   }
 }
 
+/* From 1280px the photo is a fixed-size picture pinned to the card's right edge (see page.tsx). Its
+   left edge fades into the card's solid navy, so a card wider than the photo shows no seam. */
+@media (min-width: 80rem) {
+  .hero-photo-mask {
+    mask-image: linear-gradient(to right, transparent 0, #000 10rem);
+  }
+}
+
 .hero-photo {
   transform-origin: 75% 50%;
   animation: photo-settle var(--motion-photo) var(--ease-press) backwards;

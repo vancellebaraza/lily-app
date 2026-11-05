@@ -133,6 +133,7 @@ Inside the card: wordmark (white), a solid dark pill of anchors (How it works, F
 employers, Courses; shown from 1024px), and Log in (dark) and Get started (light, arrow) on the right,
 or one Open app when signed in. On a phone the anchors are hidden and the wordmark and both pills stay.
 
+- **Fixed hero image rule (1280px and up).** The photo is always 96rem x 54rem (1536 x 864 px), pinned to the top right of the card and never scaled by the window or browser zoom; the card (height `clamp(36rem, 100svh - 2rem, 54rem)`) crops it from the left and bottom, and a card wider than the photo shows only solid `--color-hero` navy, with a mask fading the photo's left edge into it. Only the text and layout adapt.
 - **Layout switch.** From 1280px the card is a wide hero (text left on the navy, photo right). Below
   that (tablet and phone) the photo fills the top 76% of the card, a strong gradient rises from the
   bottom and is solid where the photo ends, and the text block sits at the bottom. On a phone the card

@@ -260,6 +260,15 @@ Page-level `rise-in` classes on five page cards were removed so a page does not 
   fully opaque, with no animation running.
 - **Tests:** 3 `PageEnter` unit tests, 3 Playwright journeys.
 
+### Hero photo fixed at 1280px and up
+
+From 1280px the hero photo is a fixed 96rem x 54rem picture pinned top right, so it does not scale with the
+window or browser zoom; the card height follows the window (`clamp(36rem, 100svh - 2rem, 54rem)`) and crops
+the bottom. A mask fades the photo's left edge into the solid navy. Headline and supporting text use `clamp()`.
+New spec `e2e/hero-photo.spec.ts`: identical size and offset at 1280, 1440, 1920, 2560, 67% and 80% zoom, 1366x768
+and 1536x730; no seam at 2560; contrast at four widths; headline and buttons visible without scrolling.
+Phone and tablet layouts unchanged. Photo is softer above its native 1456px (see the owner note).
+
 ### Slice 3c proof
 
 lint, typecheck, build, `check:live-bundle`, 186 unit tests (18 files) and 25 Playwright journeys pass in mock
