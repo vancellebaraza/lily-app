@@ -460,6 +460,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
 - [x] Slice 3d: landing hero card follows the window width (14px inset, 90rem content column); login and signup redesigned as a photo panel plus form panel, photo kept mounted between the two
 - [x] Slice 3e: signed-in app shell for every role (floating dark sidebar, top bar with Messages and Notifications panels, phone tab bar, amber verify strip)
+- [x] Slice 3e item 2: seeker home (welcome card, profile ring and missing list, CV card, Soon cards)
 - [ ] Slice 4: employer profile, admin approval queue, jobs (employer posts, public board, seeker apply)
 - [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1)
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)

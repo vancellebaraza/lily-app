@@ -342,3 +342,12 @@ table: `DESIGN.md`, "Signed-in app shell".
   label-content-name-mismatch, so its name comes from hidden text; and the sidebar needed an `aside` landmark.
 - **Left alone:** landing, login, signup, routes, API code, every existing token and all form copy.
 - **Not checked:** a real phone, live mode, a screen reader.
+
+### Item 2 — Seeker home (done)
+
+`/seeker` is now a real home: welcome card with photo and stat strip, "Your profile" ring with the missing list, "Your CV", and three "Soon" cards, with skeleton and retry states. `RoleHome` now serves only employer and admin. Details, contrast numbers and the per-skill table: `DESIGN.md`, "Seeker home".
+
+- **Tests:** `missing.test.ts` (all 256 combinations agree with the mock server's score), `SeekerHome.test.tsx`, `e2e/seeker-home.spec.ts` (journeys, 44px targets, photo text contrast at 360, 768, 1024, 1440). `auth.spec.ts` follows the new heading.
+- **Found while testing:** the first gradient gave 4.39:1 behind "Welcome," at 360px; the bottom gradient is now stronger (6.28).
+- **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
+- **Not checked:** a real phone, live mode, a screen reader.

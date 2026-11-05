@@ -27,11 +27,11 @@ test("a job seeker signs up, lands on their home page and logs out", async ({ pa
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/seeker$/);
-  await expect(page.getByRole("heading", { name: "Hello, Wanjiru Kamau" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome, Wanjiru" })).toBeVisible();
 
   // The session survives a reload because it is read back through /me.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Hello, Wanjiru Kamau" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome, Wanjiru" })).toBeVisible();
 
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Log out" }).click();

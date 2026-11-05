@@ -365,3 +365,26 @@ enter-only `PageEnter` fade.
 | `break-ui` | Sidebar user card and avatar with a 70-letter word, a long mixed emoji and Chinese name, a one-letter name and an empty name: truncation with a tooltip, graphemes (not UTF-16 halves) for the initials, no sideways scroll at 360 or 1440. |
 | `mobile-native` | Safe-area insets, `100dvh`, 56px tab bar with the home-bar inset, toast and profile save bar lifted above it, 44px targets, no sticky hover, avatar menu on a phone. |
 | `review-animations` | No `ease-in`, no `scale(0)` (0.96 start), reduced motion for the panel, no exit animation that could block a click. |
+
+## Seeker home (slice 3e, item 2)
+
+`/seeker`, built in `features/seeker/`. A 12-column grid from 1024px: the welcome card (8 columns) beside "Your profile" and "Your CV" (4), then three "Soon" cards (4 each). One column on phones.
+
+- **Welcome card:** navy `--radius-shell` card with `hero-kenya.jpg`. "Welcome," (or "Welcome back," once the profile has anything in it), then the first name in italic serif (`--text-welcome`, 56px from 640px, cut at 24 characters). A line, then a primary button to the profile ("Complete your profile", "Edit profile" at 100). Under it a three-number strip: Profile %, CV, Email. All three are real data; nothing is invented.
+- **Two photo layouts** (`app-shell.css`): narrow and tall (phones and 1024 to 1439px) the photo fills the card and a gradient rises from the bottom; wide (640 to 1023px and 1440px up) the photo is the right 60% and fades into the navy, text on the navy side. Faces stay clear of the text; the photo has no blur and nothing over the faces.
+- **Contrast** (worst pixel behind each line, white text, measured by `e2e/seeker-home.spec.ts`): 360px 6.28, 768px 6.52, 1024px 8.55, 1440px 11.9. Minimum is 4.5.
+- **Your profile:** a `role="meter"` ring (the API's `completeness`, never recomputed), "n of 8 done", up to three missing items and "and N more", "Add details". At 100: "Everything is in place" and a quiet "Edit profile". The missing list is one pure helper, `missing.ts`.
+- **Your CV:** teal tile, "Uploaded, 220 KB" or "No CV yet", a link to `/seeker/profile#cv` (the profile page moves focus to the CV card heading).
+- **Soon cards:** Jobs for you, Applications, Short courses: tile, "Soon" chip, one plain sentence, no controls.
+- **States:** a skeleton with the same layout while loading (no shift), an alert card with Retry on error.
+- **Motion:** cards rise 12px and fade, staggered, once per page load (not when you come back to Home); the ring draws once (the one `stroke-dashoffset` animation); cards lift 2px on hover on pointer devices; reduced motion shows everything at once.
+
+| Skill | What it changed on the home |
+| --- | --- |
+| `apple-design` | One strong surface (the welcome card), plain cards, honest empty states, no fake numbers. |
+| `emil-design-eng` | Staggered rise under 400ms, press at 0.97, hover only on real pointers, the rise plays once per load. |
+| `animate` | Decided what moves (rise, ring draw) and what does not (skeleton does not rise, numbers do not count up). |
+| `animation-performance` | Transform and opacity everywhere except the single small ring circle. |
+| `break-ui` | First name: one letter, Chinese, emoji, 60 letters. Tested in `SeekerHome.test.tsx`. |
+| `mobile-native` | 44px targets, `dvh`, content clear of the tab bar, no sideways scroll at 360. |
+| `review-animations` | No `ease-in`, reduced motion removes every animation, skeleton and content do not both animate. |

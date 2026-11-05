@@ -102,7 +102,7 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 | `/verify-email` | Verify email | Reads token once, strips it, calls once (strict-mode safe), success, bad link, retry |
 | `/forgot-password` | Forgot password | Always says "If that account exists…". Friendly message on 429 |
 | `/reset-password` | Reset password | 10 character rule, signs out locally, toast, goes to login |
-| `/seeker` | Seeker home | Link to the profile |
+| `/seeker` | Seeker home | Welcome card with photo and three numbers, "Your profile" ring and the missing list (`features/seeker/missing.ts`, eight items from plan section 10), "Your CV" card, three "Soon" cards, skeleton and retry states |
 | `/seeker/profile` | Seeker profile | One form, GET to load, PUT whole profile, completeness meter, repeating rows (30 skills, 20 jobs, 10 schools), row-level API errors, leave-page warning |
 | `/employer` | Employer home | Placeholder |
 | `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message |

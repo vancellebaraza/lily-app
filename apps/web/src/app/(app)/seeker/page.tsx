@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { RoleHome } from "@/features/auth/RoleHome";
+import { SeekerHome } from "@/features/seeker/SeekerHome";
 
 export const metadata: Metadata = { title: "Home · Lily" };
 
-export default function SeekerHome() {
-  return <RoleHome />;
+export default function SeekerHomePage() {
+  return <SeekerHome />;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProfileEditor } from "./ProfileEditor";
@@ -8,6 +9,22 @@ import { useProfile } from "./useProfile";
 
 export function ProfilePage() {
   const profile = useProfile();
+  const loaded = profile.data !== undefined;
+
+  // A link to /seeker/profile#cv scrolls to the CV card and puts focus on its heading. The card
+  // appears only after the profile has loaded, so this waits for it, and waits one frame so it
+  // runs after the page-change focus that PageEnter sets.
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#cv") return;
+    const frame = window.requestAnimationFrame(() => {
+      const heading = document.getElementById("cv-title");
+      if (!heading) return;
+      heading.scrollIntoView({ block: "start" });
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loaded]);
 
   if (profile.isPending) {
     return (

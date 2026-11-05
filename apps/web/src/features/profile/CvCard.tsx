@@ -165,6 +165,7 @@ export function CvCard({
 
   return (
     <Card
+      id="cv"
       role="group"
       aria-labelledby="cv-title"
       onDragOver={(event) => {
