@@ -15,6 +15,13 @@ _SECRET_KV = re.compile(
 _SENSITIVE_KEYS = {"password", "new_password", "token", "secret", "authorization", "cookie"}
 
 
+def mask_phone(phone: str) -> str:
+    """254712345678 -> 254712***678. Anything else is masked down to its last 3 characters."""
+    if re.fullmatch(r"254\d{9}", phone):
+        return f"{phone[:6]}***{phone[-3:]}"
+    return "***" + phone[-3:] if len(phone) > 3 else "***"
+
+
 def scrub(text: str) -> str:
     """Mask phone numbers (254712345678 -> 254712***678) and credential-looking values."""
     text = _PHONE.sub(lambda m: f"254{m.group(1)}***{m.group(2)}", text)
@@ -50,3 +57,11 @@ def configure_logging(level: str = "INFO") -> None:
     root.setLevel(level.upper())
     # uvicorn's access log would print raw query strings; we log requests ourselves.
     logging.getLogger("uvicorn.access").disabled = True
+
+
+_CALLBACK_PATH = re.compile(r"^(/api/payments/callback/).*$")
+
+
+def loggable_path(path: str) -> str:
+    """The callback address carries a secret in the URL; never log it."""
+    return _CALLBACK_PATH.sub(r"\1[redacted]", path)

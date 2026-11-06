@@ -130,3 +130,17 @@ def test_matrix_includes_the_cv_routes_as_seeker_only() -> None:
     found = {(m, p): op for m, p, op in operations() if p.startswith("/api/seekers/me/cv")}
     assert set(found) == wanted
     assert all(op["x-roles"] == ["seeker"] for op in found.values())
+
+
+def test_matrix_includes_the_payment_routes() -> None:
+    found = {(m, p): op for m, p, op in operations() if p.startswith("/api/payments")}
+    employer_routes = {
+        ("GET", "/api/payments/unlock-price"),
+        ("POST", "/api/payments/stk"),
+        ("GET", "/api/payments/{payment_id}/status"),
+    }
+    assert set(found) == employer_routes | {("POST", "/api/payments/callback/{secret}")}
+    for key in employer_routes:
+        assert found[key]["x-roles"] == ["employer"] and found[key]["x-requires-approval"] is True
+    callback = found[("POST", "/api/payments/callback/{secret}")]
+    assert callback["x-roles"] == ["public"]  # the provider has no login; the secret guards it

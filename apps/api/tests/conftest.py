@@ -8,6 +8,8 @@ from pathlib import Path
 TEST_DB = "postgresql+asyncpg://{user}:{pw}@127.0.0.1:5433/lily_test"
 os.environ["APP_ENV"] = "test"
 os.environ["STORAGE_PROVIDER"] = "memory"
+# The mock payment provider finishes only when a test says so (no sleeps, no background task).
+os.environ["MOCK_PAYMENT_AUTO_CALLBACK"] = "false"
 os.environ["REDIS_URL"] = "redis://127.0.0.1:6380/15"  # a scratch database
 os.environ["DATABASE_URL"] = TEST_DB.format(user="lily_app", pw="lily_app_dev")
 os.environ["MIGRATOR_DATABASE_URL"] = TEST_DB.format(user="lily_migrator", pw="lily_migrator_dev")
@@ -85,3 +87,13 @@ def empty_outbox() -> None:
     sender = get_email()
     assert isinstance(sender, MockEmail)
     sender.outbox.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_payment_provider() -> None:
+    from app.integrations.payments import get_payment_provider
+    from app.integrations.payments.mock import MockPaymentProvider
+
+    provider = get_payment_provider()
+    assert isinstance(provider, MockPaymentProvider)
+    provider.pushes.clear()

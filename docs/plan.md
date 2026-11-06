@@ -135,6 +135,7 @@ Backend environment (`apps/api/.env`, copy from `.env.example`, never commit):
 | `STORAGE_PROVIDER` | `r2` |
 | `PAYMENTS_PROVIDER` | `mock` (the app refuses `mock` in production) |
 | `PAYMENT_CALLBACK_SECRET` | dev placeholder, real secret in production |
+| `UNLOCK_FEE_KES` | unlock fee in whole KES. Dev default 500 is a **placeholder**; production refuses to start without it (fee not decided, section 13) |
 | `SECRET_KEY` | Used for the keyed email hash and CSRF tokens. 32+ random characters in production |
 
 Frontend environment (`apps/web/.env.local`, copy from `.env.example`):

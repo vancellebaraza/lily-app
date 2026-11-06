@@ -10,6 +10,7 @@ PROD = {
     "r2_bucket": "lily-prod",
     "payment_callback_secret": "a-real-secret",
     "secret_key": "k" * 40,
+    "unlock_fee_kes": 500,
 }
 
 

@@ -267,6 +267,35 @@ about 10,000.
 - Contact views are audited only when they succeed. A route handler commits after the call so the
   function's audit row is kept.
 
+## Slice 6, Item 1: payments with a mock provider: done
+
+- `integrations/payments` (`base.py`, `mock.py`): `PaymentProvider` with `start_push(amount_kes,
+  phone, reference)`, `query_status(request_id)` and `extract_request_id(body)`. No Daraja code. The
+  mock keeps its state in Redis, so the API and a worker agree. A phone ending in `0` fails
+  (`user_cancelled`); any other succeeds about 3 seconds later through `receive_callback`, the same
+  code the route runs. Tests turn that task off (`MOCK_PAYMENT_AUTO_CALLBACK=false`) and use
+  `complete()` and `deliver_callback()`; no sleeps.
+- Routes (all in `docs/api-contract.md`): `GET /api/payments/unlock-price`, `POST /api/payments/stk`,
+  `GET /api/payments/{id}/status` (approved employer, owner only), `POST /api/payments/callback/{secret}`
+  (public label; wrong secret is 404, secret compared with `hmac.compare_digest`).
+- Fee: setting `UNLOCK_FEE_KES` (placeholder 500, clearly marked in `config.py`, `.env.example` and
+  plan.md). Production refuses to start unless it is set explicitly. The client cannot send an amount
+  (422). The old `settings.unlock_price_kes` row is not read by anything.
+- Start: candidate must be searchable (404), not already unlocked (409). One transaction takes an
+  advisory lock per employer and candidate, expires a stale pending row, returns a fresh pending row
+  as it is (no second push), checks the rate limit (3 new payments per employer per 10 minutes), and
+  inserts the pending row before the provider is called. Migration `0005_payment_callbacks` adds a
+  partial unique index (one pending unlock per employer and candidate) as a second guard, and the
+  `payment_callbacks` table (raw bodies, insert and select only for the app login).
+- Callback: stores the raw body, finds the payment by the provider's request id, asks the provider
+  for the real status and amount, and fulfils only on a confirmed success whose amount equals ours
+  and which has a receipt. Nothing in the body is read except the request id. Always 200.
+- `fulfil_payment` is called from `services/payments.py` only; the source-scan tests now also forbid
+  any other code from inserting unlocks or enrollments or setting a payment to paid, and keep the
+  routes, repositories, jobs and integrations from naming fulfilment at all.
+- Logs: phones are masked, the callback path is logged as `/api/payments/callback/[redacted]`.
+- Rate limit on wrong callback secrets: 30 per minute per address (guessing slows down).
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

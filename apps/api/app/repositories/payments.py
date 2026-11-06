@@ -1,0 +1,254 @@
+"""Payment rows.
+
+PaymentRepository takes the acting employer and only touches that employer's own payments.
+PaymentWorkerRepository is for the callback handler and background jobs, which run with no user;
+only the payment service and the jobs use it. Neither ever marks a payment paid: that is done by
+the payment service's single call to the database's payment function.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import forbidden, not_found
+from app.principal import Principal
+
+_COLUMNS = (
+    "id, user_id, target_id, amount_kes, phone, status, checkout_request_id, failure_reason, "
+    "created_at, expires_at, last_queried_at"
+)
+PENDING_PREFIX = "pending:"  # checkout id of a payment whose push has not been confirmed yet
+
+
+@dataclass(frozen=True)
+class PaymentRow:
+    id: uuid.UUID
+    user_id: uuid.UUID
+    target_id: uuid.UUID
+    amount_kes: int
+    phone: str
+    status: str  # pending | paid | failed | expired
+    checkout_request_id: str
+    failure_reason: str | None
+    created_at: datetime
+    expires_at: datetime
+    last_queried_at: datetime | None
+
+
+def _row(r: Row[Any]) -> PaymentRow:
+    return PaymentRow(*r)
+
+
+def _require_employer(actor: Principal) -> None:
+    if not actor.is_approved_employer:
+        raise forbidden()
+
+
+class PaymentRepository:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def candidate_is_searchable(self, actor: Principal, seeker_id: uuid.UUID) -> bool:
+        _require_employer(actor)
+        return bool(
+            (
+                await self.db.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM seeker_profiles "
+                        "WHERE user_id = :s AND status = 'approved')"
+                    ),
+                    {"s": seeker_id},
+                )
+            ).scalar_one()
+        )
+
+    async def is_unlocked(self, actor: Principal, seeker_id: uuid.UUID) -> bool:
+        _require_employer(actor)
+        return bool(
+            (
+                await self.db.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM unlocks "
+                        "WHERE employer_id = :e AND seeker_id = :s)"
+                    ),
+                    {"e": actor.user_id, "s": seeker_id},
+                )
+            ).scalar_one()
+        )
+
+    async def lock_start(self, actor: Principal, seeker_id: uuid.UUID) -> None:
+        """Serialise starts for one employer and candidate until the transaction ends."""
+        _require_employer(actor)
+        await self.db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+            {"k": f"pay-start:{actor.user_id}:{seeker_id}"},
+        )
+
+    async def expire_stale_pending(self, actor: Principal, seeker_id: uuid.UUID) -> None:
+        _require_employer(actor)
+        await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'expired', updated_at = now() "
+                "WHERE user_id = :e AND target_type = 'unlock' AND target_id = :s "
+                "AND status = 'pending' AND expires_at <= now()"
+            ),
+            {"e": actor.user_id, "s": seeker_id},
+        )
+
+    async def find_pending(self, actor: Principal, seeker_id: uuid.UUID) -> PaymentRow | None:
+        _require_employer(actor)
+        row = (
+            await self.db.execute(
+                text(
+                    f"SELECT {_COLUMNS} FROM payments WHERE user_id = :e "  # noqa: S608
+                    "AND target_type = 'unlock' AND target_id = :s AND status = 'pending'"
+                ),
+                {"e": actor.user_id, "s": seeker_id},
+            )
+        ).first()
+        return None if row is None else _row(row)
+
+    async def insert_pending(
+        self, actor: Principal, seeker_id: uuid.UUID, phone: str, amount_kes: int
+    ) -> PaymentRow:
+        _require_employer(actor)
+        payment_id = uuid.uuid4()
+        row = (
+            await self.db.execute(
+                text(
+                    "INSERT INTO payments (id, user_id, target_type, target_id, amount_kes, phone, "  # noqa: S608
+                    "checkout_request_id, expires_at) VALUES (:id, :u, 'unlock', :t, :a, :p, "
+                    ":c, now() + interval '15 minutes') "
+                    f"RETURNING {_COLUMNS}"
+                ),
+                {
+                    "id": payment_id,
+                    "u": actor.user_id,
+                    "t": seeker_id,
+                    "a": amount_kes,
+                    "p": phone,
+                    "c": f"{PENDING_PREFIX}{payment_id}",
+                },
+            )
+        ).one()
+        return _row(row)
+
+    async def set_checkout_id(
+        self, actor: Principal, payment_id: uuid.UUID, request_id: str
+    ) -> None:
+        _require_employer(actor)
+        await self.db.execute(
+            text(
+                "UPDATE payments SET checkout_request_id = :c, updated_at = now() "
+                "WHERE id = :id AND user_id = :u AND status = 'pending'"
+            ),
+            {"c": request_id, "id": payment_id, "u": actor.user_id},
+        )
+
+    async def mark_failed(self, actor: Principal, payment_id: uuid.UUID, code: str) -> None:
+        _require_employer(actor)
+        await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'failed', failure_reason = :c, updated_at = now() "
+                "WHERE id = :id AND user_id = :u AND status = 'pending'"
+            ),
+            {"c": code, "id": payment_id, "u": actor.user_id},
+        )
+
+    async def get_owned(self, actor: Principal, payment_id: uuid.UUID) -> PaymentRow:
+        """Another employer's payment is a 404, the same as one that does not exist."""
+        _require_employer(actor)
+        row = (
+            await self.db.execute(
+                text(f"SELECT {_COLUMNS} FROM payments WHERE id = :id AND user_id = :u"),  # noqa: S608
+                {"id": payment_id, "u": actor.user_id},
+            )
+        ).first()
+        if row is None:
+            raise not_found("Payment not found.")
+        return _row(row)
+
+
+class PaymentWorkerRepository:
+    """No acting user: the provider's callback and the background jobs."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def get(self, payment_id: uuid.UUID) -> PaymentRow | None:
+        row = (
+            await self.db.execute(
+                text(f"SELECT {_COLUMNS} FROM payments WHERE id = :id"),  # noqa: S608
+                {"id": payment_id},
+            )
+        ).first()
+        return None if row is None else _row(row)
+
+    async def find_by_checkout(self, request_id: str) -> PaymentRow | None:
+        row = (
+            await self.db.execute(
+                text(f"SELECT {_COLUMNS} FROM payments WHERE checkout_request_id = :c"),  # noqa: S608
+                {"c": request_id},
+            )
+        ).first()
+        return None if row is None else _row(row)
+
+    async def record_callback(
+        self, payment_id: uuid.UUID | None, request_id: str | None, raw_body: str
+    ) -> None:
+        await self.db.execute(
+            text(
+                "INSERT INTO payment_callbacks (payment_id, checkout_request_id, raw_body) "
+                "VALUES (:p, :c, :b)"
+            ),
+            {"p": payment_id, "c": request_id, "b": raw_body},
+        )
+
+    async def mark_queried(self, payment_id: uuid.UUID) -> None:
+        await self.db.execute(
+            text("UPDATE payments SET last_queried_at = now() WHERE id = :id"), {"id": payment_id}
+        )
+
+    async def mark_failed_if_pending(self, payment_id: uuid.UUID, code: str) -> bool:
+        result = await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'failed', failure_reason = :c, updated_at = now() "
+                "WHERE id = :id AND status = 'pending'"
+            ),
+            {"c": code, "id": payment_id},
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def expire_if_pending(self, payment_id: uuid.UUID) -> bool:
+        result = await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'expired', updated_at = now() "
+                "WHERE id = :id AND status = 'pending' AND expires_at <= now()"
+            ),
+            {"id": payment_id},
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def pending_ids_older_than(self, seconds: int, limit: int = 200) -> list[uuid.UUID]:
+        rows = await self.db.execute(
+            text(
+                "SELECT id FROM payments WHERE status = 'pending' "
+                "AND created_at <= now() - make_interval(secs => :s) ORDER BY created_at LIMIT :n"
+            ),
+            {"s": seconds, "n": limit},
+        )
+        return [r[0] for r in rows]
+
+    async def due_for_expiry_ids(self, limit: int = 200) -> list[uuid.UUID]:
+        rows = await self.db.execute(
+            text(
+                "SELECT id FROM payments WHERE status = 'pending' AND expires_at <= now() "
+                "ORDER BY expires_at LIMIT :n"
+            ),
+            {"n": limit},
+        )
+        return [r[0] for r in rows]

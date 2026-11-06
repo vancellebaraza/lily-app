@@ -9,6 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # The shared development bucket. Production must never be pointed at it.
 DEV_BUCKET = "lily-dev"
 
+# PLACEHOLDER: the unlock fee is an open decision for the owner (plan.md section 13). This value is
+# only a development default; production refuses to start unless UNLOCK_FEE_KES is set explicitly.
+PLACEHOLDER_UNLOCK_FEE_KES = 500
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -38,6 +42,12 @@ class Settings(BaseSettings):
 
     payments_provider: Literal["mock", "mpesa"] = "mock"
     payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
+    # What an employer pays to unlock one candidate, whole KES. Placeholder default (see above).
+    unlock_fee_kes: int = Field(default=PLACEHOLDER_UNLOCK_FEE_KES, ge=1, le=150_000)
+    # Mock provider only: finish a push about 3 seconds after it starts, through the real
+    # callback handler. Tests turn this off and complete requests with a hook instead.
+    mock_payment_auto_callback: bool = True
+    mock_payment_delay_seconds: float = 3.0
 
     session_ttl_hours: int = 24 * 14
     frontend_url: str = "http://localhost:3010"
@@ -64,6 +74,8 @@ class Settings(BaseSettings):
             raise ValueError("production cannot use the development bucket; set R2_BUCKET")
         if self.payment_callback_secret == "dev-callback-secret":  # noqa: S105
             raise ValueError("set PAYMENT_CALLBACK_SECRET in production")
+        if "unlock_fee_kes" not in self.model_fields_set:
+            raise ValueError("set UNLOCK_FEE_KES explicitly in production (the fee is not decided)")
         if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
             raise ValueError("set SECRET_KEY (32+ characters) in production")
         return self

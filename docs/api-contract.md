@@ -405,16 +405,69 @@ and education are newest first.
 Role `employer`, **approved** only. Returns **200** `{"email": "...", "phone": "254..."}` when this
 employer has an unlock for the candidate; otherwise **403** `not_unlocked` (also for an unknown
 id, so it reveals nothing). Every successful view writes an `audit_log` row (`contact.view`, actor
-the employer, target the candidate). Unlocks are created by payment (slice 6); there is no other
-way to get one.
+the employer, target the candidate). Unlocks are created only by a confirmed payment
+(`POST /api/payments/stk`); there is no other way to get one. An unlock is permanent for that
+employer and candidate.
 
-## Payments: planned
+## Payments: unlock, built (mock provider only)
 
-- `POST /api/payments/stk` body `{target_type: "unlock"|"course", target_id, phone}` returns **202**
-  `{payment_id, status: "pending"}`. The client never sends an amount.
-- `GET /api/payments/{id}/status` returns `{status: "pending"|"paid"|"failed"|"expired"}`.
-- `POST /api/payments/callback/{secret}` is for the payment provider only.
-- Mock provider: a phone number ending in 0 fails, any other succeeds after about 3 seconds.
+Employers pay by M-Pesa to unlock one candidate's contact details. The client never sends an
+amount. There is **no real M-Pesa code yet**: a mock provider stands in (a phone number ending in
+`0` fails with `user_cancelled`, any other succeeds about 3 seconds after the push, through the
+same callback handler the real provider will use). Courses will use the same payment table in
+slice 7; their route is not part of this section.
+
+### GET /api/payments/unlock-price: built
+Role `employer`, **approved** only. Returns **200** `{"amount_kes": 500}`: the fee for one unlock,
+whole KES, from the server setting `UNLOCK_FEE_KES`. **The value 500 is a development placeholder;
+the real fee is not decided.** Production refuses to start unless the setting is given.
+
+### POST /api/payments/stk: built
+Role `employer`, **approved** only, CSRF required. Body (no other field is accepted, so an
+`amount` gives **422**):
+
+```
+{"candidate_id": "uuid", "phone": "0712345678"}
+```
+
+`phone` may be `07..`, `01..`, `+254..` or `254..` (spaces and dashes are ignored); it is stored as
+`254` plus 9 digits. Anything else gives **422** with `fields.phone`.
+
+Returns **201** `{payment_id, status: "pending", amount_kes, expires_at}` for a new payment: the
+customer's phone gets the M-Pesa prompt and the payment lives for 15 minutes. If this employer
+already has a pending payment for this candidate under 15 minutes old, it is returned unchanged
+with **200** and no second prompt is sent (the phone in the body is then ignored).
+
+| Status | Meaning |
+| --- | --- |
+| 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) |
+| 409 `conflict` | this employer has already unlocked the candidate |
+| 422 `validation_error` | bad phone or an extra field (`fields` names it) |
+| 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
+| 502 `provider_unavailable` | the provider could not be reached; the payment is marked failed and the employer may try again at once |
+
+### GET /api/payments/{id}/status: built
+Role `employer`, **approved** only; the owner only (another employer's payment, or an unknown id,
+is **404**). Returns **200**:
+
+```
+{payment_id, status: "pending"|"succeeded"|"failed"|"expired",
+ failure_code: null|"user_cancelled"|"insufficient_funds"|"timeout"|"failed"|"provider_error",
+ unlocked: boolean, expires_at}
+```
+
+`failure_code` is set only when `status` is `failed`. `unlocked` is true once the contact can be
+read (`GET /api/candidates/{id}/contact`). Poll about every 2 seconds while `pending`; the server
+asks the provider itself at most every 30 seconds, so a missing callback does not leave the payment
+stuck. A payment that is `expired` may still turn `succeeded` if the provider later confirms the
+money (we never keep money without delivering): keep the "unlocked" check in mind after expiry.
+
+### POST /api/payments/callback/{secret}: built, provider only
+Public (no cookie, no CSRF). `{secret}` is `PAYMENT_CALLBACK_SECRET`, compared in constant time;
+a wrong secret gives **404** and nothing is stored. With the right secret the raw body is stored
+and the answer is always **200** `{"status": "ok"}`, even for bodies that make no sense. The body
+decides nothing: the server asks the provider for the real status and amount, and only a
+confirmed, matching success unlocks. Replays are harmless. The secret is never logged.
 
 ## Courses: planned
 

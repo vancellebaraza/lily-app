@@ -234,6 +234,20 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "CallbackAck": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CallbackAck",
+        "type": "object"
+      },
       "CandidateDetail": {
         "properties": {
           "availability": {
@@ -1246,6 +1260,85 @@
         "title": "MyApplicationPage",
         "type": "object"
       },
+      "PaymentStarted": {
+        "properties": {
+          "amount_kes": {
+            "title": "Amount Kes",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "pending",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_id",
+          "status",
+          "amount_kes",
+          "expires_at"
+        ],
+        "title": "PaymentStarted",
+        "type": "object"
+      },
+      "PaymentStatusOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payment_id",
+          "status",
+          "failure_code",
+          "unlocked",
+          "expires_at"
+        ],
+        "title": "PaymentStatusOut",
+        "type": "object"
+      },
       "ProfileIn": {
         "additionalProperties": false,
         "properties": {
@@ -1730,6 +1823,26 @@
         "title": "SkillLevel",
         "type": "object"
       },
+      "StartPaymentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "phone"
+        ],
+        "title": "StartPaymentIn",
+        "type": "object"
+      },
       "StatusOut": {
         "properties": {
           "status": {
@@ -1757,6 +1870,19 @@
           "token"
         ],
         "title": "TokenIn",
+        "type": "object"
+      },
+      "UnlockPriceOut": {
+        "properties": {
+          "amount_kes": {
+            "title": "Amount Kes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_kes"
+        ],
+        "title": "UnlockPriceOut",
         "type": "object"
       },
       "UploadUrlIn": {
@@ -3192,6 +3318,170 @@
         "x-requires-approval": false,
         "x-roles": [
           "seeker"
+        ]
+      }
+    },
+    "/api/payments/callback/{secret}": {
+      "post": {
+        "description": "For the payment provider only. Wrong secret: 404. Otherwise always 200.",
+        "operationId": "payment_callback_api_payments_callback__secret__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "secret",
+            "required": true,
+            "schema": {
+              "title": "Secret",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Payment Callback",
+        "tags": [
+          "payments"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "public"
+        ]
+      }
+    },
+    "/api/payments/stk": {
+      "post": {
+        "operationId": "start_payment_api_payments_stk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Payment",
+        "tags": [
+          "payments"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
+    "/api/payments/unlock-price": {
+      "get": {
+        "operationId": "unlock_price_api_payments_unlock_price_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnlockPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unlock Price",
+        "tags": [
+          "payments"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
+    "/api/payments/{payment_id}/status": {
+      "get": {
+        "operationId": "payment_status_api_payments__payment_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Payment Status",
+        "tags": [
+          "payments"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
         ]
       }
     },
