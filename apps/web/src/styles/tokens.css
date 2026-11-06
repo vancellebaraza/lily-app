@@ -183,6 +183,18 @@
   --shadow-tile-dark: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 4px 10px rgb(0 0 0 / 0.4);
   --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(61 142 255 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
   --shadow-round: 0 1px 2px rgb(11 24 41 / 0.06), 0 6px 16px rgb(11 24 41 / 0.1); /* the round top bar buttons */
+  /* Top bar buttons (Messages, Notifications): a slightly domed warm-white face, a layered shadow
+     (one tight, one wide), and two-tone icons. Gradients alias the existing surface, cream and accent. */
+  --gradient-round-btn: linear-gradient(180deg, var(--color-surface) 0%, var(--color-cream) 100%);
+  --gradient-round-btn-open: linear-gradient(180deg, var(--color-accent-tint) 0%, #d6e7fa 100%);
+  --gradient-badge: linear-gradient(180deg, #0a6fd8 0%, var(--color-accent-strong) 100%);
+  --shadow-round-dome: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 2px rgb(11 24 41 / 0.1), 0 6px 14px -2px rgb(11 24 41 / 0.12);
+  --shadow-round-dome-hover: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 3px rgb(11 24 41 / 0.1), 0 12px 24px -4px rgb(11 24 41 / 0.18);
+  --shadow-round-dome-press: inset 0 1px 2px rgb(11 24 41 / 0.14), 0 1px 1px rgb(11 24 41 / 0.08);
+  --shadow-round-dome-open: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 0 0 4px rgb(0 102 204 / 0.16), 0 8px 18px -4px rgb(0 102 204 / 0.35);
+  --color-icon-blue-tint: #b4d4fb; /* the chat bubble body */
+  --color-icon-amber-tint: #ffd08a; /* the bell body */
+  --color-icon-amber-deep: #f2a43a; /* the bell clapper */
 
   /* Seeker home cards: a very slightly warm white, a hairline, a very soft shadow, 28px radius. */
   --color-card-warm: #fffdf9;

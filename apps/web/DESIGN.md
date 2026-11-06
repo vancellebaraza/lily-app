@@ -487,3 +487,28 @@ Replaces the welcome card, profile card, CV card and surface details in "Seeker 
 | `break-ui` | Long, one-letter, emoji and non-Latin names in the heading; a long name truncates in the stat strip. |
 | `mobile-native` | 44px targets, text under the chins on phones, no sideways scroll at 360. |
 | `review-animations` | Transform and opacity only, once per load, reduced motion respected. |
+
+## Top bar buttons (slice 4b, item 1)
+
+The Messages and Notifications buttons in the signed-in shell (desktop top bar and phone top bar). The avatar button on phones keeps its old look.
+
+- **Surface:** 48px round (`.hb` in `app-shell.css`). A slightly domed warm-white face (`--gradient-round-btn`: surface to cream), a 1px inner top highlight, a card-edge hairline, and two shadows, one tight and one wide (`--shadow-round-dome`).
+- **States:** hover (hover devices only) lifts 1px and widens the shadow; press scales to 0.97 and pulls the shadow in (`--shadow-round-dome-press`); focus-visible is a 3px accent ring with a 3px offset. Only `transform` and `box-shadow` transition, listed by name, never `all`.
+- **Open:** while its panel is open (`aria-expanded="true"`) the face fades to an accent tint (an overlay's opacity), gets a soft accent ring (`--shadow-round-dome-open`), and the icon fills with the accent.
+- **Icons** (`HeaderIcons.tsx`, 24px, two-tone): an ink outline, 1.75 stroke, round ends, over a tinted body. Messages: a chat bubble with three dots, tinted blue. Notifications: a bell with a clapper, tinted amber. Colours come from CSS variables (`--hi-ink`, `--hi-body`, `--hi-detail`, `--hi-clapper`) so the open state can fill them.
+- **Motion** (only where `hover: hover` and not reduced motion, only on real hover or `:focus-visible`, never loops): the bell swings once (12 degrees, 420ms, ease-out, pivot at the top); the three chat dots bounce once, 2px, 300ms, 60ms apart (transform only).
+- **Unread badge** (`CountBadge.tsx`, class `.count-badge`): an accent gradient pill with a 2px cream ring at the top right, tabular numbers, hidden at 0, "1" to "9", then "9+". It is `aria-hidden`; the button's name carries the real count ("Notifications, 3 unread", `withUnread`). Bad input (negative, NaN, infinite, a fraction) is cleaned up (`unreadCount`: whole numbers, at least 0). It pops in once when the count goes up (scale 0.6 to 1 with a small overshoot, 200ms) and not on first render. There is no data yet, so `TopBar` takes an optional `unread` prop that nothing passes, and no badge shows anywhere.
+- **Roles:** seekers and employers show both buttons, admins the bell only; same styling on phones.
+- **New tokens (additive):** `--gradient-round-btn`, `--gradient-round-btn-open`, `--gradient-badge`, `--shadow-round-dome`, `--shadow-round-dome-hover`, `--shadow-round-dome-press`, `--shadow-round-dome-open`, `--color-icon-blue-tint`, `--color-icon-amber-tint`, `--color-icon-amber-deep`.
+- **Contrast (WCAG ratio):** ink outline on the button face 16.8 (white) to 15.8 (cream); open state outline on the tint 7.0 to 6.3 and the accent body on the tint 4.9 to 4.4; white dots on the accent body 5.6; badge text 4.9 to 7.9. The soft tinted bodies alone are 1.3 to 2.1 against the face, so the outline is what carries the icon.
+
+| Skill | What it changed |
+| --- | --- |
+| `find-animation-opportunities` | Animate: bell swing and chat dots on real hover or keyboard focus, the badge pop, press and hover lift. Not animated: the open-state glow beyond a 180ms fade, the badge digits changing, the panel closing, anything that loops. |
+| `apple-design` | Layered shadow and a domed face give depth without a heavy outline; one accent for the open state. |
+| `emil-design-eng` | Press 0.97 in 140ms, hover lift on hover devices only, listed transition properties, focus ring with an offset. |
+| `animate` | One-shot motions with ease-out, under 450ms, none on touch. |
+| `animation-performance` | Transform, opacity and box-shadow only; the open tint fades an overlay's opacity instead of a gradient. |
+| `review-animations` | Reduced motion drops the swing, bounce, pop and the lift and press scale. |
+| `break-ui` | Badge at 0, 1, 9, 10, 100, 1000, negative, fractional, NaN and a string. |
+| `mobile-native` | 48px targets, 360px checked, nothing depends on hover. |

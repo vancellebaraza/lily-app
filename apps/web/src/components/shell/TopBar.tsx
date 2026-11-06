@@ -3,16 +3,18 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/layout/Wordmark";
-import { BellIcon, ChatIcon, LogOutIcon } from "@/components/ui/icons";
+import { LogOutIcon } from "@/components/ui/icons";
 import type { Role } from "@/lib/api/types";
 import { Avatar } from "./Avatar";
+import { CountBadge, withUnread } from "./CountBadge";
+import { MessagesIcon, NotificationsIcon } from "./HeaderIcons";
 import { MessagesPanel, NotificationsPanel } from "./HeaderPanels";
 import { titleFor } from "./nav";
 
 type Which = "messages" | "notifications" | "account";
 
 const roundButton =
-  "press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-round transition-colors duration-(--motion-duration) ease-press hover:bg-accent-tint aria-expanded:bg-accent-tint lg:size-12";
+  "press inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-round transition-colors duration-(--motion-duration) ease-press hover:bg-accent-tint aria-expanded:bg-accent-tint";
 
 /** Phones: a panel under the bar, full width. Desktop: a popover under its button that grows from it. */
 const panelClass =
@@ -34,6 +36,7 @@ export function TopBar({
   roleLabel,
   onLogout,
   loggingOut,
+  unread,
 }: {
   role: Role;
   name: string;
@@ -41,6 +44,8 @@ export function TopBar({
   roleLabel: string;
   onLogout: () => void;
   loggingOut: boolean;
+  /** Unread counts for the two buttons. There is no data yet, so nothing passes this and no badge shows. */
+  unread?: { messages?: number; notifications?: number };
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState<Which | null>(null);
@@ -81,6 +86,8 @@ export function TopBar({
   /** A round button with its panel. A plain function, not a component, so the buttons keep their identity (and focus) between renders. */
   function slot(which: Which, label: string, icon: React.ReactNode, content: React.ReactNode, visibility = "") {
     const isOpen = open === which;
+    const domed = which !== "account";
+    const count = which === "messages" ? unread?.messages : which === "notifications" ? unread?.notifications : undefined;
     return (
       <div key={which} data-panel-root={which} className={`relative ${visibility}`}>
         <button
@@ -89,13 +96,14 @@ export function TopBar({
             triggers.current[which] = node;
           }}
           // The avatar shows initials, so its name comes from hidden text (an aria-label that left out the visible letters would not match what is drawn).
-          aria-label={which === "account" ? undefined : label}
+          aria-label={domed ? withUnread(label, count) : undefined}
           aria-expanded={isOpen}
           aria-controls={`panel-${which}`}
           onClick={() => setOpen(isOpen ? null : which)}
-          className={roundButton}
+          className={domed ? "hb" : roundButton}
         >
           {icon}
+          {domed ? <CountBadge count={count ?? 0} /> : null}
           {which === "account" ? <span className="sr-only">{label}</span> : null}
         </button>
         {isOpen ? (
@@ -116,8 +124,8 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-3">
-          {role !== "admin" ? slot("messages", "Messages", <ChatIcon width={22} height={22} />, <MessagesPanel role={role} />) : null}
-          {slot("notifications", "Notifications", <BellIcon width={22} height={22} />, <NotificationsPanel />)}
+          {role !== "admin" ? slot("messages", "Messages", <MessagesIcon />, <MessagesPanel role={role} />) : null}
+          {slot("notifications", "Notifications", <NotificationsIcon />, <NotificationsPanel />)}
           {slot(
             "account",
             "Account menu",

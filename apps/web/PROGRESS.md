@@ -392,3 +392,14 @@ The welcome card is a full-photo card (container-query layouts, a left or bottom
 - **Contrast (worst pixel):** 8.48, 8.37, 5.61, 8.33, 5.99.
 - **Left alone:** landing, login, signup, seeker screens, backend, existing tokens and copy.
 - **Not checked:** a real phone, live mode, a screen reader.
+
+## Slice 4b — Top bar buttons and panels
+
+### Item 1 — The two buttons (done)
+
+Messages and Notifications are 48px domed warm-white buttons with a layered shadow, custom two-tone icons (blue chat bubble with dots, amber bell with clapper), a one-shot bell swing and dot bounce on real hover or keyboard focus, an accent open state that follows `aria-expanded`, and a count badge component (hidden at 0, 1 to 9, "9+", real count in the accessible name, pops once when it goes up). No data exists yet, so no badge shows. Details, tokens, contrast numbers and the per-skill table: `DESIGN.md`, "Top bar buttons".
+
+- **Tests:** `HeaderButtons.test.tsx` (badge input cases, names, `aria-expanded`, admin bell only) and `e2e/header-buttons.spec.ts` (48px, open and close with mouse and keyboard at 360 and 1440, accent fill when open, bell swing on keyboard focus, no motion with reduced motion). The existing `shell.spec.ts` scans (seeker, employer, admin, panels open and closed, 360 and 1440) pass.
+- **Found while testing:** the first badge gradient gave 3.4:1 for white text at its lightest; it is now 4.9. A Playwright context created inside a test inherits the Pixel 5 touch setting, so `hover: hover` was false until the context used a desktop device.
+- **Left alone:** landing, login, signup, page content, routes, API code, existing tokens, copy.
+- **Not checked:** a real phone, a screen reader.

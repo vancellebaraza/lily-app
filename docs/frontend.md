@@ -111,7 +111,7 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 
 Also built: dismissible amber "Verify your email" card at the top of the page area for unverified users ("Resend link", 60 second countdown).
 
-Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications panels that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell" and "Sidebar and top bar polish" (the sidebar collapses to an 84px rail with the toggle, and the choice is remembered).
+Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications buttons (48px domed buttons with two-tone icons, a count badge component that shows nothing until there is data: `TopBar` takes an optional `unread` prop) and panels that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell" and "Sidebar and top bar polish" (the sidebar collapses to an 84px rail with the toggle, and the choice is remembered).
 
 ### In progress (slice 3)
 
