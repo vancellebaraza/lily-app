@@ -19,7 +19,12 @@ import { ProgressRing } from "./ProgressRing";
 let introPlayed = false;
 
 const place = (i: number) => ({ "--i": i }) as React.CSSProperties;
-const card = "shell-rise shell-lift rounded-card bg-surface p-5 shadow-shell-card sm:p-6";
+const card =
+  "shell-rise shell-lift rounded-card-lg border border-card-edge bg-card-warm p-6 shadow-card-soft";
+
+/** The dark navy pill used for a card's one action. Auto width, 44px or taller. */
+const pill =
+  "press inline-flex min-h-touch items-center justify-center self-start rounded-pill bg-hero px-6 font-semibold text-on-hero transition-colors duration-(--motion-duration) ease-press hover:bg-hero-raised";
 
 function WelcomeCard({ user, profile }: { user: User; profile: SeekerProfile }) {
   const complete = profile.completeness >= 100;
@@ -31,53 +36,91 @@ function WelcomeCard({ user, profile }: { user: User; profile: SeekerProfile }) 
     { label: "Email", value: user.email_verified ? "Verified" : "Not yet" },
   ];
 
+  /* The card reads its own width (a container query), not the window's: on a narrow card (a phone, or
+     1024px with the sidebar open) the photo fills it and the text sits at the bottom; on a wide card the
+     text sits at the top left, the faces on the right, and the stat strip floats at the bottom. */
   return (
-    <section
-      aria-labelledby="welcome-title"
-      style={place(0)}
-      className="welcome-card shell-rise relative isolate flex min-h-[34rem] flex-col justify-end overflow-hidden rounded-shell bg-hero text-on-hero shadow-hero lg:col-span-8"
-    >
-      {/* The photo fills the card where the card is narrow and tall (phones, and 1024 to 1439px where the
-          card shares the row with the profile cards). Where the card is wide (640 to 1023px, and 1440px
-          up) it is the right side of the card and fades into the navy on its left (app-shell.css).
-          No blur, nothing laid over the faces. */}
-      <div aria-hidden="true" className="welcome-photo absolute inset-0 -z-20">
-        <Image
-          src="/images/hero-kenya.jpg"
-          alt=""
-          fill
-          quality={85}
-          sizes="(min-width: 1440px) 28vw, (min-width: 1024px) 40vw, (min-width: 640px) 58vw, 100vw"
-          className="object-cover object-[80%_20%]"
+    <div style={place(0)} className="shell-rise @container lg:col-span-8">
+      <section
+        aria-labelledby="welcome-title"
+        className="rounded-welcome bg-hero text-on-hero shadow-hero relative isolate flex h-full min-h-[40rem] flex-col justify-end overflow-hidden @xl:min-h-[30rem] @xl:justify-between"
+      >
+        <div aria-hidden="true" className="absolute inset-0 -z-30">
+          <Image
+            src="/images/hero-kenya.jpg"
+            alt=""
+            fill
+            quality={85}
+            sizes="(min-width: 1024px) 60vw, 100vw"
+            className="origin-right object-cover object-[97%_0%] @[26rem]:scale-[1.15] @xl:scale-100 @xl:object-[88%_20%]"
+          />
+        </div>
+        {/* A faint darkening over the whole photo, then a gradient that is strongest where the text is:
+            at the bottom on a narrow card, at the left on a wide one. No blur. */}
+        <div aria-hidden="true" className="bg-hero/20 absolute inset-0 -z-20" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,rgb(11_24_41/0.94)_38%,rgb(11_24_41/0.66)_54%,transparent_70%)] @xl:bg-[linear-gradient(to_right,rgb(11_24_41/0.95)_0%,rgb(11_24_41/0.88)_30%,rgb(11_24_41/0.5)_44%,transparent_58%)]"
         />
-      </div>
-      <div
-        aria-hidden="true"
-        className="welcome-shade absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,var(--color-hero)_30%,rgb(11_24_41/0.9)_48%,rgb(11_24_41/0.62)_62%,transparent_78%)]"
-      />
 
-      <div className="welcome-text flex flex-col items-start gap-4 px-5 pt-8 sm:px-8 lg:px-10">
-        <h1 id="welcome-title" className="welcome-title font-editorial text-welcome font-normal text-on-hero [overflow-wrap:anywhere]">
-          <span className="block">{greeting} </span>
-          <em className="block italic">{name}</em>
-        </h1>
-        <p className="max-w-[32ch] text-lead text-on-hero-soft">
-          {complete ? "Your profile is complete." : "A complete profile helps employers find you."}
-        </p>
-        <Link href="/seeker/profile" className={buttonClass("primary", "", "lg")}>
-          {complete ? "Edit profile" : "Complete your profile"}
-        </Link>
-      </div>
+        <div className="flex flex-col items-start gap-4 px-6 pt-8 @xl:max-w-[24rem] @xl:px-10 @xl:pt-10">
+          <h1
+            id="welcome-title"
+            className="font-editorial text-welcome text-on-hero @xl:text-welcome-lg font-normal [overflow-wrap:anywhere]"
+          >
+            <span className="block">{greeting} </span>
+            <em className="block italic">{name}</em>
+          </h1>
+          <p className="text-lead text-on-hero-soft max-w-[28ch]">
+            {complete
+              ? "Your profile is complete."
+              : "A complete profile helps employers find you."}
+          </p>
+          <Link href="/seeker/profile" className={buttonClass("primary", "", "lg")}>
+            {complete ? "Edit profile" : "Complete your profile"}
+          </Link>
+        </div>
 
-      <dl className="welcome-strip relative mt-8 grid grid-cols-3 divide-x divide-on-hero/15 bg-hero-raised">
-        {stats.map((stat) => (
-          <div key={stat.label} className="min-w-0 px-3 py-3 sm:px-6 sm:py-4">
-            <dt className="text-[0.75rem] font-semibold tracking-wider text-on-hero-soft uppercase">{stat.label}</dt>
-            <dd className="truncate font-bold">{stat.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+        <dl className="divide-on-hero/15 rounded-stat bg-hero/85 relative m-4 mt-8 grid grid-cols-3 divide-x py-4 @xl:m-7">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="flex min-w-0 flex-col-reverse items-center gap-1 px-2 text-center"
+            >
+              <dt className="text-on-hero-soft text-[0.75rem] font-semibold tracking-wider uppercase">
+                {stat.label}
+              </dt>
+              <dd className="font-editorial @xl:text-stat max-w-full truncate text-[1.25rem] leading-tight">
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+function CardTitle({
+  id,
+  tone,
+  icon,
+  children,
+}: {
+  id: string;
+  tone: TileTone;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <GlossTile tone={tone} squircle>
+        {icon}
+      </GlossTile>
+      <h2 id={id} className="text-headline min-w-0 font-bold">
+        {children}
+      </h2>
+    </div>
   );
 }
 
@@ -88,70 +131,83 @@ function ProfileCard({ profile, animate }: { profile: SeekerProfile; animate: bo
   const more = missing.length - shown.length;
 
   return (
-    <section aria-labelledby="profile-card-title" style={place(1)} className={`${card} flex flex-col gap-5`}>
-      <div className="flex items-center gap-3">
-        <GlossTile tone="blue" className="size-11">
-          <UserIcon />
-        </GlossTile>
-        <h2 id="profile-card-title" className="text-headline font-bold">
-          Your profile
-        </h2>
+    <section
+      aria-labelledby="profile-card-title"
+      style={place(1)}
+      className={`${card} flex flex-col gap-4`}
+    >
+      <CardTitle
+        id="profile-card-title"
+        tone="blue"
+        icon={<UserIcon width={22} height={22} strokeWidth={2} />}
+      >
+        Your profile
+      </CardTitle>
+
+      <div className="@container">
+        <div className="flex flex-col items-center gap-4 @[17rem]:flex-row @[17rem]:gap-5">
+          <ProgressRing
+            percent={profile.completeness}
+            done={doneCount(profile)}
+            total={PROFILE_ITEMS.length}
+            animate={animate}
+          />
+          {complete ? (
+            <p className="font-bold">Everything is in place</p>
+          ) : (
+            <div className="flex min-w-0 flex-col gap-2 self-stretch @[17rem]:self-auto">
+              <p className="text-small font-semibold">Still to add</p>
+              <ul className="text-ink-soft flex flex-col gap-1.5">
+                {shown.map((item) => (
+                  <li key={item.key} className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="border-line size-3.5 shrink-0 rounded-full border-2"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </li>
+                ))}
+              </ul>
+              {more > 0 ? <p className="text-small text-ink-soft">and {more} more</p> : null}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-2">
-        <ProgressRing percent={profile.completeness} animate={animate} />
-        <p className="text-small text-ink-soft">
-          {doneCount(profile)} of {PROFILE_ITEMS.length} done
-        </p>
-      </div>
-
-      {complete ? (
-        <>
-          <p className="text-center font-bold">Everything is in place</p>
-          <Link href="/seeker/profile" className={buttonClass("quiet", "w-full")}>
-            Edit profile
-          </Link>
-        </>
-      ) : (
-        <>
-          <div className="flex flex-col gap-2">
-            <p className="text-small font-semibold">Still to add</p>
-            <ul className="flex flex-col gap-1 text-ink-soft">
-              {shown.map((item) => (
-                <li key={item.key} className="flex items-center gap-2">
-                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-line" />
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-            {more > 0 ? <p className="text-small text-ink-soft">and {more} more</p> : null}
-          </div>
-          <Link href="/seeker/profile" className={buttonClass("primary", "w-full")}>
-            Add details
-          </Link>
-        </>
-      )}
+      <Link href="/seeker/profile" className={pill}>
+        {complete ? "Edit profile" : "Add details"}
+      </Link>
     </section>
   );
 }
 
 function CvStatusCard({ profile }: { profile: SeekerProfile }) {
   return (
-    <section aria-labelledby="cv-card-title" style={place(2)} className={`${card} flex flex-col gap-4`}>
-      <div className="flex items-center gap-3">
-        <GlossTile tone="teal" className="size-11">
-          <FileIcon />
-        </GlossTile>
-        <div className="min-w-0">
-          <h2 id="cv-card-title" className="text-headline font-bold">
-            Your CV
-          </h2>
-          <p className="text-ink-soft">{profile.cv ? `Uploaded, ${formatSize(profile.cv.size)}` : "No CV yet"}</p>
-        </div>
+    <section
+      aria-labelledby="cv-card-title"
+      style={place(2)}
+      className={`${card} flex flex-col gap-3`}
+    >
+      <CardTitle
+        id="cv-card-title"
+        tone="teal"
+        icon={<FileIcon width={22} height={22} strokeWidth={2} />}
+      >
+        Your CV
+      </CardTitle>
+      <p className="text-ink-soft">
+        {profile.cv ? `Uploaded, ${formatSize(profile.cv.size)}` : "No CV yet"}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/seeker/profile#cv" className={pill}>
+          {profile.cv ? "View" : "Add your CV"}
+        </Link>
+        {profile.cv ? (
+          <Link href="/seeker/profile#cv" className={buttonClass("quiet")}>
+            Replace
+          </Link>
+        ) : null}
       </div>
-      <Link href="/seeker/profile#cv" className={buttonClass("quiet", "w-full")}>
-        {profile.cv ? "Manage CV" : "Add your CV"}
-      </Link>
     </section>
   );
 }
@@ -171,12 +227,18 @@ function SoonCard({
 }) {
   const id = `soon-${i}`;
   return (
-    <section aria-labelledby={id} style={place(i)} className={`${card} flex flex-col gap-4 lg:col-span-4`}>
+    <section
+      aria-labelledby={id}
+      style={place(i)}
+      className={`${card} flex flex-col gap-4 lg:col-span-4`}
+    >
       <div className="flex items-center justify-between gap-3">
-        <GlossTile tone={tone} className="size-11">
+        <GlossTile tone={tone} squircle>
           {icon}
         </GlossTile>
-        <span className="rounded-pill bg-accent-tint px-3 py-1 text-small font-semibold text-accent-strong">Soon</span>
+        <span className="rounded-pill bg-accent-tint text-small text-accent-strong px-3 py-1 font-semibold">
+          Soon
+        </span>
       </div>
       <div className="flex flex-col gap-1">
         <h2 id={id} className="text-headline font-bold">
@@ -189,14 +251,17 @@ function SoonCard({
 }
 
 function HomeSkeleton() {
-  const block = "shell-skeleton rounded-card bg-hairline";
+  const block = "shell-skeleton rounded-card-lg bg-hairline";
   return (
-    <div role="status" aria-label="Loading your home" className="grid gap-5 lg:grid-cols-12">
+    <div role="status" aria-label="Loading your home" className="grid gap-6 lg:grid-cols-12">
       <span className="sr-only">Loading your home…</span>
-      <div aria-hidden="true" className="shell-skeleton min-h-[34rem] rounded-shell bg-hairline sm:min-h-[28rem] lg:col-span-8 lg:min-h-[32rem]" />
-      <div aria-hidden="true" className="flex flex-col gap-5 lg:col-span-4">
-        <div className={`${block} h-80`} />
-        <div className={`${block} h-36`} />
+      <div
+        aria-hidden="true"
+        className="shell-skeleton rounded-welcome bg-hairline min-h-[44rem] sm:min-h-[30rem] lg:col-span-8"
+      />
+      <div aria-hidden="true" className="flex flex-col gap-6 lg:col-span-4">
+        <div className={`${block} h-72`} />
+        <div className={`${block} h-44`} />
       </div>
       {[0, 1, 2].map((n) => (
         <div key={n} aria-hidden="true" className={`${block} h-40 lg:col-span-4`} />
@@ -220,7 +285,7 @@ export function SeekerHome() {
   if (profile.isPending) return <HomeSkeleton />;
   if (profile.isError) {
     return (
-      <Card role="alert" className="flex max-w-narrow flex-col gap-4">
+      <Card role="alert" className="max-w-narrow flex flex-col gap-4">
         <h1 className="text-headline font-semibold">We couldn’t load your home</h1>
         <p className="text-ink-soft">Check your connection, then try again.</p>
         <Button onClick={() => void profile.refetch()}>Retry</Button>
@@ -230,15 +295,33 @@ export function SeekerHome() {
 
   const data = profile.data;
   return (
-    <div className={`${intro ? "shell-intro " : ""}grid gap-5 lg:grid-cols-12`}>
+    <div className={`${intro ? "shell-intro " : ""}grid gap-6 lg:grid-cols-12`}>
       <WelcomeCard user={user} profile={data} />
-      <div className="flex flex-col gap-5 lg:col-span-4">
+      <div className="flex flex-col gap-6 lg:col-span-4">
         <ProfileCard profile={data} animate={intro} />
         <CvStatusCard profile={data} />
       </div>
-      <SoonCard i={3} tone="blue" icon={<BriefcaseIcon />} title="Jobs for you" text="Open jobs will show here once employers post them." />
-      <SoonCard i={4} tone="amber" icon={<ClipboardIcon />} title="Applications" text="The jobs you apply for will show here." />
-      <SoonCard i={5} tone="green" icon={<CapIcon />} title="Short courses" text="Short courses are coming soon." />
+      <SoonCard
+        i={3}
+        tone="amber"
+        icon={<BriefcaseIcon width={22} height={22} strokeWidth={2} />}
+        title="Jobs for you"
+        text="Open jobs will show here once employers post them."
+      />
+      <SoonCard
+        i={4}
+        tone="green"
+        icon={<ClipboardIcon width={22} height={22} strokeWidth={2} />}
+        title="Applications"
+        text="The jobs you apply for will show here."
+      />
+      <SoonCard
+        i={5}
+        tone="violet"
+        icon={<CapIcon width={22} height={22} strokeWidth={2} />}
+        title="Short courses"
+        text="Short courses are coming soon."
+      />
     </div>
   );
 }

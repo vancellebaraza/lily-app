@@ -166,7 +166,9 @@ transition approach are in `apps/web/DESIGN.md`.
 
 ### Sidebar polish tokens (slice 3f)
 
-New only: `--color-tile-dark-from/to`, `--radius-squircle`, `--radius-nav`, `--shadow-tile-dark`, `--shadow-tile-glow`, `--shadow-round`, `--spacing-rail`, `--motion-collapse`, `--motion-pill`, `--motion-sidebar-in`. The shell's own `--container-shell` is now 1400px.
+Seeker home polish (item 2) adds: `--color-card-warm`, `--color-card-edge`, `--shadow-card-soft`, `--radius-card-lg`, `--radius-welcome`, `--radius-stat`, `--radius-squircle-lg`, `--color-tile-violet-from/to`, `--shadow-tile-blue/amber/green/teal/violet`, `--text-stat`; `--text-welcome` and `--text-welcome-lg` are now 40px and 72px.
+
+Sidebar (item 1) adds: `--color-tile-dark-from/to`, `--radius-squircle`, `--radius-nav`, `--shadow-tile-dark`, `--shadow-tile-glow`, `--shadow-round`, `--spacing-rail`, `--motion-collapse`, `--motion-pill`, `--motion-sidebar-in`. The shell's own `--container-shell` is now 1400px.
 
 ### Signed-in shell tokens (slice 3e)
 
@@ -464,6 +466,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 3: resend-verification, reset clears lockout, CV upload with R2 (pushed, 147 tests, R2 not yet tried for real)
 - [x] Slice 3d: landing hero card follows the window width (14px inset, 90rem content column); login and signup redesigned as a photo panel plus form panel, photo kept mounted between the two
 - [x] Slice 3e: signed-in app shell for every role (floating dark sidebar, top bar with Messages and Notifications panels, phone tab bar, amber verify strip)
+- [x] Slice 3f item 2: seeker home polish
 - [x] Slice 3f item 1: sidebar and top bar polish with a collapsible rail
 - [x] Slice 3e item 2: seeker home (welcome card, profile ring and missing list, CV card, Soon cards)
 - [ ] Slice 4: employer profile, admin approval queue, jobs (employer posts, public board, seeker apply)
@@ -503,6 +506,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
 - Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 3f item 2: seeker home polish (full-photo welcome card with a floating stat strip, ring and list profile card, CV card with pill actions, warm card surface, coloured glossy tiles). Details in `apps/web/DESIGN.md`.
 - Frontend slice 3f item 1: sidebar and top bar polish (glossy squircle tiles, one sliding active pill, COMING SOON group, icon-only Log out, collapsible icon rail remembered in one boolean, 1400px content width). Details in `apps/web/DESIGN.md`.
 - Frontend slice 3e item 1: signed-in app shell (dark floating sidebar, cream page area, top bar with empty Messages and Notifications panels, phone top bar and tab bar, restyled verify-email strip). Commit hashes in `apps/web/PROGRESS.md`.
 - Frontend slice 3d: hero card with a 14px inset at every width from 1280px (content in a 90rem column) and the login and signup redesign (rounded photo panel plus white form panel, serif heading, photo persists between the two forms). LCP is the photo, CLS 0. Commit hashes in `apps/web/PROGRESS.md`.

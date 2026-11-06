@@ -223,54 +223,6 @@
   }
 }
 
-/* The welcome card has two layouts. Narrow and tall (phones, and 1024 to 1439px where it shares a
-   row with the profile cards): the photo fills the card and a gradient rises from the bottom, text
-   at the bottom (set by the classes in SeekerHome). Wide (640 to 1023px, and 1440px up): the photo is
-   the right 60% of the card and fades into the navy on its left, the text sits on the navy side. */
-@media (min-width: 40rem) and (max-width: 63.99rem), (min-width: 90rem) {
-  .welcome-card {
-    min-height: 22.5rem;
-    justify-content: space-between;
-  }
-
-  .welcome-photo {
-    left: auto;
-    width: 60%;
-    mask-image: linear-gradient(to right, transparent 0, #000 28%);
-  }
-
-  .welcome-photo img {
-    object-position: right;
-  }
-
-  .welcome-shade {
-    background-image: linear-gradient(
-      to right,
-      rgb(11 24 41 / 0.94) 0%,
-      rgb(11 24 41 / 0.85) 36%,
-      rgb(11 24 41 / 0.4) 46%,
-      transparent 56%
-    );
-  }
-
-  .welcome-text {
-    max-width: 24rem;
-    padding-top: 3rem;
-  }
-
-  .welcome-strip {
-    margin-top: 1.5rem;
-  }
-}
-
-/* The heading is 36px on a phone and 56px from 640px. */
-@media (min-width: 40rem) {
-  .welcome-title {
-    font-size: var(--text-welcome-lg);
-    line-height: 1.02;
-  }
-}
-
 /* The fade of a loading skeleton. Opacity only. */
 @keyframes shell-pulse {
   50% {

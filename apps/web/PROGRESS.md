@@ -362,3 +362,12 @@ Glossy squircle nav tiles and the lighter-navy active pill, a monogram header wi
 - **Housekeeping:** commit `7773a50` does not touch `tsconfig.json` in git; the repo already has `eol=lf` and only the working copy flips to CRLF when Next builds, so there was nothing to restore.
 - **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
 - **Not checked:** a real phone, live mode, a screen reader.
+
+### Item 2 — Seeker home polish (done)
+
+The welcome card is a full-photo card (container-query layouts, a left or bottom gradient, a floating navy stat strip with serif values), the profile card has a 130px gradient ring with the list beside it and a dark pill, the CV card has pill actions ("Add your CV", or "View" and "Replace"), and every card tile is a glossy squircle with a soft coloured shadow on a new warm card surface. Details, tokens, contrast numbers and the per-skill table: `DESIGN.md`, "Seeker home polish".
+
+- **Tests:** `SeekerHome.test.tsx` follows the new ring text and CV links; `e2e/seeker-home.spec.ts` measures text contrast over the photo at 360, 390, 768, 1024 and 1440 (now including the stat strip) and checks 44px targets.
+- **Found while testing:** the narrow gradient gave 4.52:1 behind "Welcome," at 360px, too close to the limit, so it was strengthened (5.92). Running Prettier over a file with `${...}grid` class strings removed a space and silently dropped the grid; fixed and noted so it is not repeated.
+- **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
+- **Not checked:** a real phone, live mode, a screen reader.

@@ -184,12 +184,30 @@
   --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(61 142 255 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
   --shadow-round: 0 1px 2px rgb(11 24 41 / 0.06), 0 6px 16px rgb(11 24 41 / 0.1); /* the round top bar buttons */
 
-  /* The welcome heading on the seeker home: 36px on a phone, 56px from 1024px. */
-  --text-welcome: 2.25rem;
+  /* Seeker home cards: a very slightly warm white, a hairline, a very soft shadow, 28px radius. */
+  --color-card-warm: #fffdf9;
+  --color-card-edge: #ece6da; /* the card hairline, warm */
+  --shadow-card-soft: 0 1px 2px rgb(11 24 41 / 0.04), 0 10px 28px -6px rgb(11 24 41 / 0.08);
+  --radius-card-lg: 1.75rem; /* 28px */
+  --radius-welcome: 2.25rem; /* 36px, the welcome card */
+  --radius-stat: 1.5rem; /* 24px, the floating stat strip */
+  --radius-squircle-lg: 1rem; /* 16px, card icon tiles */
+  --color-tile-violet-from: #b99bff;
+  --color-tile-violet-to: #6a3fd0;
+  --shadow-tile-blue: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(30 100 220 / 0.5);
+  --shadow-tile-amber: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(214 110 0 / 0.5);
+  --shadow-tile-green: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(11 130 90 / 0.5);
+  --shadow-tile-teal: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(10 124 134 / 0.5);
+  --shadow-tile-violet: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(106 63 208 / 0.5);
+
+  /* The welcome heading on the seeker home: 40px on a phone, 72px on a wide card. */
+  --text-stat: 1.875rem; /* the stat values, in the serif */
+  --text-stat--line-height: 1.1;
+  --text-welcome: 2.5rem;
   --text-welcome--line-height: 1.04;
   --text-welcome--letter-spacing: -0.02em;
-  --text-welcome-lg: 3.5rem;
-  --text-welcome-lg--line-height: 1.02;
+  --text-welcome-lg: 4.5rem;
+  --text-welcome-lg--line-height: 1;
   --text-welcome-lg--letter-spacing: -0.02em;
 }
 

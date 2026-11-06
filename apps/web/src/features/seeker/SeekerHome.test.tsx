@@ -119,7 +119,8 @@ describe("home cards", () => {
     show({ ...blank, headline: "Electrician", completeness: 10 });
     const card = screen.getByRole("region", { name: "Your profile" });
     expect(within(card).getByRole("meter", { name: "Profile completeness" })).toHaveAttribute("aria-valuenow", "10");
-    expect(within(card).getByText("1 of 8 done")).toBeInTheDocument();
+    expect(within(card).getByRole("meter")).toHaveAccessibleName("Profile completeness");
+    expect(within(card).getByRole("meter")).toHaveTextContent("1of 8");
     expect(within(card).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Summary",
       "Location",
@@ -133,15 +134,16 @@ describe("home cards", () => {
     show(complete);
     const card = screen.getByRole("region", { name: "Your profile" });
     expect(within(card).getByText("Everything is in place")).toBeInTheDocument();
-    expect(within(card).getByText("8 of 8 done")).toBeInTheDocument();
+    expect(within(card).getByRole("meter")).toHaveTextContent("8of 8");
     expect(within(card).queryByText("Still to add")).not.toBeInTheDocument();
   });
 
-  it("Your CV shows the size and links to the CV card", () => {
+  it("Your CV shows the size, a View pill and a quiet Replace", () => {
     show(complete);
     const card = screen.getByRole("region", { name: "Your CV" });
     expect(within(card).getByText("Uploaded, 220 KB")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Manage CV" })).toHaveAttribute("href", "/seeker/profile#cv");
+    expect(within(card).getByRole("link", { name: "View" })).toHaveAttribute("href", "/seeker/profile#cv");
+    expect(within(card).getByRole("link", { name: "Replace" })).toHaveAttribute("href", "/seeker/profile#cv");
   });
 
   it("Your CV with no CV says so", () => {

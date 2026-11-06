@@ -417,3 +417,29 @@ Replaces the sidebar details in "Signed-in app shell" above where they differ. P
 | `break-ui` | Long names (70 letters, emoji, Chinese) and long role names truncate with a tooltip in both states; one-letter names keep an initial. |
 | `mobile-native` | Nothing changes below 1024px; the round button style carries over at 44px. |
 | `review-animations` | No `ease-in`, no `scale(0)`, reduced motion removes every sidebar animation, tooltips are never the only name. |
+
+## Seeker home polish (slice 3f, item 2)
+
+Replaces the welcome card, profile card, CV card and surface details in "Seeker home" above where they differ.
+
+- **Welcome card:** the photo fills the whole card (`object-cover`), under a faint overall darkening (`bg-hero/20`) and a navy gradient that is strongest where the text is. Radius 36px (`--radius-welcome`). The card reads its **own width** (a container query), not the window's:
+  - Narrow card (a phone, or 1024 to about 1279px with the sidebar open): the text sits at the bottom, the gradient rises from the bottom, the photo is anchored right (`97% 0`) so the two people in front show whole; between 416 and 575px wide it is scaled 1.15 from the right so the sliver of a third person at the left edge is gone.
+  - Wide card (576px and up, and 1440px with the sidebar open): the text sits at the top left, the gradient is strongest at the left, the faces are on the right, and the stat strip floats at the bottom.
+  - Heading 40px at 360, 72px on a wide card, "Welcome," then the first name in italic, one uniform white. The strip floats inside the card (28px margin, 16px on a phone), radius 24px (`--radius-stat`), solid navy at 85 percent (`bg-hero/85`, no blur), thin dividers, centred stats: value in the serif (30px, 20px on a phone), small label beneath.
+- **Your profile:** a 48px glossy squircle tile (16px radius) and the title; below, the ring on the left (130px, 14px stroke, rounded ends, accent gradient, light tint track; inside, the number of items done in the serif with "of 8" beneath) and "Still to add" on the right with hollow circle bullets and "and N more". When the card is narrow (a container query at 272px) the list drops under the ring. The action is an auto-width dark navy pill ("Add details"). The ring is still a `role="meter"` on the API's `completeness`.
+- **Your CV:** tile and title, the status line under, then an auto-width pill ("Add your CV", or "View" with a quiet "Replace" once uploaded).
+- **Tiles:** every card tile (these two and the three Soon cards) is the same glossy squircle with a soft shadow in its own colour: blue (profile), teal (CV), amber (jobs), green (applications), violet (courses). `GlossTile` takes `squircle` for this size.
+- **Surfaces (new tokens):** `--color-card-warm` (a very slightly warm white), `--color-card-edge` (warm hairline), `--shadow-card-soft`, `--radius-card-lg` (28px). Grid gap 24px. The 2px hover lift is kept.
+- **Other new tokens:** `--radius-welcome`, `--radius-stat`, `--radius-squircle-lg`, `--color-tile-violet-from/to`, `--shadow-tile-blue/amber/green/teal/violet`, `--text-stat`. `--text-welcome` is now 40px and `--text-welcome-lg` 72px (both are shell tokens from slice 3e).
+- **Contrast** (worst pixel behind each line of text over the photo, measured by `e2e/seeker-home.spec.ts`, minimum 4.5:1): the heading's first line, the weakest, is 5.92 at 360px, 6.00 at 390px, 10.99 at 768px, 7.25 at 1024px and 9.34 at 1440px; the support line is 8.0, 8.0, 6.67, 9.25 and 7.62; the strip text is 10.4 or better everywhere.
+- **Faces:** checked by eye at 360, 390, 768, 1024 and 1440: no face is cut or sits behind text. At 1440 with the sidebar open the right-hand woman touches the card edge.
+
+| Skill | What it changed on the home |
+| --- | --- |
+| `apple-design` | One strong surface; warm, quiet cards with a hairline and a very soft shadow; one clear action per card as a pill. |
+| `emil-design-eng` | The pill presses at 0.97, its colour fades on hover, hover lift kept for pointer devices only. |
+| `animate` | The rise and the ring draw are unchanged (once per load); nothing new moves. |
+| `animation-performance` | No new animation; the photo is a static image under static gradients, no blur anywhere. |
+| `break-ui` | The 72px heading wraps a long first name (overflow-wrap) and the stat values truncate; the profile card changes layout by its own width. |
+| `mobile-native` | 44px pills, a 16px strip margin and smaller values on a phone, text kept clear of faces at 360 and 390. |
+| `review-animations` | Reduced motion still removes the rise and the ring draw. |

@@ -23,7 +23,7 @@ test("the home shows the welcome card, the profile, the CV and three Soon cards"
 
 test("Manage CV opens the profile with the CV card focused, and the profile goes back home", async ({ page }) => {
   await login(page);
-  await page.getByRole("region", { name: "Your CV" }).getByRole("link").click();
+  await page.getByRole("region", { name: "Your CV" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/\/seeker\/profile#cv$/);
   await expect(page.locator("#cv")).toBeVisible();
   await expect(page.locator("#cv").getByRole("heading")).toBeFocused();
@@ -48,17 +48,17 @@ test("every button and link on the home is at least 44px tall", async ({ page })
 });
 
 test.setTimeout(60_000);
-for (const width of [360, 768, 1024, 1440]) {
+for (const width of [360, 390, 768, 1024, 1440]) {
   test(`text on the welcome photo keeps 4.5:1 at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
-    const card = page.locator(".welcome-card");
+    const card = page.locator("section[aria-labelledby=welcome-title]");
     await card.scrollIntoViewIfNeeded();
 
     // Hide the text, photograph each text box, and read the lightest pixel behind it.
     const boxes = await card.evaluate((el) => {
       const out: { x: number; y: number; w: number; h: number; color: string; name: string }[] = [];
-      for (const t of el.querySelectorAll<HTMLElement>("h1 span, h1 em, p")) {
+      for (const t of el.querySelectorAll<HTMLElement>("h1 span, h1 em, p, dt, dd")) {
         const r = t.getBoundingClientRect();
         // Measure the text itself, not the full line box of a block that is wider than its words.
         const range = document.createRange();
@@ -68,7 +68,7 @@ for (const width of [360, 768, 1024, 1440]) {
       }
       return out;
     });
-    await page.addStyleTag({ content: ".welcome-card :is(h1,p,em,span,dd,dt){color:transparent!important}" });
+    await page.addStyleTag({ content: "section[aria-labelledby=welcome-title] :is(h1,p,em,span,dd,dt){color:transparent!important}" });
     const shot = await page.screenshot({ fullPage: true });
     const base64 = shot.toString("base64");
     const results = await page.evaluate(
