@@ -143,4 +143,14 @@ describe("top bar buttons", () => {
     expect(container.querySelectorAll(".hi-dot")).toHaveLength(3);
     expect(container.querySelectorAll(".hi-bell")).toHaveLength(1);
   });
+
+  it("panels have a decorative illustration, a header icon tile, and no controls", async () => {
+    bar("seeker");
+    await userEvent.click(screen.getByRole("button", { name: "Messages" }));
+    const dialog = screen.getByRole("dialog", { name: "Messages" });
+    expect(dialog.querySelectorAll("svg[aria-hidden=true]").length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/mark all/i)).not.toBeInTheDocument();
+  });
 });

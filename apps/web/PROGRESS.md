@@ -403,3 +403,11 @@ Messages and Notifications are 48px domed warm-white buttons with a layered shad
 - **Found while testing:** the first badge gradient gave 3.4:1 for white text at its lightest; it is now 4.9. A Playwright context created inside a test inherits the Pixel 5 touch setting, so `hover: hover` was false until the context used a desktop device.
 - **Left alone:** landing, login, signup, page content, routes, API code, existing tokens, copy.
 - **Not checked:** a real phone, a screen reader.
+
+### Item 2 — The panels (done)
+
+Both panels are warm-white 24px cards with a nub toward the button on desktop, a bold title with a matching tinted icon tile, and a composed 96px illustration in the empty state (bell with rings and sparkles; two chat bubbles). Open and close behaviour and copy are unchanged. Phones keep the full-width panel under the top bar, now capped at 70dvh with safe-area offsets. Details and the per-skill table: `DESIGN.md`, "Messages and Notifications panels".
+
+- **Tests:** `HeaderButtons.test.tsx` (illustration and header tile are decorative, no controls in an empty panel), `e2e/header-buttons.spec.ts` (panel stays on screen and under 70dvh on phones), and the existing `shell.spec.ts` axe scans with each panel open at 360 and 1440 for seeker, employer and admin.
+- **Left alone:** landing, login, signup, page content, routes, API code, existing tokens, copy.
+- **Not checked:** a real phone, a screen reader.

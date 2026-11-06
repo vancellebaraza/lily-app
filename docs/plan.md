@@ -515,6 +515,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
 - Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 4b item 2: Messages and Notifications panels (warm card, nub, header tile, composed empty-state illustrations). Details in `apps/web/DESIGN.md`.
 - Frontend slice 4b item 1: Messages and Notifications buttons (domed face, two-tone icons, one-shot hover motion, accent open state, count badge component with no data yet). Details in `apps/web/DESIGN.md`.
 - Frontend slice 4a item 2: employer home (welcome card, company ring, next step, three Soon cards) and the waiting screen in the new look. Details in `apps/web/DESIGN.md`.
 - Frontend slice 4a item 1: employer company profile at `/employer/company` (GET and PUT `/employers/me`, six fields counted for the progress, pending employers may open it, phone tab bar for employers). Details in `apps/web/DESIGN.md`.

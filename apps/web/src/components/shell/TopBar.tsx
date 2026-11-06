@@ -18,8 +18,8 @@ const roundButton =
 
 /** Phones: a panel under the bar, full width. Desktop: a popover under its button that grows from it. */
 const panelClass =
-  "panel-pop z-40 origin-top-right rounded-[1.25rem] bg-surface shadow-popover outline-none " +
-  "max-lg:fixed max-lg:inset-x-3 max-lg:top-[calc(env(safe-area-inset-top)+var(--shell-topbar)+0.5rem)] max-lg:max-h-[70dvh] max-lg:overflow-y-auto " +
+  "panel-pop z-40 origin-top-right rounded-[1.5rem] border border-card-edge bg-card-warm shadow-popover outline-none " +
+  "max-lg:fixed max-lg:right-[max(0.75rem,env(safe-area-inset-right))] max-lg:left-[max(0.75rem,env(safe-area-inset-left))] max-lg:top-[calc(env(safe-area-inset-top)+var(--shell-topbar)+0.5rem)] max-lg:max-h-[70dvh] max-lg:overflow-y-auto " +
   "lg:absolute lg:top-full lg:right-0 lg:mt-3 lg:w-[22.5rem]";
 
 /**
@@ -108,6 +108,10 @@ export function TopBar({
         </button>
         {isOpen ? (
           <div ref={panel} id={`panel-${which}`} role="dialog" aria-label={label} tabIndex={-1} className={panelClass}>
+            <span
+              aria-hidden="true"
+              className="absolute -top-1.5 right-[1.125rem] hidden size-3 rotate-45 rounded-tl-[3px] border-t border-l border-card-edge bg-card-warm lg:block"
+            />
             {content}
           </div>
         ) : null}

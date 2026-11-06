@@ -512,3 +512,22 @@ The Messages and Notifications buttons in the signed-in shell (desktop top bar a
 | `review-animations` | Reduced motion drops the swing, bounce, pop and the lift and press scale. |
 | `break-ui` | Badge at 0, 1, 9, 10, 100, 1000, negative, fractional, NaN and a string. |
 | `mobile-native` | 48px targets, 360px checked, nothing depends on hover. |
+
+## Messages and Notifications panels (slice 4b, item 2)
+
+- **Surface:** warm-white card (`bg-card-warm`), card-edge hairline, 24px radius, the existing large soft shadow (`--shadow-popover`). On desktop a small rotated square nub points at the button (hidden on phones, where the panel is full width).
+- **Behaviour unchanged:** it grows from its button (`panel-pop`, 160ms, enter only), Escape and an outside click close it, focus returns to the button, one panel is open at a time, a route change closes it, the copy is as before.
+- **Header row:** the title in bold on the left, a small tinted round tile with the matching two-tone icon on the right (blue for Messages, amber for Notifications). No controls: nothing like "mark all read" until there is data.
+- **Empty state:** a 96px composed SVG (`PanelArt.tsx`), `aria-hidden`, no text, same two-tone style over a soft gradient glow. Notifications: a bell with two soft rings and three sparkles. Messages: two overlapping chat bubbles and two sparkles. It does not move; it arrives with the panel's grow.
+- **Phones:** full width under the top bar, `max-height: 70dvh` with its own scroll, side offsets `max(0.75rem, env(safe-area-inset-*))`.
+
+| Skill | What it changed |
+| --- | --- |
+| `find-animation-opportunities` | Not animated: the illustrations (no floating bell, no twinkling sparkles), the list items, the close. The existing grow is the only motion. |
+| `apple-design` | A warm card with a nub that ties the panel to its button; a quiet header with a matching tile. |
+| `emil-design-eng` | Origin stays at the button (top right); close is instant so nothing blocks. |
+| `animate` | No extra entrance for the art or header. |
+| `animation-performance` | The panel animates transform and opacity only. |
+| `review-animations` | Reduced motion removes the grow, as before. |
+| `break-ui` | A long title or item text wraps (`overflow-wrap:anywhere`) and the panel scrolls inside 70dvh on phones. |
+| `mobile-native` | Safe-area offsets, 70dvh cap, no sideways scroll at 360. |
