@@ -114,3 +114,26 @@ export const FIELD_LIMITS = {
   school: 200,
   qualification: 200,
 } as const;
+
+/**
+ * The employer's company profile: six strings, all "" for a new employer. PUT replaces the whole
+ * thing. It has no completeness number: the app counts the filled fields itself.
+ */
+export type CompanyProfile = {
+  company_name: string;
+  industry: string;
+  size: string;
+  location: string;
+  website: string;
+  description: string;
+};
+
+/** Text limits for the company profile, from the API contract. */
+export const COMPANY_LIMITS = {
+  company_name: 200,
+  industry: 100,
+  size: 50,
+  location: 100,
+  website: 300,
+  description: 5000,
+} as const;

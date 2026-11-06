@@ -30,7 +30,7 @@ describe("nav config", () => {
     expect(NAV.employer.map((i) => i.label)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
     expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile"]);
-    expect(realItems("employer").map((i) => i.href)).toEqual(["/employer"]);
+    expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company"]);
     expect(realItems("admin").map((i) => i.href)).toEqual(["/admin"]);
   });
 
@@ -40,6 +40,8 @@ describe("nav config", () => {
     expect(isActive(home, "/seeker/profile")).toBe(false);
     expect(isActive(profile, "/seeker/profile")).toBe(true);
     expect(isActive(NAV.employer[0], "/pending-approval")).toBe(true);
+    expect(isActive(NAV.employer[1], "/employer/company")).toBe(true);
+    expect(isActive(NAV.employer[0], "/employer/company")).toBe(false);
     expect(isActive(NAV.seeker[2], "/seeker")).toBe(false);
   });
 
@@ -48,6 +50,7 @@ describe("nav config", () => {
     expect(titleFor("seeker", "/seeker/profile")).toBe("My profile");
     expect(titleFor("admin", "/admin")).toBe("Home");
     expect(titleFor("employer", "/pending-approval")).toBe("Home");
+    expect(titleFor("employer", "/employer/company")).toBe("Company profile");
   });
 });
 
@@ -144,11 +147,11 @@ describe("Sidebar", () => {
 });
 
 describe("TabBar", () => {
-  it("lists only the real places of a seeker, and is absent for roles with one place", () => {
+  it("lists only the real places of a seeker and of an employer, and is absent for roles with one place", () => {
     const { container, rerender } = render(<TabBar role="seeker" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile"]);
     rerender(<TabBar role="employer" />);
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile"]);
     rerender(<TabBar role="admin" />);
     expect(container).toBeEmptyDOMElement();
   });

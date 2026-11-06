@@ -83,3 +83,15 @@ Questions for the backend owner. Nothing was built that needs an answer.
    contract would need a field (for example `remember: boolean`) and a rule for how long it lasts.
 2. **"Continue with Google" (question).** The reference also has a Google button. There is no OAuth
    route in the contract and none was built.
+
+## Slice 4a: employer company profile, checked against `docs/api-contract.md`
+
+Read from `origin/backend`. The contract is clear for `GET` and `PUT /api/employers/me`. Where it differs from the slice brief:
+
+1. **Who may edit.** The contract says any approval status may read and save the company profile, rejected included. The brief keeps rejected employers on the pending page. The app follows the brief for the screen (a rejected employer is sent to `/pending-approval`, which still shows the existing message) while the mock, like the backend, would answer them. Nothing needs changing in the contract; it is a product choice worth confirming.
+2. **No completeness number.** Seekers get `completeness` from the server; `company_profile` has only the six strings. The app counts filled fields itself (all six, equally) for the ring and the strip. If the backend later adds a score, the app should show that number instead.
+3. **`website` limit.** 300 characters with an `http(s)://` host. The contract's error message is used word for word in the form and the mock.
+4. **`size` is free text** (up to 50 characters, for example `11-50`), so the form has a text field, not a list.
+5. **Unknown fields give 422.** The app sends exactly the six keys.
+
+Nothing else open.

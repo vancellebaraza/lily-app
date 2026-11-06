@@ -371,3 +371,15 @@ The welcome card is a full-photo card (container-query layouts, a left or bottom
 - **Found while testing:** the narrow gradient gave 4.52:1 behind "Welcome," at 360px, too close to the limit, so it was strengthened (5.92). Running Prettier over a file with `${...}grid` class strings removed a space and silently dropped the grid; fixed and noted so it is not repeated.
 - **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
 - **Not checked:** a real phone, live mode, a screen reader.
+
+## Slice 4a — Employer company profile and employer home
+
+### Item 1 — Company profile (done)
+
+`/employer/company`: typed `getCompanyProfile` and `saveCompanyProfile` in `lib/api`, a feature folder `features/employer` (zod schema, helper for filled and missing fields, query hook, page, editor), and a mock `/employers/me` that keeps the profile in browser storage and follows the contract (validation, error shapes, 403 for other roles, any approval status). `employer@lily.test` starts with only the company name; new mock employers start empty. The live bundle has no mock code (`check:live-bundle`).
+
+- **Fields that count for the progress:** all six of the contract's fields (company name, industry, company size, location, website, about the company), each the same.
+- **Access:** approved employers open everything; pending employers open the company profile only; rejected employers stay on the waiting screen. `employerRedirect` in `routes.ts` decides; the guard uses it.
+- **Nav:** employer is Home, Company profile, then Jobs and Find talent as COMING SOON; the phone tab bar now shows for employers.
+- **Tests:** `company.test.ts` (helper and schema), `employer.test.ts` (client and mock against the contract), `guards.test.tsx` (access matrix), `CompanyPage.test.tsx` (states, save, errors, break-ui text), `shell.test.tsx` updated, and `e2e/employer.spec.ts` (fill, progress, reload, signup then pending then company profile, rejected, bad website, leave warning, 360 save bar, axe at 360 and 1440 in both sidebar states).
+- **Left alone:** landing, login, signup, seeker screens, backend, existing tokens and copy.

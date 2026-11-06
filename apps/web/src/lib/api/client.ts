@@ -7,6 +7,7 @@ import type {
   ErrorCode,
   LoginInput,
   SeekerProfile,
+  CompanyProfile,
   SeekerProfileInput,
   SignupInput,
   StatusResponse,
@@ -115,6 +116,10 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
         token,
         new_password: newPassword,
       }),
+    /** Any employer, whatever the approval status, can read and fill in their own company profile. */
+    getCompanyProfile: () => request<CompanyProfile>("GET", "/employers/me"),
+    /** Replaces the whole profile. */
+    saveCompanyProfile: (profile: CompanyProfile) => request<CompanyProfile>("PUT", "/employers/me", profile),
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

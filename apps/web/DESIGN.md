@@ -443,3 +443,24 @@ Replaces the welcome card, profile card, CV card and surface details in "Seeker 
 | `break-ui` | The 72px heading wraps a long first name (overflow-wrap) and the stat values truncate; the profile card changes layout by its own width. |
 | `mobile-native` | 44px pills, a 16px strip margin and smaller values on a phone, text kept clear of faces at 360 and 390. |
 | `review-animations` | Reduced motion still removes the rise and the ring draw. |
+
+## Employer company profile (slice 4a, item 1)
+
+`/employer/company`, built in `features/employer/`. It follows the seeker profile: page title in the top bar ("Company profile"), one `h1`, warm white cards (`--color-card-warm`, hairline, soft shadow, 28px radius), one form that loads with GET and saves with PUT, a sticky save bar that sits above the phone tab bar.
+
+- **Cards:** a progress card (the same ring component as the seeker home, 130px, with "n of 6" inside, "n of 6 filled in" and a plain "Still to add: ..." line), a "Company details" card (name, industry, size, location) and a "Tell candidates more" card (website, about the company).
+- **Fields that count (six, all of the contract's company fields, each the same):** company name, industry, company size, location, website, about the company. A field is filled when it has something other than spaces. The contract sends no completeness number for employers, so the app counts them itself (`features/employer/missing.ts`).
+- **Limits (from the contract):** name 200, industry 100, size 50, location 100, website 300, about 5000 characters; the website is empty or `http://` or `https://` with a host. The form shows how many of the 5000 characters are used.
+- **States:** a skeleton in the same shapes while loading, an alert card with "Try again" on a load error, a toast "Company profile saved." on save, field errors under their fields (API 422 `fields` through `showApiError`), the unsaved-changes warning when leaving.
+- **Phones:** inputs are 16px or more, `inputMode="url"` on the website, the save bar sits above the tab bar, and a very long name or an emoji description wraps inside the card (no sideways scroll).
+- **Access:** an approved employer may open everything under `/employer`; a pending one may open only `/employer/company` (the backend lets any status edit its own company profile) and is otherwise sent to `/pending-approval`; a rejected one always stays on the waiting screen. One pure function, `employerRedirect`, decides this for the guard and its tests.
+- **Nav:** employer is now Home, Company profile, then Jobs and Find talent under COMING SOON. With two real places the phone bottom tab bar shows for employers too.
+
+| Skill | What it changed on the company form |
+| --- | --- |
+| `apple-design` | The same warm cards and one clear action as the seeker profile; plain sentences for progress and errors. |
+| `emil-design-eng` | Save button press and loading state, errors that appear under the field, a toast that confirms the save. |
+| `animate` | Nothing new moves; the existing page fade is enough for a form. |
+| `break-ui` | A 200-letter name, a 2,000-emoji description, non-Latin and right-to-left text: counted in characters, wrapped inside the page. |
+| `mobile-native` | 16px inputs, URL keyboard for the website, save bar above the tab bar, no sideways scroll at 360. |
+| `review-animations` | No animation was added; reduced motion is unaffected. |

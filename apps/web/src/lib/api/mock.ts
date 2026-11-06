@@ -1,5 +1,5 @@
-import { CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS } from "./types";
-import type { ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
+import { COMPANY_LIMITS, CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS } from "./types";
+import type { CompanyProfile, ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
 import type { FetchLike } from "./client";
 
 /**
@@ -17,6 +17,8 @@ export type MockStore = {
   setSession(userId: string | null): void;
   loadProfiles(): Record<string, SeekerProfile>;
   saveProfiles(profiles: Record<string, SeekerProfile>): void;
+  loadCompanies(): Record<string, CompanyProfile>;
+  saveCompanies(companies: Record<string, CompanyProfile>): void;
 };
 
 export const DEMO_PASSWORD = "lily-demo-1234";
@@ -48,6 +50,50 @@ function json(status: number, body: unknown): Response {
 function fail(status: number, code: string, message: string, fields?: Record<string, string>): Response {
   const body: ErrorBody = { error: { code, message, ...(fields ? { fields } : {}) } };
   return json(status, body);
+}
+
+const EMPTY_COMPANY: CompanyProfile = {
+  company_name: "",
+  industry: "",
+  size: "",
+  location: "",
+  website: "",
+  description: "",
+};
+
+/** The demo employer starts with only the company name, so progress is visible. */
+const DEMO_EMPLOYER_ID = "00000000-0000-4000-8000-000000000002";
+
+const WEBSITE_MESSAGE = "Enter a valid web address starting with http:// or https://.";
+
+function validWebsite(value: string): boolean {
+  if (!/^https?:\/\//i.test(value)) return false;
+  try {
+    return new URL(value).hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Same rules as the contract: six strings, trimmed, with limits; unknown fields are refused. */
+function checkCompany(body: Record<string, unknown>): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const keys = Object.keys(EMPTY_COMPANY);
+  for (const key of Object.keys(body)) {
+    if (!keys.includes(key)) fields[key] = "This field is not allowed.";
+  }
+  for (const key of keys as (keyof CompanyProfile)[]) {
+    const value = body[key];
+    if (value === undefined) continue; // A missing field becomes empty.
+    if (typeof value !== "string") {
+      fields[key] = "This must be text.";
+      continue;
+    }
+    const trimmed = value.trim();
+    if (trimmed.length > COMPANY_LIMITS[key]) fields[key] = `Use ${COMPANY_LIMITS[key]} characters or fewer.`;
+    else if (key === "website" && trimmed !== "" && !validWebsite(trimmed)) fields.website = WEBSITE_MESSAGE;
+  }
+  return fields;
 }
 
 const EMPTY_PROFILE: SeekerProfileInput = {
@@ -490,6 +536,30 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       if (method === "DELETE" && path === "/seekers/me/cv") return cvDelete(user);
     }
 
+    if (path === "/employers/me") {
+      // Any approval status: a pending employer can fill the profile in while waiting.
+      if (user.role !== "employer") return fail(403, "forbidden", "Only employers can use this.");
+      const companies = store.loadCompanies();
+      if (method === "GET") {
+        const saved = companies[user.id];
+        if (saved) return json(200, saved);
+        return json(200, user.id === DEMO_EMPLOYER_ID ? { ...EMPTY_COMPANY, company_name: "Otieno Traders" } : EMPTY_COMPANY);
+      }
+      if (method === "PUT") {
+        const fields = checkCompany(body);
+        if (Object.keys(fields).length > 0) {
+          return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+        }
+        const saved: CompanyProfile = { ...EMPTY_COMPANY };
+        for (const key of Object.keys(EMPTY_COMPANY) as (keyof CompanyProfile)[]) {
+          const value = body[key];
+          saved[key] = typeof value === "string" ? value.trim() : "";
+        }
+        store.saveCompanies({ ...companies, [user.id]: saved });
+        return json(200, saved);
+      }
+    }
+
     if (path === "/seekers/me") {
       if (user.role !== "seeker") {
         return fail(403, "forbidden", "Only job seekers can use this.");
@@ -555,7 +625,12 @@ export function createMemoryStore(): MockStore {
   let saved: StoredUser[] | null = null;
   let session: string | null = null;
   let profiles: Record<string, SeekerProfile> = {};
+  let companies: Record<string, CompanyProfile> = {};
   return {
+    loadCompanies: () => companies,
+    saveCompanies: (next) => {
+      companies = next;
+    },
     loadProfiles: () => profiles,
     saveProfiles: (next) => {
       profiles = next;
@@ -574,11 +649,28 @@ export function createMemoryStore(): MockStore {
 const COOKIE = "lily_mock_session";
 const USERS_KEY = "lily_mock_users";
 const PROFILES_KEY = "lily_mock_profiles";
+const COMPANIES_KEY = "lily_mock_companies";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
   assertMockMode();
   return {
+    // The pretend server database again: company profiles survive a reload in mock mode.
+    loadCompanies() {
+      try {
+        const raw = window.localStorage.getItem(COMPANIES_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, CompanyProfile>) : {};
+      } catch {
+        return {};
+      }
+    },
+    saveCompanies(next) {
+      try {
+        window.localStorage.setItem(COMPANIES_KEY, JSON.stringify(next));
+      } catch {
+        /* Storage blocked: the company profile only lasts for this page. */
+      }
+    },
     // This is the pretend server database, so profiles survive a reload in mock mode.
     // The app itself never keeps a profile in browser storage.
     loadProfiles() {

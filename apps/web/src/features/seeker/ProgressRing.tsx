@@ -14,18 +14,21 @@ export function ProgressRing({
   done,
   total,
   animate,
+  label = "Profile completeness",
 }: {
   percent: number;
   done: number;
   total: number;
   animate: boolean;
+  /** The meter's name for assistive tech. */
+  label?: string;
 }) {
   const value = Math.min(100, Math.max(0, Math.round(percent)));
   const complete = value === 100;
   return (
     <div
       role="meter"
-      aria-label="Profile completeness"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}

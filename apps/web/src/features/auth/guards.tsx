@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { VerifyNotice } from "@/features/account/VerifyNotice";
 import { useToast } from "@/components/ui/Toast";
 import type { Role } from "@/lib/api";
-import { homeFor, LOGIN_PATH, PENDING_PATH } from "./routes";
+import { employerRedirect, homeFor, LOGIN_PATH } from "./routes";
 import { useSession } from "./session";
 
 function Redirect({ to, embedded = false }: { to: string; embedded?: boolean }) {
@@ -97,13 +97,18 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
 
 /**
  * Lets one role through. Anyone else goes to their own home.
- * Employers only get the employer area once approved.
+ * Employers get the employer area once approved. Until then (pending) they may open only their
+ * company profile; a rejected employer stays on the waiting screen.
  */
 export function RoleGate({ role, children }: { role: Role; children: React.ReactNode }) {
   const { user } = useSession();
+  const pathname = usePathname();
   if (!user) return <Waiting />;
   if (user.role !== role) return <Redirect to={homeFor(user)} />;
-  if (role === "employer" && user.approval_status !== "approved") return <Redirect to={PENDING_PATH} />;
+  if (role === "employer") {
+    const to = employerRedirect(user, pathname);
+    if (to) return <Redirect to={to} />;
+  }
   return <>{children}</>;
 }
 
