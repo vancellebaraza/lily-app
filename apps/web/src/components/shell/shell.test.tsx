@@ -71,39 +71,75 @@ describe("initials and first names", () => {
   });
 });
 
+const base = { role: "seeker" as const, roleLabel: "Job seeker", name: "Wanjiru Kamau", collapsed: false, onToggle: () => {}, onLogout: () => {}, loggingOut: false };
+
 describe("Sidebar", () => {
-  it("makes real items links, shows the others as disabled items with a Soon chip, and marks the page", () => {
+  it("makes real items links, shows the others under COMING SOON as disabled items with no per-item chip, and marks the page", () => {
     path.current = "/seeker/profile";
-    render(<Sidebar role="seeker" roleLabel="Job seeker" name="Wanjiru Kamau" onLogout={() => {}} loggingOut={false} />);
+    render(<Sidebar {...base} />);
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/seeker");
     expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("link", { name: /Jobs|Applications|Courses/ })).not.toBeInTheDocument();
     for (const label of ["Jobs", "Applications", "Courses"]) {
-      const item = screen.getByText(label).closest("[aria-disabled]");
-      expect(item).toHaveAttribute("aria-disabled", "true");
-      expect(item).toHaveTextContent("Soon");
+      expect(screen.getByText(label).closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
     }
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.getByText("Job seeker", { selector: "p.uppercase" })).toBeInTheDocument();
+    expect(screen.queryByText("Soon")).not.toBeInTheDocument();
   });
 
-  it("truncates a long name, keeps the full name in a tooltip and logs out", async () => {
+  it("puts one pill under the active item, 66px per place, and moves it when the page changes", () => {
+    const pill = () => screen.getByRole("navigation", { name: "Main" }).querySelector(".sb-pill") as HTMLElement;
+    path.current = "/seeker";
+    const { rerender } = render(<Sidebar {...base} />);
+    expect(pill().style.transform).toBe("translateY(0px)");
+    path.current = "/seeker/profile";
+    rerender(<Sidebar {...base} />);
+    expect(pill().style.transform).toBe("translateY(66px)");
+    expect(pill().style.opacity).toBe("1");
+    path.current = "/somewhere-else";
+    rerender(<Sidebar {...base} />);
+    expect(pill().style.opacity).toBe("0");
+  });
+
+  it("has an icon-only Log out with a name and a tooltip, a truncated name with a tooltip, and logs out", async () => {
     const onLogout = vi.fn();
     const long = "Wanjiru ".repeat(20).trim();
-    render(<Sidebar role="seeker" roleLabel="Job seeker" name={long} onLogout={onLogout} loggingOut={false} />);
+    render(<Sidebar {...base} name={long} onLogout={onLogout} />);
     const name = screen.getByText(long);
     expect(name).toHaveClass("truncate");
     expect(name).toHaveAttribute("title", long);
-    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    const button = screen.getByRole("button", { name: "Log out" });
+    expect(button).toHaveTextContent("");
+    await userEvent.click(button);
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
   it("shows the initials of a one-letter, emoji or non-Latin name", () => {
-    const { rerender } = render(
-      <Sidebar role="admin" roleLabel="Admin" name="Q" onLogout={() => {}} loggingOut={false} />,
-    );
+    const { rerender } = render(<Sidebar {...base} role="admin" roleLabel="Admin" name="Q" />);
     expect(screen.getByText("Q", { selector: "span" })).toBeInTheDocument();
-    rerender(<Sidebar role="admin" roleLabel="Admin" name="李 小龍" onLogout={() => {}} loggingOut={false} />);
+    rerender(<Sidebar {...base} role="admin" roleLabel="Admin" name="李 小龍" />);
     expect(screen.getByText("李小")).toBeInTheDocument();
+  });
+
+  it("copes with a very long role label", () => {
+    render(<Sidebar {...base} roleLabel={"Regional hiring manager ".repeat(6)} />);
+    expect(screen.getByText(/Regional hiring manager/, { selector: "p.uppercase" })).toHaveClass("truncate");
+  });
+
+  it("the collapse button says what it will do, reports aria-expanded, and calls onToggle", async () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(<Sidebar {...base} onToggle={onToggle} />);
+    const button = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(<Sidebar {...base} collapsed onToggle={onToggle} />);
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute("data-collapsed", "true");
+    // Every item keeps its name in the rail, and has a tooltip.
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByText("Jobs · Soon")).toBeInTheDocument();
   });
 });
 

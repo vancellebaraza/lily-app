@@ -388,3 +388,32 @@ enter-only `PageEnter` fade.
 | `break-ui` | First name: one letter, Chinese, emoji, 60 letters. Tested in `SeekerHome.test.tsx`. |
 | `mobile-native` | 44px targets, `dvh`, content clear of the tab bar, no sideways scroll at 360. |
 | `review-animations` | No `ease-in`, reduced motion removes every animation, skeleton and content do not both animate. |
+
+## Sidebar and top bar polish (slice 3f, item 1; desktop 1024px and up)
+
+Replaces the sidebar details in "Signed-in app shell" above where they differ. Phones and tablets keep their bars; only the round button style carries over.
+
+- **Rows:** 56px tall, 10px gap (66px pitch), labels 17px medium. Each has a 40px glossy dark squircle (`--radius-squircle` 14px, `--color-tile-dark-from/to`, `--shadow-tile-dark`: 1px inner top highlight and a soft drop shadow) with a 20px icon at stroke 2. Active: the tile is the accent blue gradient with a glow (`--shadow-tile-glow`) and the row is a lighter-navy pill (`--radius-nav` 20px).
+- **Header:** a 40px glossy white squircle with a serif "L" (a placeholder until the brand is set), the wordmark, and a 40px collapse button at the right end.
+- **Groups:** the role label (JOB SEEKER) above the real items, then COMING SOON above the disabled ones. No per-item chips. Disabled items stay `aria-disabled` and muted.
+- **User row:** no box. Avatar with a 2px lighter ring, the truncated name and role, a 44px icon-only Log out (`aria-label` "Log out", tooltip). Same for every role.
+- **Top bar buttons:** 48px round (44px on phones) with `--shadow-round`, 22px icons.
+- **Page width:** up to `--container-shell` (1400px), gutters 40px at 1024px and up, 24px on tablets, 16px on phones.
+- **Motion:**
+  - One active-item pill slides between items on route change: transform on a single element, 220ms strong ease-out (`--motion-pill`). Rows have a fixed pitch, so its place is `index x 66px`, no measuring. It does not animate on first paint.
+  - Hover (pointer devices only): the row background fades in, a light fades over the tile and it lifts 1px, the label shifts 2px. Press 0.97. Exact properties only.
+  - Entrance once per load: items fade and slide 8px from the left, 30ms apart (the last ends at about 420ms).
+- **Collapse:** the toggle (`aria-expanded`, label "Collapse sidebar" / "Expand sidebar") turns the 264px sidebar into an 84px icon rail and back. Used: a **width transition** on the aside (240ms, strong ease-out, `--motion-collapse`); the page area is a flex item and follows. It is an occasional action and the sidebar is one small column, so it does not stutter. Nothing jumps or wraps: every label is single-line and fades (opacity), and the two things that change place (the collapse button, which slides onto the monogram, and Log out, which drops under the avatar) move with `transform` between two fixed places; the user row height changes with the same timing. In the rail each icon keeps its accessible name (the label text stays in the DOM) and has a tooltip to its right on hover (pointer devices) and keyboard focus. Panels and everything else work in both states. In the rail the nav does not scroll, so tooltips can reach out of it; a window under about 560px tall in the rail would overflow (not a supported size).
+- **Remembered choice (the one browser-storage exception):** one boolean, `lily-sidebar-collapsed` ("1"/"0") in `localStorage`, no personal data, every read and write in try/catch, and the page works without it. No visible jump on load: the frame only mounts in the browser after the session check (the server never renders it), and it reads the value in its first `useState` initializer, so its very first paint already has the right width. No cookie, no pre-paint script needed.
+- **Reduced motion:** every sidebar transition and the entrance are removed; the change is instant.
+- **New tokens (none changed, one re-sized):** `--color-tile-dark-from/to`, `--radius-squircle`, `--radius-nav`, `--shadow-tile-dark`, `--shadow-tile-glow`, `--shadow-round`, `--spacing-rail`, `--motion-collapse`, `--motion-pill`, `--motion-sidebar-in`. `--container-shell` (itself a shell token from slice 3e) went from 1180px to 1400px.
+
+| Skill | What it changed in the sidebar |
+| --- | --- |
+| `apple-design` | Depth from light (top highlight, soft shadow) instead of borders; the user row is a plain row, not a card; the rail keeps every control reachable. |
+| `emil-design-eng` | Strong ease-out on every move, press at 0.97, hover only for real pointers, exact properties, tooltips that ease in 4px. |
+| `animate` | One moving thing per change (the pill), entrance once per load, labels fade instead of sliding or wrapping. |
+| `animation-performance` | Pill, button and entrance are transform and opacity; only the sidebar width (rare, one column) animates layout, and the choice is written down. |
+| `break-ui` | Long names (70 letters, emoji, Chinese) and long role names truncate with a tooltip in both states; one-letter names keep an initial. |
+| `mobile-native` | Nothing changes below 1024px; the round button style carries over at 44px. |
+| `review-animations` | No `ease-in`, no `scale(0)`, reduced motion removes every sidebar animation, tooltips are never the only name. |

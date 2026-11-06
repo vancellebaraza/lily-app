@@ -4,6 +4,149 @@
  * Reduced motion shows everything at once.
  */
 
+/* ---------- The sidebar ----------
+   Expanded: 264px. Collapsed: an 84px icon rail. One width transition on the aside (and the panel
+   inside follows it), 240ms strong ease-out. It is an occasional action, so width is fine; the page
+   area is a flex item and follows. Nothing wraps or jumps: every label is single-line and fades, and
+   the pieces that must move (collapse button, Log out) slide with transform between two fixed places.
+   Widths below are the panel's content widths: 236px expanded, 56px in the rail. */
+.sb {
+  width: calc(var(--spacing-sidebar) + var(--shell-inset));
+  transition: width var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] {
+  width: calc(var(--spacing-rail) + var(--shell-inset));
+}
+
+.sb-fade {
+  white-space: nowrap;
+  transition: opacity 140ms ease-out;
+}
+
+.sb[data-collapsed="true"] .sb-fade {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sb:not([data-collapsed="true"]) .sb-fade {
+  transition-delay: 90ms; /* labels come back once there is room for them */
+}
+
+.sb-mono {
+  transition: opacity 140ms ease-out;
+}
+
+.sb[data-collapsed="true"] .sb-mono {
+  opacity: 0;
+}
+
+.sb-toggle {
+  transform: translateX(180px);
+  transition: transform var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-toggle {
+  transform: translateX(0);
+}
+
+.sb-logout {
+  transform: translate(186px, 0);
+  transition: transform var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-logout {
+  transform: translate(6px, 50px);
+}
+
+.sb-user {
+  height: 2.75rem;
+  transition: height var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-user {
+  height: 6rem;
+}
+
+/* The nav scrolls inside the panel if the window is very short. In the rail it does not, so the
+   tooltips can reach out of it. */
+.sb-nav {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sb[data-collapsed="true"] .sb-nav {
+  overflow: visible;
+}
+
+/* One pill under the active item; it slides when the page changes. Transform only. */
+.sb-pill {
+  transition:
+    transform var(--motion-pill) var(--ease-press),
+    opacity var(--motion-duration) ease-out;
+}
+
+/* Nav items slide in from the left once per load, 30ms apart (the last ends under 500ms). */
+@keyframes sb-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.sb-in {
+  animation: sb-in var(--motion-sidebar-in) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* Tooltips to the right of an icon (rail) or of a button (Log out, collapse). Shown on hover for
+   real pointers and on keyboard focus. The name is on the control itself; the tooltip is aria-hidden. */
+.sb-tip {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  z-index: 50;
+  margin-left: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-sidebar);
+  color: var(--color-on-sidebar);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-popover);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms var(--ease-press);
+}
+
+.sb:not([data-collapsed="true"]) .sb-tip-rail {
+  display: none;
+}
+
+.sb-tip-host:has(:focus-visible) > .sb-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-tip-host:hover > .sb-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+.sb[data-collapsed="true"] .sb-home {
+  pointer-events: none;
+}
+
 /* A panel grows from its button. Enter only: closing is instant, so nothing ever blocks. The
    transform-origin is set by the panel's own class (top right, where the buttons are). */
 @keyframes panel-pop {
@@ -148,8 +291,20 @@
   }
 
   .shell-lift,
-  .shell-lift::after {
+  .shell-lift::after,
+  .sb,
+  .sb-fade,
+  .sb-mono,
+  .sb-toggle,
+  .sb-logout,
+  .sb-user,
+  .sb-pill,
+  .sb-tip {
     transition: none;
+  }
+
+  .sb-in {
+    animation: none;
   }
 
   .shell-lift:hover {

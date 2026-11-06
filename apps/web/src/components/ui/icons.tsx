@@ -182,3 +182,10 @@ export const BuildingIcon = (p: P) => (
     <path d="M10 20v-4h4v4" />
   </Icon>
 );
+
+export const PanelLeftIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" />
+    <path d="M9.5 4.5v15" />
+  </Icon>
+);

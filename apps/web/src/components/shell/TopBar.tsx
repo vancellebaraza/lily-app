@@ -12,7 +12,7 @@ import { titleFor } from "./nav";
 type Which = "messages" | "notifications" | "account";
 
 const roundButton =
-  "press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-shell-card hover:bg-accent-tint aria-expanded:bg-accent-tint";
+  "press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-round transition-colors duration-(--motion-duration) ease-press hover:bg-accent-tint aria-expanded:bg-accent-tint lg:size-12";
 
 /** Phones: a panel under the bar, full width. Desktop: a popover under its button that grows from it. */
 const panelClass =
@@ -109,15 +109,15 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-30 bg-cream pt-[env(safe-area-inset-top)] lg:static lg:bg-transparent">
-      <div className="mx-auto flex h-(--shell-topbar) w-full max-w-shell items-center justify-between gap-3 px-4 lg:h-auto lg:px-6 lg:pt-6 lg:pb-2">
+      <div className="mx-auto flex h-(--shell-topbar) w-full max-w-shell items-center justify-between gap-3 px-4 md:px-6 lg:h-auto lg:px-10 lg:pt-6 lg:pb-2">
         <p className="hidden min-w-0 truncate text-headline font-bold lg:block">{titleFor(role, pathname)}</p>
         <div className="lg:hidden">
           <Wordmark />
         </div>
 
         <div className="flex items-center gap-3">
-          {role !== "admin" ? slot("messages", "Messages", <ChatIcon />, <MessagesPanel role={role} />) : null}
-          {slot("notifications", "Notifications", <BellIcon />, <NotificationsPanel />)}
+          {role !== "admin" ? slot("messages", "Messages", <ChatIcon width={22} height={22} />, <MessagesPanel role={role} />) : null}
+          {slot("notifications", "Notifications", <BellIcon width={22} height={22} />, <NotificationsPanel />)}
           {slot(
             "account",
             "Account menu",

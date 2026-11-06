@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { roleLabels } from "@/features/auth/routes";
 import type { User } from "@/lib/api/types";
 import { Sidebar } from "@/components/shell/Sidebar";
@@ -16,6 +17,29 @@ type AppLayoutProps = {
   children: React.ReactNode;
 };
 
+const STORAGE_KEY = "lily-sidebar-collapsed";
+
+/**
+ * The one thing kept in browser storage: whether the sidebar is collapsed (a single boolean, no
+ * personal data). It is read when the frame first mounts, which only happens in the browser after the
+ * session check, so the very first paint already has the right width. Everything works without it.
+ */
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveCollapsed(value: boolean) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
+  } catch {
+    // Private window or blocked storage: the choice just lasts until the page is closed.
+  }
+}
+
 /**
  * Frame for signed-in pages. From 1024px: a floating dark sidebar and, beside it, the cream page
  * area with the top bar. Under 1024px: a compact top bar and, for roles with more than one page, a
@@ -23,9 +47,19 @@ type AppLayoutProps = {
  */
 export function AppLayout({ user, onLogout, loggingOut = false, notice, children }: AppLayoutProps) {
   const roleLabel = roleLabels[user.role];
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  function toggle() {
+    saveCollapsed(!collapsed);
+    setCollapsed(!collapsed);
+  }
   return (
     <div className="min-h-dvh bg-cream lg:flex">
-      <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name} onLogout={onLogout} loggingOut={loggingOut} />
+      <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name}
+        collapsed={collapsed}
+        onToggle={toggle}
+        onLogout={onLogout}
+        loggingOut={loggingOut}
+      />
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <TopBar
           role={user.role}
@@ -35,10 +69,10 @@ export function AppLayout({ user, onLogout, loggingOut = false, notice, children
           onLogout={onLogout}
           loggingOut={loggingOut}
         />
-        {notice ? <div className="mx-auto w-full max-w-shell px-4 pt-2 lg:px-6">{notice}</div> : null}
+        {notice ? <div className="mx-auto w-full max-w-shell px-4 pt-2 md:px-6 lg:px-10">{notice}</div> : null}
         <main
           id="main"
-          className="mx-auto w-full max-w-shell flex-1 px-4 pt-4 pb-[calc(var(--shell-tabbar)+1rem)] lg:px-6 lg:pt-4 lg:pb-10"
+          className="mx-auto w-full max-w-shell flex-1 px-4 pt-4 pb-[calc(var(--shell-tabbar)+1rem)] md:px-6 lg:px-10 lg:pt-4 lg:pb-10"
         >
           {children}
         </main>

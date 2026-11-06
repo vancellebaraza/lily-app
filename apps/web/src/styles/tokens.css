@@ -172,7 +172,17 @@
     inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 2px rgb(0 0 0 / 0.25), 0 2px 5px rgb(0 0 0 / 0.35);
 
   --spacing-sidebar: 16.5rem; /* 264px */
-  --container-shell: 73.75rem; /* 1180px, the page area */
+  --container-shell: 87.5rem; /* 1400px, the page area */
+  --spacing-rail: 5.25rem; /* 84px, the collapsed sidebar */
+
+  /* Sidebar tiles: a dark glossy squircle, and the blue one with a glow for the active item. */
+  --color-tile-dark-from: #2d4a70;
+  --color-tile-dark-to: #132339;
+  --radius-squircle: 0.875rem; /* 14px nav tiles */
+  --radius-nav: 1.25rem; /* 20px nav rows */
+  --shadow-tile-dark: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 4px 10px rgb(0 0 0 / 0.4);
+  --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(61 142 255 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
+  --shadow-round: 0 1px 2px rgb(11 24 41 / 0.06), 0 6px 16px rgb(11 24 41 / 0.1); /* the round top bar buttons */
 
   /* The welcome heading on the seeker home: 36px on a phone, 56px from 1024px. */
   --text-welcome: 2.25rem;
@@ -220,6 +230,9 @@
   --motion-shell-step: 40ms;
   --motion-ring: 700ms;
   --motion-panel: 160ms;
+  --motion-collapse: 240ms; /* the sidebar to a rail and back */
+  --motion-pill: 220ms; /* the active pill sliding between items */
+  --motion-sidebar-in: 300ms; /* nav items sliding in, 30ms apart */
 }
 
 /* People who ask for less motion get none. Every transition reads this value. */

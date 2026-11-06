@@ -16,6 +16,10 @@ async function settled(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 }
 
+async function settledAnimations(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+}
+
 async function expectNoAxeViolations(page: Page) {
   await settled(page);
   const result = await new AxeBuilder({ page }).analyze();
@@ -136,19 +140,82 @@ test.describe("desktop", () => {
     const side = page.getByRole("navigation", { name: "Main" });
     await expect(side.getByRole("link")).toHaveText(["Home", "My profile"]);
     await expect(side.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await expect(side.getByText("Coming soon")).toBeVisible();
     for (const label of ["Jobs", "Applications", "Courses"]) {
-      await expect(side.getByText(label).locator("xpath=ancestor::*[@aria-disabled='true'][1]")).toContainText("Soon");
+      await expect(side.getByText(label).locator("xpath=ancestor::*[@aria-disabled='true'][1]")).toBeVisible();
     }
     const frame = await side.evaluate((nav) => {
       const box = nav.closest(".rounded-shell")!.getBoundingClientRect();
-      return { left: box.left, top: box.top, width: box.width, bottomGap: window.innerHeight - box.bottom };
+      const row = nav.querySelector("a")!.getBoundingClientRect();
+      return { left: box.left, top: box.top, width: box.width, bottomGap: window.innerHeight - box.bottom, rowHeight: row.height };
     });
-    expect(frame).toMatchObject({ left: 14, top: 14, width: 264, bottomGap: 14 });
+    expect(frame).toMatchObject({ left: 14, top: 14, width: 264, bottomGap: 14, rowHeight: 56 });
 
     // The sidebar stays put while the page changes.
     await side.getByRole("link", { name: "My profile" }).click();
     await expect(page).toHaveURL(/\/seeker\/profile$/);
     await expect(page.getByText("My profile", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("the pill ends on the right item after navigating", async ({ page }) => {
+    await login(page, "seeker@lily.test", /\/seeker$/);
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const where = () =>
+      nav.evaluate((el) => {
+        const pill = el.querySelector(".sb-pill")!.getBoundingClientRect();
+        const active = el.querySelector("[aria-current=page]")!.getBoundingClientRect();
+        return Math.abs(pill.top - active.top);
+      });
+    await settledAnimations(page);
+    expect(await where()).toBeLessThan(1);
+    await nav.getByRole("link", { name: "My profile" }).click();
+    await expect(page).toHaveURL(/\/seeker\/profile$/);
+    await expect.poll(where).toBeLessThan(1);
+    await nav.getByRole("link", { name: "Home" }).click();
+    await expect.poll(where).toBeLessThan(1);
+  });
+
+  test("collapse to a rail with the keyboard, tooltips on focus, remembered after a reload", async ({ page }) => {
+    await login(page, "seeker@lily.test", /\/seeker$/);
+    const aside = page.getByRole("complementary", { name: "Sidebar" });
+    const toggle = page.getByRole("button", { name: "Collapse sidebar" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
+    await expect(aside).toHaveAttribute("data-collapsed", "true");
+    await expect.poll(async () => Math.round((await aside.boundingBox())!.width)).toBe(84 + 14);
+
+    // Tab to the first item: its tooltip shows beside the icon, and the icon keeps its name.
+    await page.keyboard.press("Tab");
+    const home = page.getByRole("link", { name: "Home" });
+    await expect(home).toBeFocused();
+    const tip = home.locator("xpath=following-sibling::span[@aria-hidden='true']");
+    await expect(tip).toHaveText("Home");
+    await expect(tip).toHaveCSS("opacity", "1");
+
+    // Panels still work in the rail.
+    await page.getByRole("button", { name: "Notifications" }).click();
+    await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // The choice survives a reload and the first paint is already a rail.
+    await page.reload();
+    await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute("data-collapsed", "true");
+    expect(Math.round((await page.getByRole("complementary", { name: "Sidebar" }).boundingBox())!.width)).toBe(84 + 14);
+    await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute("data-collapsed", "false");
+    await page.reload();
+    await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute("data-collapsed", "false");
+  });
+
+  test("a rail logs out too", async ({ page }) => {
+    await login(page, "seeker@lily.test", /\/seeker$/);
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
     await page.getByRole("button", { name: "Log out" }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
@@ -159,6 +226,7 @@ test.describe("desktop", () => {
     await button.click();
     const dialog = page.getByRole("dialog", { name: "Messages" });
     await expect(dialog).toContainText("Conversations with candidates you unlock will show here.");
+    await settledAnimations(page);
     const [b, d] = [(await button.boundingBox())!, (await dialog.boundingBox())!];
     expect(d.y).toBeGreaterThan(b.y + b.height);
     expect(Math.round(d.width)).toBe(360);
@@ -183,13 +251,21 @@ test.describe("desktop", () => {
         await page.getByRole("button", { name: "Messages" }).click();
         await expectNoAxeViolations(page);
       }
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Collapse sidebar" }).click();
+      await settledAnimations(page);
+      await expectNoAxeViolations(page);
+      await page.getByRole("button", { name: "Notifications" }).click();
+      await expectNoAxeViolations(page);
     });
   }
 
-  test("the profile page passes a scan at 1440px", async ({ page }) => {
+  test("the profile page passes a scan at 1440px, expanded and collapsed", async ({ page }) => {
     await login(page, "seeker@lily.test", /\/seeker$/);
     await page.goto("/seeker/profile");
     await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
     await expectNoAxeViolations(page);
   });
 });

@@ -351,3 +351,14 @@ table: `DESIGN.md`, "Signed-in app shell".
 - **Found while testing:** the first gradient gave 4.39:1 behind "Welcome," at 360px; the bottom gradient is now stronger (6.28).
 - **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
 - **Not checked:** a real phone, live mode, a screen reader.
+
+## Slice 3f — Sidebar polish and seeker home polish
+
+### Item 1 — Sidebar and top bar polish (done)
+
+Glossy squircle nav tiles and the lighter-navy active pill, a monogram header with a collapse button, a role group and a COMING SOON group (no per-item chips), a boxless user row with an icon-only Log out, 48px round top bar buttons, and the page area up to 1400px. One pill slides to the active item; items slide in once per load; the sidebar collapses to an 84px rail (width transition, labels fade, tooltips on hover and keyboard focus) and the choice is kept in one boolean in `localStorage`. Details, tokens and the per-skill table: `DESIGN.md`, "Sidebar and top bar polish".
+
+- **Tests:** `shell.test.tsx` (new sidebar tests: groups, pill position, Log out, long role label, toggle), new `AppLayout.test.tsx` (the saved choice, blocked storage), `shell.spec.ts` (pill ends on the right item, collapse with the keyboard, `aria-expanded`, tooltip on focus, reload keeps the rail, panels in the rail, axe in both states).
+- **Housekeeping:** commit `7773a50` does not touch `tsconfig.json` in git; the repo already has `eol=lf` and only the working copy flips to CRLF when Next builds, so there was nothing to restore.
+- **Left alone:** landing, login, signup, routes, API code, existing tokens, form copy.
+- **Not checked:** a real phone, live mode, a screen reader.

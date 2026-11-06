@@ -110,7 +110,7 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 
 Also built: dismissible amber "Verify your email" card at the top of the page area for unverified users ("Resend link", 60 second countdown).
 
-Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications panels that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell".
+Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications panels that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell" and "Sidebar and top bar polish" (the sidebar collapses to an 84px rail with the toggle, and the choice is remembered).
 
 ### In progress (slice 3)
 
@@ -177,7 +177,7 @@ Tokens, colours and button variants are in `plan.md` section 6 and `src/styles/t
 - Lint, typecheck, build, unit tests, Playwright and `check:live-bundle` pass.
 - `PROGRESS.md`, `CONTRACT-ISSUES.md` (open questions for the backend), `DESIGN.md` (skill notes) and
   `plan.md` (section 11 and 12) updated.
-- No console logging, no tokens or presigned URLs kept anywhere, no browser storage outside the mock.
+- No console logging, no tokens or presigned URLs kept anywhere, no browser storage outside the mock. **One exception:** the sidebar's collapsed/expanded choice, a single boolean under `lily-sidebar-collapsed` in `localStorage` (no personal data, try/catch, the page works without it). It is read when the signed-in frame first mounts, so there is no jump on load.
 - Port 3010 free. No stray dev server running.
 - Committed in small steps with plain messages, no AI attribution, pushed to `frontend`.
 
