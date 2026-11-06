@@ -22,6 +22,8 @@ Windows (PowerShell) first, because that is the owner's machine. Run from the re
 | Seed dev data (idempotent, refuses production) | `python -m scripts.seed_dev` |
 | First admin | `python -m scripts.create_admin` (hidden password prompt, never printed) |
 | Regenerate `openapi.json` | `python -m scripts.export_openapi` |
+| Background worker (payment re-check, sweep, expiry) | `scriptsun-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
+| Scheduler (sweep and expiry every minute) | `scriptsun-beat.ps1` (Linux: `scripts/run-beat`). Run exactly one beat |
 
 Only containers `lily-postgres` (5433) and `lily-redis` (6380) may run. Tests use a separate
 `lily_test` database rebuilt from the migrations, never dev data.
@@ -42,12 +44,14 @@ app/
   security.py          argon2, session tokens, CSRF, keyed email hash
   ratelimit.py         Redis limits (fail open)
   redis_client.py
-  api/                 routers: auth.py, health.py, seekers (profile, cv)
+  api/                 routers: auth.py, health.py, seekers (profile, cv), payments.py, ...
   services/            business logic: auth.py, ...
   repositories/        data access, takes the acting user: accounts.py, contacts.py, ...
   schemas/             Pydantic request and response types
-  integrations/        email/, storage/ (base.py, mock.py, real.py), later payments/, sms/, video/, live/, cvparser/
-alembic/versions/      0001_initial_schema.py, 0002_cv_upload.py
+  celery_app.py        Celery app and beat schedule
+  jobs/                payments.py (async jobs + thin Celery tasks), schedule.py (queue the re-check)
+  integrations/        email/, storage/ (base.py, mock.py, real.py), payments/ (base.py, mock.py), later sms/, video/, live/, cvparser/
+alembic/versions/      0001 ... 0005_payment_callbacks.py
 scripts/               check_r2, create_admin, export_openapi, seed_dev
 tests/                 conftest, actors, helpers, test_* (role matrix, route declarations, code rules, db security)
 ```
@@ -62,7 +66,7 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
    `get_unlocked_contact` / `upsert_seeker_contact`. The source-scan test fails the build if it does.
    Search and list response types have no contact fields at all.
 4. **Payments.** Only the payment service calls `fulfil_payment`. Nothing else creates an unlock
-   or enrollment. The client never sends an amount.
+   or enrollment. The client never sends an amount. A callback is never trusted: ask the provider.
 5. **Errors** always use the contract shape and codes (plan.md section 9). Add `fields` for 422
    and for the duplicate-email 409.
 6. **Unknown fields are rejected** (`extra="forbid"`) on every request body.
@@ -126,11 +130,25 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
 - Profile becomes searchable (`status = approved`) when completeness reaches a threshold the owner confirms.
 - Tests: no contact field in any search response, ordering and tie-breaks, keyset paging, filters.
 
-### Slice 6: payments and unlock (mock)
-- `PaymentProvider` interface and a mock (phone ending `0` fails, else success after about 3 seconds via the real callback handler).
-- `POST /api/payments/stk`, `GET /api/payments/{id}/status`, `POST /api/payments/callback/{secret}` (stores the raw body, then queries the provider).
-- Celery: re-check pending after 30 seconds, sweep every minute, expire after 15 minutes.
-- Tests: replayed callback never unlocks twice, wrong amount or status in the callback is ignored, expiry, two payments racing.
+### Slice 6: payments and unlock, mock provider (built)
+- `integrations/payments`: `PaymentProvider` (`start_push`, `query_status`, `extract_request_id`) and a
+  mock whose state lives in Redis. Phone ending `0` fails (`user_cancelled`), else success about 3 s
+  later through `PaymentService.receive_callback`, the same code the route runs. Tests set
+  `MOCK_PAYMENT_AUTO_CALLBACK=false` and use `complete()` / `deliver_callback()`.
+- Routes: `GET /api/payments/unlock-price`, `POST /api/payments/stk`, `GET /api/payments/{id}/status`,
+  `POST /api/payments/callback/{secret}`. Shapes in `docs/api-contract.md`.
+- `services/payments.py` is the only place that calls `fulfil_payment`. `reconcile()` is the one
+  path (callback, status poll, 30-second re-check, sweep, expiry): ask the provider, fail or fulfil.
+  A callback body is stored raw and read only for the request id. Success needs the provider's receipt
+  and an amount equal to ours. A success after we marked a payment expired still fulfils (logged).
+- Celery (`app/celery_app.py`, `app/jobs/payments.py`): re-check 30 s after start, sweep every minute
+  (pending older than 30 s), expiry every minute (pending past 15 min, after one last provider
+  query). Jobs are async functions the tests call directly; the Celery task is a thin wrapper that
+  runs them on one long-lived event loop per worker process.
+- Fee: `UNLOCK_FEE_KES` (placeholder 500; production refuses to start without it). An unlock is
+  permanent for the employer and candidate pair.
+- Not built: real Daraja code (`PAYMENTS_PROVIDER=mpesa` raises "not built"), refunds, course payments
+  (slice 7 reuses the payment table and `reconcile`).
 
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.

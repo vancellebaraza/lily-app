@@ -97,3 +97,17 @@ def fresh_payment_provider() -> None:
     provider = get_payment_provider()
     assert isinstance(provider, MockPaymentProvider)
     provider.pushes.clear()
+
+
+@pytest.fixture(autouse=True)
+def queued_rechecks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record the 30-second re-checks instead of putting them on the real queue."""
+    import uuid
+
+    queued: list[str] = []
+
+    def record(payment_id: uuid.UUID) -> None:
+        queued.append(str(payment_id))
+
+    monkeypatch.setattr("app.jobs.schedule.enqueue_recheck", record)
+    return queued

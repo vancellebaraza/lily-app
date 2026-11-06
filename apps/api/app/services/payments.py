@@ -103,6 +103,9 @@ class PaymentService:
                 }
             },
         )
+        from app.jobs.schedule import schedule_recheck
+
+        await schedule_recheck(payment.id)
         return payment, True
 
     async def status(self, actor: Principal, payment_id: uuid.UUID) -> PaymentStatusOut:

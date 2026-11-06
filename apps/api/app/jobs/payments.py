@@ -1,0 +1,92 @@
+"""Background payment jobs.
+
+Each job is an async function (called directly by the tests) wrapped by a thin Celery task that
+runs it on one long-lived event loop per worker process, so the shared database and Redis
+connections stay valid between tasks. All jobs go through PaymentService.reconcile, so the rules
+(provider is the truth, a confirmed success always unlocks, repeats are harmless) live in one place.
+"""
+
+import asyncio
+import logging
+import uuid
+from collections.abc import Coroutine
+from typing import Any
+
+from app.celery_app import celery_app
+from app.db import get_sessionmaker
+from app.integrations.payments import get_payment_provider
+from app.repositories.payments import PaymentWorkerRepository
+from app.services.payments import RECHECK_AFTER_SECONDS, PaymentService
+
+log = logging.getLogger(__name__)
+
+_loop: asyncio.AbstractEventLoop | None = None
+
+
+def run_async[T](coro: Coroutine[Any, Any, T]) -> T:
+    """Run a coroutine to completion on this worker process's own event loop."""
+    global _loop
+    if _loop is None or _loop.is_closed():
+        _loop = asyncio.new_event_loop()
+    return _loop.run_until_complete(coro)
+
+
+# --- the jobs -----------------------------------------------------------------------------
+
+
+async def recheck_payment_job(payment_id: uuid.UUID) -> str:
+    """Ask the provider about one payment (queued 30 seconds after it starts)."""
+    async with get_sessionmaker()() as db:
+        return await PaymentService(db, get_payment_provider()).reconcile(payment_id)
+
+
+async def sweep_pending_job() -> int:
+    """Re-check every pending payment older than 30 seconds. Returns how many were checked."""
+    async with get_sessionmaker()() as db:
+        ids = await PaymentWorkerRepository(db).pending_ids_older_than(RECHECK_AFTER_SECONDS)
+    for payment_id in ids:
+        try:
+            await recheck_payment_job(payment_id)
+        except Exception as exc:  # one bad payment must not stop the rest
+            log.error(
+                "sweep could not check a payment",
+                extra={"ctx": {"payment_id": str(payment_id), "type": type(exc).__name__}},
+            )
+    return len(ids)
+
+
+async def expire_stale_job() -> int:
+    """Expire pending payments past their 15 minutes, after one last question to the provider
+    (a success found then unlocks instead of expiring). Returns how many became expired."""
+    async with get_sessionmaker()() as db:
+        ids = await PaymentWorkerRepository(db).due_for_expiry_ids()
+    expired = 0
+    for payment_id in ids:
+        try:
+            async with get_sessionmaker()() as db:
+                outcome = await PaymentService(db, get_payment_provider()).expire(payment_id)
+            expired += outcome == "expired"
+        except Exception as exc:
+            log.error(
+                "expiry could not process a payment",
+                extra={"ctx": {"payment_id": str(payment_id), "type": type(exc).__name__}},
+            )
+    return expired
+
+
+# --- Celery tasks (thin wrappers) ---------------------------------------------------------
+
+
+@celery_app.task(name="payments.recheck")
+def recheck_payment(payment_id: str) -> str:
+    return run_async(recheck_payment_job(uuid.UUID(payment_id)))
+
+
+@celery_app.task(name="payments.sweep")
+def sweep_pending() -> int:
+    return run_async(sweep_pending_job())
+
+
+@celery_app.task(name="payments.expire")
+def expire_stale() -> int:
+    return run_async(expire_stale_job())

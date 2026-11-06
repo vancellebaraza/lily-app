@@ -242,7 +242,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 ## 7. Database (PostgreSQL 16)
 
 27 tables, UUID primary keys (`gen_random_uuid()`), foreign keys with indexes, CHECK constraints.
-Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`.
+Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`.
 
 | Table | Purpose and key columns |
 | --- | --- |
@@ -264,6 +264,7 @@ Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`,
 | `courses` | `title`, `description`, `price_kes`, `published` |
 | `lessons` | `course_id`, `title`, `position`, `video_file_id`, `duration_seconds` |
 | `payments` | `user_id`, `target_type` (unlock/course), `target_id`, `amount_kes`, `phone`, `status` (pending/paid/failed/expired), `checkout_request_id` (unique), `mpesa_receipt`, `failure_reason`, `expires_at`, `last_queried_at`, `paid_at` |
+| `payment_callbacks` | `payment_id` (null if unknown), `checkout_request_id`, `raw_body`, `received_at`. Insert and select only for the app login (migration 0005). A partial unique index allows one pending unlock payment per employer and candidate |
 | `unlocks` | `employer_id`, `seeker_id`, `payment_id`, unique per employer and seeker |
 | `enrollments` | `user_id`, `course_id`, `payment_id`, unique per user and course |
 | `live_classes` | `course_id`, `title`, `starts_at`, `duration_minutes`, `provider_ref`, `status` (scheduled/live/ended/cancelled) |
@@ -272,7 +273,7 @@ Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`,
 | `messages` | `conversation_id`, `sender_id`, `body` (1 to 4000), `sent_at` |
 | `notifications` | `user_id`, `type`, `title`, `body`, `read_at` |
 | `audit_log` | `actor_id`, `action`, `target_type`, `target_id`, `meta` jsonb. Append-only for the app |
-| `settings` | `key`, `value` jsonb. Seeded: `scoring_weights` `{"skills":40,"experience":25,"location":15,"salary":10,"quality":10}`, `unlock_price_kes` `500` (placeholder price), `searchable_min_completeness` `60` (migration 0004) |
+| `settings` | `key`, `value` jsonb. Seeded: `scoring_weights` `{"skills":40,"experience":25,"location":15,"salary":10,"quality":10}`, `unlock_price_kes` `500` (old placeholder row; nothing reads it, the fee is the `UNLOCK_FEE_KES` setting), `searchable_min_completeness` `60` (migration 0004) |
 
 ### Database logins and the two locks
 
@@ -354,7 +355,7 @@ Status words: `{"status":"verified"}`, `{"status":"accepted"}` (202), `{"status"
 | `GET/POST/PUT /api/jobs` (employer's own) | approved employer | planned |
 | `GET /api/jobs`, `GET /api/jobs/{id}` (public job board) | public | planned |
 | `GET /api/search/candidates`, `GET /api/candidates/{id}`, `GET /api/candidates/{id}/contact` | approved employer | planned. Search never returns contact fields. Contact only after unlock |
-| `POST /api/payments/stk` (body: `target_type`, `target_id`, `phone`), `GET /api/payments/{id}/status`, `POST /api/payments/callback/{secret}` | employer or learner, provider | planned |
+| `GET /api/payments/unlock-price`, `POST /api/payments/stk` (body: `candidate_id`, `phone`), `GET /api/payments/{id}/status`, `POST /api/payments/callback/{secret}` | approved employer, provider | built (slice 6, mock provider; course payments come in slice 7) |
 | `GET /api/courses`, `/courses/{id}/outline`, `/courses/{id}/playback` | learner | planned |
 | `GET/POST /api/conversations`, `WS /ws/chat` | unlocked pairs | planned |
 | `GET /api/notifications`, mark read | any user | planned |
@@ -387,13 +388,13 @@ live in `settings.scoring_weights`. A profile's `status` becomes `approved` (sea
 completeness reaches `settings.searchable_min_completeness` (60); exact rules are in
 `docs/api-contract.md`.
 
-**Unlock and payment flow (planned).** The client sends only the target and phone. The server reads
-the price (`settings.unlock_price_kes`, `courses.price_kes`). The API starts an STK push and stores a
+**Unlock and payment flow (built with the mock provider).** The client sends only the candidate and phone. The server reads
+the price (`UNLOCK_FEE_KES`, later `courses.price_kes`). The API starts an STK push and stores a
 pending payment. The provider callback arrives on a secret path and is stored raw, trusted for
 nothing but "go and check". An STK Query confirms the result, then `fulfil_payment()` creates the
 unlock or enrollment. Running it twice does nothing. If the callback never comes, the status poll
 re-queries after 30 seconds and a Celery job sweeps pending payments every minute. Pending after 15
-minutes becomes `expired`.
+minutes becomes `expired`, but a success the provider confirms later still unlocks. An unlock is permanent for that employer and candidate (owner to confirm).
 
 **Chat (planned).** WebSocket authenticated by the session cookie. Save the message to Postgres,
 then publish to a Redis channel. Offline users get a notification. A conversation can only be
@@ -420,7 +421,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 4a: employer company profile, admin approval queue (pushed, 216 tests)
 - [x] Slice 4b: jobs (employer posts, public board), seeker apply, applications lists (pushed)
 - [x] Slice 5: searchable profiles, candidate search with scoring, candidate detail, contact behind the unlock check (pushed) (G1)
-- [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
+- [x] Slice 6: payments and unlock with mock provider, callback, status poll, Celery re-check/sweep/expiry (pushed) (G2, mock provider only; no real M-Pesa)
 - [ ] Slice 7: courses, enrollment on payment, outline, presigned playback
 - [ ] Slice 8: chat WebSocket, Redis fan-out, notifications
 - [ ] Slice 9: admin console routes (approvals, content, payments, audit)
@@ -454,13 +455,14 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 4a: employer company profile and admin approval queue. 216 tests. Pushed to `backend`, not yet merged.
 - Backend slice 4b: employer jobs, public job board, apply, applications lists. Pushed to `backend`, not yet merged.
 - Backend slice 5: searchable profiles (migration 0004), candidate search, candidate detail, contact behind the unlock. 337 tests. Pushed to `backend`, not yet merged.
+- Backend slice 6: mock-provider payments (unlock price, STK start, status, secret-path callback), Celery re-check/sweep/expiry, migration 0005. Pushed to `backend`, not yet merged. 419 tests.
 - Frontend slice 3: resend button committed (`061f580`, `7f4244c`), CV card in progress.
 
 ## 13. Open decisions and owner to-dos
 
 Decisions that are not made yet:
 
-1. **Unlock fee** (what an employer pays per candidate) and the course prices. The seed value 500 KES is a placeholder.
+1. **Unlock fee** (what an employer pays per candidate) and the course prices. 500 KES is a placeholder (`UNLOCK_FEE_KES`; production will not start without it). Also open: how long an unlock lasts (built as permanent) and refunds (nothing built).
 2. **M-Pesa route:** the client's own paybill or till, or an aggregator.
 3. **Accounts:** whose name the domain, Cloudflare and Google Play accounts sit under (should be the client's, with Vance as manager).
 4. **Brand and domain:** the name users see and the domain to buy.
