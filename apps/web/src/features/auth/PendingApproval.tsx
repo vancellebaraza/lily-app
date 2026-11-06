@@ -1,14 +1,26 @@
 "use client";
 
-import { Card } from "@/components/ui/Card";
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/Button";
+import { GlossTile } from "@/components/ui/GlossTile";
+import { AlertIcon, ClockIcon } from "@/components/ui/icons";
+import { COMPANY_PATH } from "./routes";
 import { useSession } from "./session";
 
+/**
+ * The waiting screen for an employer who is not approved yet. A calm centred card: a glossy amber
+ * clock while pending (with a way to fill in the company profile meanwhile), a red-tinted tile when
+ * rejected (no action).
+ */
 export function PendingApproval() {
   const { user } = useSession();
   const rejected = user?.approval_status === "rejected";
 
   return (
-    <Card className="mx-auto flex max-w-narrow flex-col gap-3">
+    <section className="mx-auto flex max-w-narrow flex-col items-center gap-4 rounded-card-lg border border-card-edge bg-card-warm p-8 text-center shadow-card-soft">
+      <GlossTile tone={rejected ? "red" : "amber"} squircle className="size-16">
+        {rejected ? <AlertIcon width={28} height={28} strokeWidth={2} /> : <ClockIcon width={28} height={28} strokeWidth={2} />}
+      </GlossTile>
       <h1 className="text-headline font-semibold">
         {rejected ? "Your account was not approved" : "We’re checking your account"}
       </h1>
@@ -17,6 +29,11 @@ export function PendingApproval() {
           ? "We couldn’t approve this employer account. Please contact Lily support if you think this is a mistake."
           : "A Lily admin looks at every new employer. You’ll be able to post jobs as soon as you’re approved."}
       </p>
-    </Card>
+      {rejected ? null : (
+        <Link href={COMPANY_PATH} className={buttonClass("secondary", "mt-2 rounded-pill")}>
+          Complete your company profile
+        </Link>
+      )}
+    </section>
   );
 }

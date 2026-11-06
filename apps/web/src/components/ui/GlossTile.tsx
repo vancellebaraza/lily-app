@@ -4,6 +4,7 @@ const tones = {
   green: "from-tile-green-from to-tile-green-to shadow-tile-green",
   teal: "from-tile-teal-from to-tile-teal-to shadow-tile-teal",
   violet: "from-tile-violet-from to-tile-violet-to shadow-tile-violet",
+  red: "from-tile-red-from to-tile-red-to shadow-tile-red",
 } as const;
 
 export type TileTone = keyof typeof tones;

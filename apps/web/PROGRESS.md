@@ -383,3 +383,12 @@ The welcome card is a full-photo card (container-query layouts, a left or bottom
 - **Nav:** employer is Home, Company profile, then Jobs and Find talent as COMING SOON; the phone tab bar now shows for employers.
 - **Tests:** `company.test.ts` (helper and schema), `employer.test.ts` (client and mock against the contract), `guards.test.tsx` (access matrix), `CompanyPage.test.tsx` (states, save, errors, break-ui text), `shell.test.tsx` updated, and `e2e/employer.spec.ts` (fill, progress, reload, signup then pending then company profile, rejected, bad website, leave warning, 360 save bar, axe at 360 and 1440 in both sidebar states).
 - **Left alone:** landing, login, signup, seeker screens, backend, existing tokens and copy.
+
+### Item 2 — Employer home and waiting screen (done)
+
+`/employer` is a real home (welcome card with the graduates photo and stat strip, "Your company" ring card, "Next step", three Soon cards) and `/pending-approval` is a calm centred card with a link to the company profile while pending. Details, contrast numbers and the per-skill table: `DESIGN.md`, "Employer home and waiting screen".
+
+- **Tests:** `EmployerHome.test.tsx`, `PendingApproval.test.tsx`, and `e2e/employer-home.spec.ts` (demo login lands on the home, fill the profile then the ring and strip update and a reload keeps them, pending and rejected screens, 44px targets, axe at 360 and 1440, photo text contrast at 360, 390, 768, 1024, 1440).
+- **Contrast (worst pixel):** 8.48, 8.37, 5.61, 8.33, 5.99.
+- **Left alone:** landing, login, signup, seeker screens, backend, existing tokens and copy.
+- **Not checked:** a real phone, live mode, a screen reader.

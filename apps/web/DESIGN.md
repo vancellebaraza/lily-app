@@ -464,3 +464,26 @@ Replaces the welcome card, profile card, CV card and surface details in "Seeker 
 | `break-ui` | A 200-letter name, a 2,000-emoji description, non-Latin and right-to-left text: counted in characters, wrapped inside the page. |
 | `mobile-native` | 16px inputs, URL keyboard for the website, save bar above the tab bar, no sideways scroll at 360. |
 | `review-animations` | No animation was added; reduced motion is unaffected. |
+
+## Employer home and waiting screen (slice 4a, item 2)
+
+`/employer` and `/pending-approval` use the same look as the seeker home. The pieces both homes could share live in `components/home/HomeParts.tsx` (card surface, dark pill, card title with glossy tile, Soon card, welcome card); the employer home uses them and the seeker home keeps its own copies, untouched.
+
+- **Welcome card:** `auth-graduates.png` fills the card under the same faint darkening and navy gradient, radius and floating stat strip as the seeker card. "Welcome," then the first name in italic, one white. Line: "Add your company details so candidates know who you are." or "Your company profile is complete."; pill "Set up your company" or "Edit company profile". Stats: Approval, Company profile (n of 6), Email.
+- **Photo placement:** the faces are on the left of this photo, so on a wide card (container 36rem and up) the text sits on the right with the gradient strongest at the right (`object-position` 15% 20%). On a narrow card the text sits at the bottom (`object-position` 18% 0%). Both faces show at 360, 390, 768, 1024 and 1440.
+- **Right column:** "Your company" (blue tile, the ring with "n of 6", "Still to add" list, dark "Add details" pill; complete: "Everything is in place" and a quiet "Edit company profile") and "Next step" (teal tile, one plain line, no button).
+- **Soon cards:** "Your jobs", "Find talent", "Unlocked contacts": two-line empty state and a Soon chip, no buttons, no numbers.
+- **Under 1024px:** one column in the order welcome, Your company, Next step, then the three Soon cards.
+- **Waiting screen:** a calm centred card inside the shell. Pending: glossy amber clock tile, the existing title and text, secondary pill "Complete your company profile". Rejected: red-tinted tile, the existing message, no action. The verify-email strip is untouched.
+- **New tokens (additive):** `--color-tile-red-from/to`, `--shadow-tile-red`, and a `red` tone on `GlossTile`. Two new icons: `ClockIcon`, `FlagIcon`.
+- **States:** skeleton and error card in the same shapes; the entrance rise and ring draw play once per page load.
+- **Text contrast over the photo (worst pixel behind each text line, 4.5:1 needed):** 360px 8.48, 390px 8.37, 768px 5.61, 1024px 8.33, 1440px 5.99.
+
+| Skill | What it changed here |
+| --- | --- |
+| `apple-design` | One idea per card, one primary action, quiet "Edit" once complete, plain sentences. |
+| `emil-design-eng` | Pills with press feedback, no invented numbers on Soon cards, the same entrance as the seeker home. |
+| `animate` | Reused the rise and ring draw; nothing new moves. |
+| `break-ui` | Long, one-letter, emoji and non-Latin names in the heading; a long name truncates in the stat strip. |
+| `mobile-native` | 44px targets, text under the chins on phones, no sideways scroll at 360. |
+| `review-animations` | Transform and opacity only, once per load, reduced motion respected. |

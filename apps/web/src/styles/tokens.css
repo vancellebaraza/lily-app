@@ -194,6 +194,9 @@
   --radius-squircle-lg: 1rem; /* 16px, card icon tiles */
   --color-tile-violet-from: #b99bff;
   --color-tile-violet-to: #6a3fd0;
+  --color-tile-red-from: #ff9a8f;
+  --color-tile-red-to: #c8352b;
+  --shadow-tile-red: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(200 53 43 / 0.45);
   --shadow-tile-blue: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(30 100 220 / 0.5);
   --shadow-tile-amber: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(214 110 0 / 0.5);
   --shadow-tile-green: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(11 130 90 / 0.5);

@@ -189,3 +189,17 @@ export const PanelLeftIcon = (p: P) => (
     <path d="M9.5 4.5v15" />
   </Icon>
 );
+
+export const ClockIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icon>
+);
+
+export const FlagIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 20.5V4.5" />
+    <path d="M6 5h11l-2.2 3.5L17 12H6" />
+  </Icon>
+);

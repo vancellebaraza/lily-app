@@ -168,6 +168,8 @@ Employer company profile (slice 4a item 1) adds no tokens.
 
 ### Sidebar polish tokens (slice 3f)
 
+Employer home (slice 4a item 2) adds: `--color-tile-red-from/to`, `--shadow-tile-red`.
+
 Seeker home polish (item 2) adds: `--color-card-warm`, `--color-card-edge`, `--shadow-card-soft`, `--radius-card-lg`, `--radius-welcome`, `--radius-stat`, `--radius-squircle-lg`, `--color-tile-violet-from/to`, `--shadow-tile-blue/amber/green/teal/violet`, `--text-stat`; `--text-welcome` and `--text-welcome-lg` are now 40px and 72px.
 
 Sidebar (item 1) adds: `--color-tile-dark-from/to`, `--radius-squircle`, `--radius-nav`, `--shadow-tile-dark`, `--shadow-tile-glow`, `--shadow-round`, `--spacing-rail`, `--motion-collapse`, `--motion-pill`, `--motion-sidebar-in`. The shell's own `--container-shell` is now 1400px.
@@ -472,6 +474,7 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 3f item 2: seeker home polish
 - [x] Slice 3f item 1: sidebar and top bar polish with a collapsible rail
 - [x] Slice 3e item 2: seeker home (welcome card, profile ring and missing list, CV card, Soon cards)
+- [x] Slice 4a: employer company profile and employer home
 - [ ] Slice 4: employer profile, admin approval queue, jobs (employer posts, public board, seeker apply)
 - [ ] Slice 5: search and candidate view without contacts, profile becomes searchable (G1)
 - [ ] Slice 6: payments and unlock with mock provider, callback, status poll, expiry sweep (G2)
@@ -509,6 +512,7 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 3: resend-verification and CV upload. 147 tests. Head `180f9a4`, pushed to `backend`, not yet merged.
 - Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
 - Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 4a item 2: employer home (welcome card, company ring, next step, three Soon cards) and the waiting screen in the new look. Details in `apps/web/DESIGN.md`.
 - Frontend slice 4a item 1: employer company profile at `/employer/company` (GET and PUT `/employers/me`, six fields counted for the progress, pending employers may open it, phone tab bar for employers). Details in `apps/web/DESIGN.md`.
 - Frontend slice 3f item 2: seeker home polish (full-photo welcome card with a floating stat strip, ring and list profile card, CV card with pill actions, warm card surface, coloured glossy tiles). Details in `apps/web/DESIGN.md`.
 - Frontend slice 3f item 1: sidebar and top bar polish (glossy squircle tiles, one sliding active pill, COMING SOON group, icon-only Log out, collapsible icon rail remembered in one boolean, 1400px content width). Details in `apps/web/DESIGN.md`.

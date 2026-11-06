@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField } from "@/components/ui/TextAreaField";
 import { TextField } from "@/components/ui/TextField";
@@ -60,7 +60,7 @@ export function CompanyEditor({ company }: { company: CompanyProfile }) {
     handleSubmit,
     reset,
     setError,
-    watch,
+    control,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<CompanyFormValues>({
     resolver: zodResolver(companySchema),
@@ -68,7 +68,7 @@ export function CompanyEditor({ company }: { company: CompanyProfile }) {
   });
 
   useUnsavedChanges(isDirty);
-  const descriptionLength = watch("description").length;
+  const descriptionLength = useWatch({ control, name: "description" }).length;
 
   async function onSubmit(values: CompanyFormValues) {
     setFormError(null);

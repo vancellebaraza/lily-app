@@ -104,9 +104,9 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 | `/reset-password` | Reset password | 10 character rule, signs out locally, toast, goes to login |
 | `/seeker` | Seeker home | Welcome card (full photo, floating stat strip), "Your profile" ring with the list beside it (`features/seeker/missing.ts`, eight items from plan section 10), "Your CV" card, three "Soon" cards, skeleton and retry states |
 | `/seeker/profile` | Seeker profile | One form, GET to load, PUT whole profile, completeness meter, repeating rows (30 skills, 20 jobs, 10 schools), row-level API errors, leave-page warning |
-| `/employer` | Employer home | Placeholder |
+| `/employer` | Employer home | Welcome card with photo and stat strip (Approval, Company profile n of 6, Email), "Your company" ring card, "Next step", three Soon cards (`features/employer/EmployerHome.tsx`) |
 | `/employer/company` | Company profile | One form, GET and PUT `/employers/me` (six fields), progress ring with "n of 6" (`features/employer/missing.ts`), approved and pending employers may open it, rejected stay on the waiting screen, leave-page warning, skeleton and retry |
-| `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message |
+| `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message, in a centred card inside the shell; pending also links to the company profile |
 | `/admin` | Admin home | Placeholder |
 
 Also built: dismissible amber "Verify your email" card at the top of the page area for unverified users ("Resend link", 60 second countdown).
