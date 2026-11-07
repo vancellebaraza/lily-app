@@ -134,6 +134,28 @@ Limits and rules:
 | experience | up to 20. `company` and `title` 1 to 200 characters, `description` up to 2000 characters, `start` required, `end` optional (`null` = current job) and not before `start` |
 | education | up to 10. `school` and `qualification` 1 to 200 characters, `start` and `end` optional, `end` not before `start` |
 
+**No contact details in free text.** Employers pay to unlock a seeker's phone and email, so every
+free-text field (headline, summary, location, skill names, and each experience and education
+text field) is scanned. A phone number (Kenyan or international, with spaces, dashes or dots,
+spelled out in words or with letters swapped in), an email address (including "name at gmail dot
+com" styles), a social media handle (`@name`, `ig: name`, `WhatsApp: name`) or a link gives
+**422** `validation_error` and nothing is saved:
+
+```
+{"error": {"code": "validation_error",
+           "message": "Your experience 2, description contains a phone number. Please remove it. Employers get your contact details from Lily once they unlock your profile.",
+           "fields": {"experience.1.description": "This looks like it contains a phone number. Please remove it."}}}
+```
+
+`fields` has one entry for every offending field, keyed by its position (`headline`, `summary`,
+`location`, `skills.N.name`, `experience.N.company|title|description`, `education.N.school|qualification`,
+N counting from 0). With several, `message` lists them: "These parts of your profile contain contact
+details: headline (a social media handle); summary (a web link). Please remove them. ...". The text
+that was found is never repeated in the response. Years, dates, salary figures and technology names
+(ASP.NET, Node.js) pass. This is a heuristic: it stops the obvious and lightly disguised attempts and
+cannot stop someone who describes a number in a way no pattern recognises. An existing profile that
+already holds a number can still be read; it is refused when it is next saved.
+
 Order of returned lists: skills by `years` (highest first) then name; experience and education
 newest `start` first. The order sent in a PUT is not kept.
 

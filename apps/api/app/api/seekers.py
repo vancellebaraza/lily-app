@@ -11,6 +11,7 @@ from app.route_check import LilyRouter
 from app.schemas.cv import DownloadUrlOut, UploadUrlIn, UploadUrlOut
 from app.schemas.jobs import MyApplicationPage
 from app.schemas.profile import ProfileIn, ProfileOut
+from app.services.contact_scan import ensure_no_contact_details
 from app.services.cv import CvService
 
 router = LilyRouter(prefix="/seekers", tags=["seekers"])
@@ -25,6 +26,8 @@ async def get_profile(me: Me, db: DB) -> ProfileOut:
 
 @router.put("/me", response_model=ProfileOut)
 async def put_profile(data: ProfileIn, me: Me, db: DB) -> ProfileOut:
+    # Employers pay to unlock contact details, so none may be written into the free-text fields.
+    ensure_no_contact_details(data.model_dump())
     profile = await SeekerProfileRepository(db).replace_own(me, data)
     await db.commit()
     return profile

@@ -22,6 +22,7 @@ Windows (PowerShell) first, because that is the owner's machine. Run from the re
 | Seed dev data (idempotent, refuses production) | `python -m scripts.seed_dev` |
 | First admin | `python -m scripts.create_admin` (hidden password prompt, never printed) |
 | Regenerate `openapi.json` | `python -m scripts.export_openapi` |
+| Profiles that hold contact details (read only) | `python -m scripts.scan_profiles` |
 | Background worker (payment re-check, sweep, expiry) | `scripts
 un-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
 | Scheduler (sweep and expiry every minute) | `scripts
@@ -191,6 +192,13 @@ it is, the callback route must follow these rules:
 Today's mock provider does not follow rule 2 yet: `PaymentService.receive_callback` calls `reconcile()`
 inside the request, because the mock answers instantly and the tests rely on the unlock being done
 when the callback returns. Switch the route to queue the job when Daraja is added.
+
+### Contact details in profile text (built)
+`PUT /api/seekers/me` scans every free-text field with `app/services/contact_scan.py` and returns 422
+naming each field that holds a phone number, an email, a social handle or a link. It is a set of
+heuristics, not a guarantee. `tests/contact_corpus.py` holds the positive and negative examples and the
+known misses; add a case there whenever the detector is changed. `python -m scripts.scan_profiles`
+lists stored profiles that would now be refused (read only).
 
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.

@@ -351,6 +351,19 @@ un-worker.ps1`) against `lily-redis` and the dev
 - Docs: the Daraja fast-ack rules are in `docs/backend.md`. The current mock path still reconciles
   inside the callback request; that is written down there as a gap for when Daraja is added.
 
+## Contact details in profile text: done
+
+- `PUT /api/seekers/me` returns 422 naming the field when free text holds a phone number (Kenyan
+  forms, words, swapped letters), an email (also "at ... dot com"), a social handle or a link.
+  Years, salaries, dates, postal boxes and technology names pass.
+- Corpus (`tests/contact_corpus.py`): 84 positive and 88 negative examples. 3 false negatives and 1
+  false positive, all listed as known cases. The same people wrote the detector and the corpus, so
+  the numbers are optimistic; fuzzed dates, year ranges and salaries (about 4,500 generated strings
+  across 15 shapes) produce no false positives.
+- `python -m scripts.scan_profiles` (read only, in a read-only transaction) lists profiles that would
+  now be refused. It prints ids, field paths and kinds, never the contact details themselves.
+- Links are refused outright, including a GitHub or LinkedIn address.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).
