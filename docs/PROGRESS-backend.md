@@ -306,7 +306,9 @@ about 10,000.
 - The expiry job asks the provider one last time first: a success found then is fulfilled, not expired.
   A success confirmed later, by callback or by a status poll (expired payments are polled for 24 hours,
   at most every 30 seconds), still fulfils and logs "late success". We never keep money without delivering.
-- Scripts: `scriptsun-worker.ps1`, `scriptsun-beat.ps1` (Windows runs the worker with
+- Scripts: `scripts
+un-worker.ps1`, `scripts
+un-beat.ps1` (Windows runs the worker with
   `--pool=solo`), `scripts/run-worker`, `scripts/run-beat` (Linux). Run one worker and exactly one beat.
   Both need `lily-redis`. The beat schedule file `.celerybeat-schedule` is git-ignored.
 - An unlock is created only by `fulfil_payment` (idempotent, trigger guard unchanged) and is permanent for
@@ -317,12 +319,37 @@ about 10,000.
   one employer starting five times at once (one payment, one push; the test fails if the advisory lock
   is removed), a callback racing the sweep and expiry, the rate limit, phone rules, raw body stored,
   masked phones in logs, role matrix, source scans, the mock settling itself through the real handler.
-- Checked by hand: started a real worker (`scriptsun-worker.ps1`) against `lily-redis` and the dev
+- Checked by hand: started a real worker (`scripts
+un-worker.ps1`) against `lily-redis` and the dev
   database, queued `payments.recheck` and `payments.sweep`; both ran and succeeded, one event loop reused.
   Beat starts and loads the schedule; it was stopped before a scheduled task fired, so a beat-to-worker
   round trip is not verified.
 - Verified: ruff, mypy and the full suite (419 tests) pass.
 - Left alone: `settings.unlock_price_kes` (unused now), the frontend CONTRACT-ISSUES items.
+
+## Payment safety net: done
+
+- Sweep: `payments.sweep` now also asks the provider about **expired** payments (not asked for 5
+  minutes) as well as pending ones, for 24 hours after creation. A late success unlocks through
+  `reconcile()`, the same single path as a callback. The status poll uses the same 24 hour window
+  (it was 24 hours after expiry before, 15 minutes longer).
+- Migration `0006_payment_needs_review`: status `needs_review`, columns `review_reason`,
+  `reported_amount_kes`, `reported_receipt`, a unique index on `mpesa_receipt`, and
+  `fulfil_payment()` now returns `needs_review` for such a payment, so even a direct call cannot
+  unlock it. Indexes for the admin list. Downgrade turns review rows into `expired`.
+- `reconcile()` sets `needs_review` for a provider success with a wrong amount, no receipt, a
+  malformed receipt or a receipt already used. Before, a wrong amount stayed pending and then
+  expired. A `needs_review` payment is final until a person decides: the provider is not asked again.
+- Decisions the brief did not cover: the employer status word `needs_review` is new in
+  `GET /api/payments/{id}/status`; `POST /api/payments/stk` returns 409 while a payment for that
+  candidate is under review (a second payment would charge twice); the receipt format check is
+  letters and digits, 6 to 32 long (Daraja receipts are 10; this is a loose guard).
+- `GET /api/admin/payments` (admin only, status filter, keyset paged, phone masked to the last 3
+  digits in SQL, `needs_review_count`).
+- Source-scan test: `PaymentWorkerRepository` may name only `payments` and `payment_callbacks`; the
+  scan is itself tested against classes that stray.
+- Docs: the Daraja fast-ack rules are in `docs/backend.md`. The current mock path still reconciles
+  inside the callback request; that is written down there as a gap for when Daraja is added.
 
 ## Not yet verified
 

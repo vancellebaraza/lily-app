@@ -44,7 +44,7 @@ class PaymentStarted(BaseModel):
     expires_at: datetime
 
 
-PaymentStatusWord = Literal["pending", "succeeded", "failed", "expired"]
+PaymentStatusWord = Literal["pending", "succeeded", "failed", "expired", "needs_review"]
 
 
 class PaymentStatusOut(BaseModel):

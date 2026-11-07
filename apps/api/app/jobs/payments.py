@@ -16,7 +16,12 @@ from app.celery_app import celery_app
 from app.db import get_sessionmaker
 from app.integrations.payments import get_payment_provider
 from app.repositories.payments import PaymentWorkerRepository
-from app.services.payments import RECHECK_AFTER_SECONDS, PaymentService
+from app.services.payments import (
+    EXPIRED_REQUERY_SECONDS,
+    LATE_SUCCESS_WINDOW,
+    RECHECK_AFTER_SECONDS,
+    PaymentService,
+)
 
 log = logging.getLogger(__name__)
 
@@ -41,9 +46,19 @@ async def recheck_payment_job(payment_id: uuid.UUID) -> str:
 
 
 async def sweep_pending_job() -> int:
-    """Re-check every pending payment older than 30 seconds. Returns how many were checked."""
+    """The safety net for a lost callback. Re-check every payment that is still unresolved:
+
+    * pending for more than 30 seconds, and
+    * expired but not asked about for 5 minutes,
+
+    for 24 hours after it was created. Everything goes through PaymentService.reconcile, so a late
+    success unlocks through the same single path as a callback. Returns how many were checked."""
     async with get_sessionmaker()() as db:
-        ids = await PaymentWorkerRepository(db).pending_ids_older_than(RECHECK_AFTER_SECONDS)
+        ids = await PaymentWorkerRepository(db).unresolved_ids(
+            pending_older_than=RECHECK_AFTER_SECONDS,
+            expired_requery_every=EXPIRED_REQUERY_SECONDS,
+            window_seconds=int(LATE_SUCCESS_WINDOW.total_seconds()),
+        )
     for payment_id in ids:
         try:
             await recheck_payment_job(payment_id)

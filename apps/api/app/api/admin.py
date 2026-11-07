@@ -5,8 +5,10 @@ from fastapi import Depends, Query
 
 from app.access import DB, admin_only
 from app.principal import Principal
+from app.repositories.admin_payments import AdminPaymentRepository
 from app.repositories.approvals import ApprovalRepository
 from app.route_check import LilyRouter
+from app.schemas.admin_payments import AdminPaymentPage, AdminPaymentStatus
 from app.schemas.approvals import ApprovalItem, ApprovalPage, ApprovalStatus, ApproveIn, RejectIn
 
 router = LilyRouter(prefix="/admin", tags=["admin"])
@@ -41,3 +43,15 @@ async def reject(user_id: uuid.UUID, data: RejectIn, me: Admin, db: DB) -> Appro
     item = await ApprovalRepository(db).decide(me, user_id, "rejected", data.reason)
     await db.commit()
     return item
+
+
+@router.get("/payments", response_model=AdminPaymentPage)
+async def list_payments(
+    me: Admin,
+    db: DB,
+    status: AdminPaymentStatus | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> AdminPaymentPage:
+    """Newest first. `status=needs_review` lists the payments waiting for a person."""
+    return await AdminPaymentRepository(db).list(me, status, limit, cursor)

@@ -403,7 +403,8 @@ async def test_a_provider_success_for_the_wrong_amount_is_not_fulfilled(
 
     monkeypatch.setattr(provider(), "query_status", short_paid)
     assert (await post_callback(client, rid)).status_code == 200
-    assert (await payment_row(owner_engine, pid))["status"] == "pending"
+    # Not unlocked, and no longer left pending to expire: a person has to look at it.
+    assert (await payment_row(owner_engine, pid))["status"] == "needs_review"
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 0
 
 

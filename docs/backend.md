@@ -22,8 +22,10 @@ Windows (PowerShell) first, because that is the owner's machine. Run from the re
 | Seed dev data (idempotent, refuses production) | `python -m scripts.seed_dev` |
 | First admin | `python -m scripts.create_admin` (hidden password prompt, never printed) |
 | Regenerate `openapi.json` | `python -m scripts.export_openapi` |
-| Background worker (payment re-check, sweep, expiry) | `scriptsun-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
-| Scheduler (sweep and expiry every minute) | `scriptsun-beat.ps1` (Linux: `scripts/run-beat`). Run exactly one beat |
+| Background worker (payment re-check, sweep, expiry) | `scripts
+un-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
+| Scheduler (sweep and expiry every minute) | `scripts
+un-beat.ps1` (Linux: `scripts/run-beat`). Run exactly one beat |
 
 Only containers `lily-postgres` (5433) and `lily-redis` (6380) may run. Tests use a separate
 `lily_test` database rebuilt from the migrations, never dev data.
@@ -51,7 +53,7 @@ app/
   celery_app.py        Celery app and beat schedule
   jobs/                payments.py (async jobs + thin Celery tasks), schedule.py (queue the re-check)
   integrations/        email/, storage/ (base.py, mock.py, real.py), payments/ (base.py, mock.py), later sms/, video/, live/, cvparser/
-alembic/versions/      0001 ... 0005_payment_callbacks.py
+alembic/versions/      0001 ... 0006_payment_needs_review.py
 scripts/               check_r2, create_admin, export_openapi, seed_dev
 tests/                 conftest, actors, helpers, test_* (role matrix, route declarations, code rules, db security)
 ```
@@ -149,6 +151,46 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
   permanent for the employer and candidate pair.
 - Not built: real Daraja code (`PAYMENTS_PROVIDER=mpesa` raises "not built"), refunds, course payments
   (slice 7 reuses the payment table and `reconcile`).
+
+### Payment safety net (built)
+- **Lost callbacks.** `payments.sweep` (every minute) asks the provider about every payment that is
+  still unresolved, for 24 hours after it was created: pending ones older than 30 seconds, and
+  expired ones not asked about for 5 minutes. The status poll uses the same 24 hour window. All of it
+  goes through `PaymentService.reconcile()`, so a late success unlocks the contact through the same
+  single path as a callback.
+- **`needs_review`.** When the provider confirms money but the amount or receipt is wrong
+  (`amount_mismatch`, `missing_receipt`, `invalid_receipt`, or `receipt_reused` for a receipt that
+  already paid another payment), `reconcile()` sets the payment to `needs_review`, keeps what the
+  provider said in `review_reason`, `reported_amount_kes` and `reported_receipt`, and never unlocks.
+  `fulfil_payment()` itself refuses such a payment, and nothing asks the provider again. The employer
+  cannot start a second payment for that candidate meanwhile. There is no resolve route yet.
+- **Admin view.** `GET /api/admin/payments` (`status` filter, `status=needs_review` for the queue,
+  keyset paged, phone shown as the last 3 digits only).
+- **No-user repository.** `PaymentWorkerRepository` runs with no acting user, so a test scans its
+  source and fails if it names any table other than `payments` and `payment_callbacks`, builds SQL
+  from anything but the fixed column list, or uses the ORM models.
+
+### The Daraja callback: acknowledge fast, work in a job
+The real M-Pesa (Daraja) integration is not built (`PAYMENTS_PROVIDER=mpesa` raises "not built"). When
+it is, the callback route must follow these rules:
+
+1. **Answer 200 at once.** Safaricom expects a reply within seconds and retries or gives up on a
+   slow endpoint. The request does only what is cheap and local: check the secret in the path (404 if
+   wrong), store the raw body in `payment_callbacks`, queue a Celery job, return
+   `{"status": "ok"}`. It always returns 200 after the secret check, even for a body that makes no
+   sense, so the provider never retries because of us.
+2. **Do the real work in the job, not in the request.** The job calls `PaymentService.reconcile()`:
+   ask the provider (STK Query) for the truth, then fail the payment or fulfil it. Nothing slow runs
+   inside the request: no provider call, no `fulfil_payment`, no waiting on locks.
+3. **The body decides nothing.** Only the checkout request id is read from it, to know which
+   payment to look at. Amount, receipt and result code always come from the provider's own answer.
+4. **A lost job is not a lost payment.** If the queue is down the request still returns 200 (log it);
+   the sweep finds the payment within a minute and for 24 hours. Jobs are idempotent, so a callback
+   that arrives twice, or races the sweep, unlocks once.
+
+Today's mock provider does not follow rule 2 yet: `PaymentService.receive_callback` calls `reconcile()`
+inside the request, because the mock answers instantly and the tests rely on the unlock being done
+when the callback returns. Switch the route to queue the job when Daraja is added.
 
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.

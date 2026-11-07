@@ -242,7 +242,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 ## 7. Database (PostgreSQL 16)
 
 27 tables, UUID primary keys (`gen_random_uuid()`), foreign keys with indexes, CHECK constraints.
-Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`.
+Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`, `0006_payment_needs_review`.
 
 | Table | Purpose and key columns |
 | --- | --- |
@@ -263,7 +263,7 @@ Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`,
 | `applications` | `job_id`, `seeker_id`, `status` (submitted/reviewed/rejected), unique per job and seeker |
 | `courses` | `title`, `description`, `price_kes`, `published` |
 | `lessons` | `course_id`, `title`, `position`, `video_file_id`, `duration_seconds` |
-| `payments` | `user_id`, `target_type` (unlock/course), `target_id`, `amount_kes`, `phone`, `status` (pending/paid/failed/expired), `checkout_request_id` (unique), `mpesa_receipt`, `failure_reason`, `expires_at`, `last_queried_at`, `paid_at` |
+| `payments` | `user_id`, `target_type` (unlock/course), `target_id`, `amount_kes`, `phone`, `status` (pending/paid/failed/expired/needs_review), `checkout_request_id` (unique), `mpesa_receipt`, `failure_reason`, `expires_at`, `last_queried_at`, `paid_at` |
 | `payment_callbacks` | `payment_id` (null if unknown), `checkout_request_id`, `raw_body`, `received_at`. Insert and select only for the app login (migration 0005). A partial unique index allows one pending unlock payment per employer and candidate |
 | `unlocks` | `employer_id`, `seeker_id`, `payment_id`, unique per employer and seeker |
 | `enrollments` | `user_id`, `course_id`, `payment_id`, unique per user and course |

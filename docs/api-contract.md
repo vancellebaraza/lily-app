@@ -441,7 +441,7 @@ with **200** and no second prompt is sent (the phone in the body is then ignored
 | Status | Meaning |
 | --- | --- |
 | 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) |
-| 409 `conflict` | this employer has already unlocked the candidate |
+| 409 `conflict` | this employer has already unlocked the candidate, or a payment for this candidate is under review (`needs_review`) |
 | 422 `validation_error` | bad phone or an extra field (`fields` names it) |
 | 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
 | 502 `provider_unavailable` | the provider could not be reached; the payment is marked failed and the employer may try again at once |
@@ -451,7 +451,7 @@ Role `employer`, **approved** only; the owner only (another employer's payment, 
 is **404**). Returns **200**:
 
 ```
-{payment_id, status: "pending"|"succeeded"|"failed"|"expired",
+{payment_id, status: "pending"|"succeeded"|"failed"|"expired"|"needs_review",
  failure_code: null|"user_cancelled"|"insufficient_funds"|"timeout"|"failed"|"provider_error",
  unlocked: boolean, expires_at}
 ```
@@ -461,6 +461,15 @@ read (`GET /api/candidates/{id}/contact`). Poll about every 2 seconds while `pen
 asks the provider itself at most every 30 seconds, so a missing callback does not leave the payment
 stuck. A payment that is `expired` may still turn `succeeded` if the provider later confirms the
 money (we never keep money without delivering): keep the "unlocked" check in mind after expiry.
+The server keeps asking the provider about an expired payment for 24 hours after it was created, so
+a lost callback still ends in an unlock.
+
+`needs_review` means the provider confirmed money but the amount or the receipt is not what we
+expected (wrong amount, no receipt, a malformed receipt, or a receipt already used by another
+payment). Nothing is unlocked automatically and the server stops asking the provider; a person
+resolves it (there is no route for that yet). Show the employer "We received your payment and are
+checking it" and do not offer a second payment: `POST /api/payments/stk` for that candidate gives
+**409** `conflict` while one payment is under review.
 
 ### POST /api/payments/callback/{secret}: built, provider only
 Public (no cookie, no CSRF). `{secret}` is `PAYMENT_CALLBACK_SECRET`, compared in constant time;
@@ -524,11 +533,35 @@ Rules for both decisions:
   approved employer passes routes that need approval; a pending or rejected one gets **403**
   `not_approved`.
 
+### GET /api/admin/payments: built
+Role `admin` only (others **403**, signed-out **401**). Every payment, newest first (`created_at`
+descending, `id` descending), keyset paged. Query: `status=pending|paid|failed|expired|needs_review`
+(none = all), `limit` 1 to 100 (default 20), `cursor`. A bad `status`, `limit` or `cursor` gives
+**422**. Returns **200**:
+
+```
+{"items": [payment], "next_cursor": null | "string", "needs_review_count": 0}
+
+payment = {id, employer_id, employer_name, target_type: "unlock"|"course", target_id,
+           amount_kes, phone: "*********678", status, mpesa_receipt | null, failure_reason | null,
+           review_reason | null, reported_amount_kes | null, reported_receipt | null,
+           created_at, expires_at, paid_at | null, last_queried_at | null}
+```
+
+- `phone` is masked: nine asterisks and the **last 3 digits**. The full number never leaves the
+  database for this route.
+- **Payments waiting for a person:** `?status=needs_review`. `needs_review_count` is always the total
+  number of such payments, whatever the filter, so the console can show a badge.
+- For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt` or
+  `receipt_reused`; `reported_amount_kes` and `reported_receipt` are what the provider said (they
+  are not confirmed, so `mpesa_receipt` stays `null`).
+
 ### Still planned
 
 - `GET /api/admin/users`
 - `GET, POST, PUT /api/admin/courses`
-- `GET /api/admin/payments`, `GET /api/admin/audit`
+- `GET /api/admin/audit`
+- Resolving a `needs_review` payment (approve or refund) is not built.
 
 ## Other
 

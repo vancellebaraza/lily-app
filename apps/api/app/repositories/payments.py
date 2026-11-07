@@ -31,7 +31,7 @@ class PaymentRow:
     target_id: uuid.UUID
     amount_kes: int
     phone: str
-    status: str  # pending | paid | failed | expired
+    status: str  # pending | paid | failed | expired | needs_review
     checkout_request_id: str
     failure_reason: str | None
     created_at: datetime
@@ -74,6 +74,22 @@ class PaymentRepository:
                     text(
                         "SELECT EXISTS (SELECT 1 FROM unlocks "
                         "WHERE employer_id = :e AND seeker_id = :s)"
+                    ),
+                    {"e": actor.user_id, "s": seeker_id},
+                )
+            ).scalar_one()
+        )
+
+    async def has_needs_review(self, actor: Principal, seeker_id: uuid.UUID) -> bool:
+        """Money we hold for this pair is being reviewed: do not take a second payment."""
+        _require_employer(actor)
+        return bool(
+            (
+                await self.db.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM payments WHERE user_id = :e "
+                        "AND target_type = 'unlock' AND target_id = :s "
+                        "AND status = 'needs_review')"
                     ),
                     {"e": actor.user_id, "s": seeker_id},
                 )
@@ -233,15 +249,64 @@ class PaymentWorkerRepository:
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]
 
-    async def pending_ids_older_than(self, seconds: int, limit: int = 200) -> list[uuid.UUID]:
+    async def unresolved_ids(
+        self,
+        pending_older_than: int,
+        expired_requery_every: int,
+        window_seconds: int,
+        limit: int = 200,
+    ) -> list[uuid.UUID]:
+        """Payments the sweep should ask the provider about.
+
+        Pending ones older than `pending_older_than` seconds, and expired ones not asked about for
+        `expired_requery_every` seconds. Both only while the payment is younger than the window
+        (24 hours after creation). The least recently asked come first, so a long list cannot
+        starve the older entries.
+        """
         rows = await self.db.execute(
             text(
-                "SELECT id FROM payments WHERE status = 'pending' "
-                "AND created_at <= now() - make_interval(secs => :s) ORDER BY created_at LIMIT :n"
+                "SELECT id FROM payments "
+                "WHERE created_at > now() - make_interval(secs => :w) AND ("
+                "  (status = 'pending' AND created_at <= now() - make_interval(secs => :p))"
+                "  OR (status = 'expired' AND "
+                "      coalesce(last_queried_at, created_at) <= now() - make_interval(secs => :e))"
+                ") ORDER BY coalesce(last_queried_at, created_at) LIMIT :n"
             ),
-            {"s": seconds, "n": limit},
+            {"w": window_seconds, "p": pending_older_than, "e": expired_requery_every, "n": limit},
         )
         return [r[0] for r in rows]
+
+    async def receipt_in_use(self, payment_id: uuid.UUID, receipt: str) -> bool:
+        """Has this provider receipt already paid for a different payment?"""
+        return bool(
+            (
+                await self.db.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM payments "
+                        "WHERE mpesa_receipt = :r AND id <> :id)"
+                    ),
+                    {"r": receipt, "id": payment_id},
+                )
+            ).scalar_one()
+        )
+
+    async def mark_needs_review(
+        self,
+        payment_id: uuid.UUID,
+        reason: str,
+        reported_amount_kes: int | None,
+        reported_receipt: str | None,
+    ) -> bool:
+        """The provider says money arrived but it does not match. Nothing is delivered."""
+        result = await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'needs_review', review_reason = :r, "
+                "reported_amount_kes = :a, reported_receipt = :c, updated_at = now() "
+                "WHERE id = :id AND status IN ('pending', 'expired')"
+            ),
+            {"r": reason, "a": reported_amount_kes, "c": reported_receipt, "id": payment_id},
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
 
     async def due_for_expiry_ids(self, limit: int = 200) -> list[uuid.UUID]:
         rows = await self.db.execute(

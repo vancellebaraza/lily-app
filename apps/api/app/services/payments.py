@@ -13,6 +13,7 @@ turns a successful payment into an unlock. The rules:
 
 import hmac
 import logging
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -23,7 +24,12 @@ from app import ratelimit
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.errors import AppError, conflict, not_found
-from app.integrations.payments.base import FAILURE_CODES, PaymentProvider, ProviderError
+from app.integrations.payments.base import (
+    FAILURE_CODES,
+    PaymentProvider,
+    ProviderError,
+    ProviderStatus,
+)
 from app.logging_setup import mask_phone
 from app.principal import Principal
 from app.repositories.payments import (
@@ -39,10 +45,20 @@ log = logging.getLogger(__name__)
 START_LIMIT = 3
 START_WINDOW_SECONDS = 10 * 60
 RECHECK_AFTER_SECONDS = 30
-LATE_SUCCESS_WINDOW = timedelta(hours=24)  # how long a status poll keeps asking about expired
+# How long after creation we keep asking the provider about a payment that did not settle: the
+# status poll and the sweep use the same window, so a late success is found by either.
+LATE_SUCCESS_WINDOW = timedelta(hours=24)
+EXPIRED_REQUERY_SECONDS = 5 * 60  # the sweep asks about an expired payment this often
 MAX_CALLBACK_BYTES = 64 * 1024
+_RECEIPT = re.compile(r"[A-Za-z0-9]{6,32}")
 
-_STATUS_WORD = {"pending": "pending", "paid": "succeeded", "failed": "failed", "expired": "expired"}
+_STATUS_WORD = {
+    "pending": "pending",
+    "paid": "succeeded",
+    "failed": "failed",
+    "expired": "expired",
+    "needs_review": "needs_review",
+}
 
 
 def provider_unavailable() -> AppError:
@@ -67,6 +83,11 @@ class PaymentService:
         await repo.lock_start(actor, candidate_id)
         if await repo.is_unlocked(actor, candidate_id):
             raise conflict("You have already unlocked this candidate.")
+        if await repo.has_needs_review(actor, candidate_id):
+            raise conflict(
+                "A payment for this candidate is being reviewed. Please contact support "
+                "instead of paying again."
+            )
         await repo.expire_stale_pending(actor, candidate_id)
         existing = await repo.find_pending(actor, candidate_id)
         if existing is not None:
@@ -130,7 +151,7 @@ class PaymentService:
         now = datetime.now(UTC)
         if row.status == "pending":
             pass
-        elif row.status == "expired" and now - row.expires_at < LATE_SUCCESS_WINDOW:
+        elif row.status == "expired" and now - row.created_at < LATE_SUCCESS_WINDOW:
             pass
         else:
             return False
@@ -177,8 +198,9 @@ class PaymentService:
         row = await workers.get(payment_id)
         if row is None:
             return "skipped"
-        if row.status in ("paid", "failed"):
-            return "already_paid" if row.status == "paid" else "failed"
+        if row.status in ("paid", "failed", "needs_review"):
+            # needs_review is final until a person decides: no provider call, no unlock.
+            return "already_paid" if row.status == "paid" else row.status
         if row.checkout_request_id.startswith(PENDING_PREFIX):
             return "skipped"  # the push has not been confirmed yet
         try:
@@ -203,19 +225,26 @@ class PaymentService:
             return "failed"
 
         # The provider says the money arrived. Check it is the money we asked for.
-        if not answer.receipt or answer.amount_kes != row.amount_kes:
-            await self.db.commit()
-            log.error(
-                "provider success does not match the payment; not fulfilled",
-                extra={
-                    "ctx": {
-                        "payment_id": str(row.id),
-                        "expected_kes": row.amount_kes,
-                        "got_kes": answer.amount_kes,
-                    }
-                },
+        reason = await self._mismatch(workers, row, answer)
+        if reason is not None:
+            changed = await workers.mark_needs_review(
+                row.id, reason, answer.amount_kes, answer.receipt
             )
-            return "mismatch"
+            await self.db.commit()
+            if changed:
+                log.error(
+                    "provider success does not match the payment; held for review, not fulfilled",
+                    extra={
+                        "ctx": {
+                            "payment_id": str(row.id),
+                            "reason": reason,
+                            "expected_kes": row.amount_kes,
+                            "got_kes": answer.amount_kes,
+                        }
+                    },
+                )
+            return "needs_review"
+        assert answer.receipt is not None  # _mismatch refuses a missing receipt
         result = await self._fulfil(row.checkout_request_id, answer.receipt)
         if result == "fulfilled":
             log.info(
@@ -228,6 +257,21 @@ class PaymentService:
                     extra={"ctx": {"payment_id": str(row.id)}},
                 )
         return result
+
+    @staticmethod
+    async def _mismatch(
+        workers: PaymentWorkerRepository, row: PaymentRow, answer: ProviderStatus
+    ) -> str | None:
+        """Why a confirmed success cannot be trusted, or None when it is the money we expected."""
+        if not answer.receipt:
+            return "missing_receipt"
+        if answer.amount_kes != row.amount_kes:
+            return "amount_mismatch"
+        if _RECEIPT.fullmatch(answer.receipt) is None:
+            return "invalid_receipt"
+        if await workers.receipt_in_use(row.id, answer.receipt):
+            return "receipt_reused"  # one provider receipt can only pay once
+        return None
 
     async def _fulfil(self, checkout_request_id: str, receipt: str) -> str:
         """The one call to the SQL function that marks a payment paid and creates the unlock."""
