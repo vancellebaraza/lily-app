@@ -137,3 +137,42 @@ export const COMPANY_LIMITS = {
   website: 300,
   description: 5000,
 } as const;
+
+/** An employer's place in the approval queue. */
+export type Decision = "pending" | "approved" | "rejected";
+
+/**
+ * One employer account in the admin approval queue (GET /admin/approvals). `company` has the same six
+ * strings as the company profile, blank when the employer has not filled it in. `reason` is the admin's
+ * note from the latest decision.
+ */
+export type Approval = {
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  status: Decision;
+  company: CompanyProfile;
+  created_at: string;
+  decided_at: string | null;
+  reason: string | null;
+};
+
+export type ApprovalPage = { items: Approval[]; next_cursor: string | null };
+
+/** A reject needs a reason of 1 to 500 characters; an approve may carry a note of up to 500. */
+export const REASON_MAX = 500;
+
+/** What the admin screens need from GET /admin/payments to count unlocks. The API sends more fields. */
+export type AdminPayment = { id: string; target_type: "unlock" | "course"; status: string };
+export type AdminPaymentPage = { items: AdminPayment[]; next_cursor: string | null };
+
+/**
+ * ASSUMED, not in the contract yet: GET /admin/users?role=seeker returns this shape, paged like the
+ * approvals. Only the mock serves it today. The live app does not call it.
+ */
+export type AdminUser = { id: string; full_name: string; role: "seeker" | "employer"; created_at: string };
+export type AdminUserPage = { items: AdminUser[]; next_cursor: string | null };
+
+/** A count worked out by reading pages. `capped` means there were more pages than we read. */
+export type Counted = { count: number; capped: boolean };

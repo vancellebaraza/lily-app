@@ -274,3 +274,43 @@
     --motion-duration: 0.01ms;
   }
 }
+
+/*
+ * Admin area. NEW tokens only. The admin screens sit in the same shell but are meant to feel like a
+ * different room: a deep green-black sidebar, a teal accent instead of blue, and a cooler paper
+ * canvas. They are applied by overriding the existing variables inside [data-area="admin"], which
+ * AppLayout sets on its root for the admin role, so no component needs its own admin colours.
+ * Contrast notes are against the surface the colour sits on.
+ */
+@theme {
+  --color-admin-accent: #0a6b5a; /* 6.4:1 on white */
+  --color-admin-accent-strong: #07524a; /* hover and pressed, 9.6:1 on white */
+  --color-admin-accent-tint: #e1f1ed;
+  --color-admin-sidebar: #0f1f1c;
+  --color-admin-sidebar-raised: #1a322d;
+  --color-admin-sidebar-muted: #93ada6; /* labels on the sidebar, 7:1 */
+  --color-admin-on-sidebar-soft: #d3e4df; /* 12:1 on the sidebar */
+  --color-admin-canvas: #f1f4f1;
+  --color-admin-tile-from: #46c7a8;
+  --color-admin-tile-to: #0a6b5a;
+  --color-admin-warn: #8a4b00; /* "waiting" text, 6.3:1 on its tint */
+  --color-admin-warn-tint: #fff1d6;
+}
+
+[data-area="admin"] {
+  --color-accent: var(--color-admin-accent);
+  --color-accent-strong: var(--color-admin-accent-strong);
+  --color-accent-tint: var(--color-admin-accent-tint);
+  --color-accent-on-cream: var(--color-admin-accent-strong);
+  --color-sidebar: var(--color-admin-sidebar);
+  --color-sidebar-raised: var(--color-admin-sidebar-raised);
+  --color-sidebar-muted: var(--color-admin-sidebar-muted);
+  --color-on-sidebar-soft: var(--color-admin-on-sidebar-soft);
+  --color-cream: var(--color-admin-canvas);
+  --color-tile-blue-from: var(--color-admin-tile-from);
+  --color-tile-blue-to: var(--color-admin-tile-to);
+  --color-tile-dark-from: #2b4a43;
+  --color-tile-dark-to: #12251f;
+  --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(70 199 168 / 0.45), 0 4px 10px rgb(0 0 0 / 0.35);
+  --focus-ring: 3px solid var(--color-admin-accent);
+}

@@ -1,5 +1,10 @@
 import type {
+  AdminPaymentPage,
+  AdminUserPage,
+  Approval,
   AuthResponse,
+  Counted,
+  Decision,
   CvDownload,
   CvUploadRequest,
   CvUploadTicket,
@@ -39,6 +44,10 @@ export type ErrorHandlers = {
 
 /** Auth calls where a 401 or 403 is an answer for the form, not a reason to redirect. */
 const OWN_ERROR_PATHS = new Set(["/auth/login", "/auth/signup", "/auth/me", "/auth/logout"]);
+
+/** Pages of 100, at most this many, so a huge list never freezes the screen. 10 x 100 = 1,000 rows. */
+export const PAGE_SIZE = 100;
+export const MAX_PAGES = 10;
 
 const NETWORK_MESSAGE = "We can't reach Lily right now. Check your connection and try again.";
 
@@ -97,6 +106,24 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     return result;
   }
 
+  /** Reads pages until there is no next one or the cap is reached. */
+  async function readPages<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<{ items: T[]; capped: boolean }> {
+    const items: T[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const query = new URLSearchParams({ ...params, limit: String(PAGE_SIZE) });
+      if (cursor) query.set("cursor", cursor);
+      const result: { items: T[]; next_cursor: string | null } = await request("GET", `${path}?${query}`);
+      items.push(...result.items);
+      cursor = result.next_cursor;
+      if (!cursor) return { items, capped: false };
+    }
+    return { items, capped: true };
+  }
+
   return {
     setErrorHandlers(next: ErrorHandlers) {
       handlers = next;
@@ -120,6 +147,32 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     getCompanyProfile: () => request<CompanyProfile>("GET", "/employers/me"),
     /** Replaces the whole profile. */
     saveCompanyProfile: (profile: CompanyProfile) => request<CompanyProfile>("PUT", "/employers/me", profile),
+    /**
+     * Admin: every employer with this status, newest first. The API sends waiting employers oldest
+     * first and decided ones by newest decision, so the order is settled here: by signup date for
+     * waiting ones, by decision date for the rest.
+     */
+    async listApprovals(status: Decision): Promise<{ items: Approval[]; capped: boolean }> {
+      const { items, capped } = await readPages<Approval>("/admin/approvals", { status });
+      const when = (a: Approval) => (status === "pending" ? a.created_at : (a.decided_at ?? a.created_at));
+      return { items: items.sort((a, b) => when(b).localeCompare(when(a))), capped };
+    },
+    /** Admin: approve an employer. The note is optional and clears any older reason when left out. */
+    approveEmployer: (userId: string, reason?: string) =>
+      request<Approval>("POST", `/admin/approvals/${encodeURIComponent(userId)}/approve`, reason ? { reason } : {}),
+    /** Admin: reject an employer. The reason is required (1 to 500 characters). */
+    rejectEmployer: (userId: string, reason: string) =>
+      request<Approval>("POST", `/admin/approvals/${encodeURIComponent(userId)}/reject`, { reason }),
+    /** Admin: how many paid contact unlocks there are, counted from GET /admin/payments?status=paid. */
+    async countUnlocks(): Promise<Counted> {
+      const { items, capped } = await readPages<AdminPaymentPage["items"][number]>("/admin/payments", { status: "paid" });
+      return { count: items.filter((p) => p.target_type === "unlock").length, capped };
+    },
+    /** Admin: how many job seekers there are. ASSUMED endpoint, served by the mock only. */
+    async countSeekers(): Promise<Counted> {
+      const { items, capped } = await readPages<AdminUserPage["items"][number]>("/admin/users", { role: "seeker" });
+      return { count: items.length, capped };
+    },
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

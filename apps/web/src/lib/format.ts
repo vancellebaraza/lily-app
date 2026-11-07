@@ -16,3 +16,16 @@ export function normalisePhone(input: string): string | null {
   else national = digits;
   return /^[17]\d{8}$/.test(national) ? `254${national}` : null;
 }
+
+/** "8 Nov 2026", in Nairobi time. An unreadable value gives an empty string, not "Invalid Date". */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Nairobi" }).format(date);
+}
+
+/** A count for a tile: "1,284", or "1,000+" when we stopped reading pages. */
+export function formatCount(count: number, capped = false): string {
+  return `${count.toLocaleString("en-US")}${capped ? "+" : ""}`;
+}
