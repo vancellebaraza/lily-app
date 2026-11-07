@@ -411,3 +411,19 @@ Both panels are warm-white 24px cards with a nub toward the button on desktop, a
 - **Tests:** `HeaderButtons.test.tsx` (illustration and header tile are decorative, no controls in an empty panel), `e2e/header-buttons.spec.ts` (panel stays on screen and under 70dvh on phones), and the existing `shell.spec.ts` axe scans with each panel open at 360 and 1440 for seeker, employer and admin.
 - **Left alone:** landing, login, signup, page content, routes, API code, existing tokens, copy.
 - **Not checked:** a real phone, a screen reader.
+
+## Slice 5 — Admin area
+
+### Item 1 — Inventory of "Coming soon" (done, nothing built)
+
+Every Soon card, disabled sidebar row and "coming soon" sentence across the three areas, and whether `docs/api-contract.md` on `origin/backend` already has the endpoint. The list is in the slice report. The short version: the backend has already built most of what the Soon items wait for (jobs, applications, candidate search, unlock and payments); only courses, chat and notifications are still "planned" there.
+
+### Item 2 — Admin home and approvals (done)
+
+- `/admin`: four counts (waiting, approved employers, job seekers, contact unlocks) and the five newest waiting employers. Each number loads and fails on its own, with a skeleton, a "Try again", or "Not available yet". No number is invented: outside mock mode the job seeker count says "Not available yet" because the backend has no endpoint for it.
+- `/admin/approvals`: Waiting, Approved and Rejected lists (newest first); the open employer's company details beside the list on a wide screen, or one at a time on a phone (`?id=` in the address, so Back works); Approve with a confirm step; Reject with a required reason (1 to 500 characters, sent as `reason`); a toast; the list updating at once; and loading, error and empty states for every list. Keyboard: native buttons, focus goes into the confirm step or the reason box, Escape cancels and puts focus back. A decided employer can be decided the other way (the backend allows it).
+- Look: same shell, a different room. `[data-area="admin"]` in `tokens.css` swaps the accent to teal, the sidebar to deep green-black and the page canvas to a cooler paper. The pages use one bordered strip of counts and plain list rows instead of floating photo cards. `AppLayout` sets the attribute for the admin role only.
+- Mock: new employers start `pending`. The mock now keeps a signup date and the decision (status, reason, date) per account, and serves `GET /admin/approvals`, `POST /admin/approvals/{id}/approve|reject`, `GET /admin/payments` and an assumed `GET /admin/users`, with the contract's order, paging, 404, 409 and 422. A decision changes what that employer's own session reads from `/auth/me`. Seeded: four waiting employers, one rejected, two more seekers. Browsers that already saved accounts still get them.
+- The employer's waiting screen asks the server again when the tab regains focus, so an approval shows without a reload.
+- **Tests:** `lib/api/admin.test.ts` (queue order and paging, approve, reject, 403/404/409/422, CSRF, what the employer sees, client paging and cap), `features/admin/Approvals.test.tsx` (list, details, approve and reject flows including Cancel, Escape, empty reason, server refusal, somebody else decided first, network failure), `AdminHome.test.tsx` (counts, five newest, empty, capped, each tile's failure and loading), `PendingApproval.test.tsx` (refresh on focus), `shell.test.tsx` (admin tab bar), and `e2e/admin.spec.ts` (axe on home, list, details, confirm step, reject form and its error, at phone width and 1280; no sideways scroll at 360 and 1280; keyboard; Back; new employer approved then reaches `/employer`; demo employer rejected then sees the rejected screen).
+- **Not checked:** live mode against the real backend (the endpoints exist but were not called), a real phone, a screen reader.

@@ -31,7 +31,7 @@ describe("nav config", () => {
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
     expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile"]);
     expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company"]);
-    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin"]);
+    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals"]);
   });
 
   it("marks Home active only on the home page, the profile item on the profile page, and the waiting screen counts as the employer's Home", () => {
@@ -49,6 +49,7 @@ describe("nav config", () => {
     expect(titleFor("seeker", "/seeker")).toBe("Home");
     expect(titleFor("seeker", "/seeker/profile")).toBe("My profile");
     expect(titleFor("admin", "/admin")).toBe("Home");
+    expect(titleFor("admin", "/admin/approvals")).toBe("Approvals");
     expect(titleFor("employer", "/pending-approval")).toBe("Home");
     expect(titleFor("employer", "/employer/company")).toBe("Company profile");
   });
@@ -147,13 +148,14 @@ describe("Sidebar", () => {
 });
 
 describe("TabBar", () => {
-  it("lists only the real places of a seeker and of an employer, and is absent for roles with one place", () => {
+  it("lists only the real places of a seeker, an employer and an admin", () => {
     const { container, rerender } = render(<TabBar role="seeker" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile"]);
     rerender(<TabBar role="employer" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile"]);
     rerender(<TabBar role="admin" />);
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals"]);
+    expect(container).not.toBeEmptyDOMElement();
   });
 });
 

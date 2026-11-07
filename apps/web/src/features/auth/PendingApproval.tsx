@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { GlossTile } from "@/components/ui/GlossTile";
 import { AlertIcon, ClockIcon } from "@/components/ui/icons";
@@ -13,8 +14,22 @@ import { useSession } from "./session";
  * rejected (no action).
  */
 export function PendingApproval() {
-  const { user } = useSession();
+  const { user, refresh } = useSession();
   const rejected = user?.approval_status === "rejected";
+
+  // An admin may decide while this tab sits open. Ask again when the person comes back to it, so an
+  // approval (or a rejection) shows without a reload.
+  useEffect(() => {
+    const ask = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", ask);
+    window.addEventListener("focus", ask);
+    return () => {
+      document.removeEventListener("visibilitychange", ask);
+      window.removeEventListener("focus", ask);
+    };
+  }, [refresh]);
 
   return (
     <section className="mx-auto flex max-w-narrow flex-col items-center gap-4 rounded-card-lg border border-card-edge bg-card-warm p-8 text-center shadow-card-soft">

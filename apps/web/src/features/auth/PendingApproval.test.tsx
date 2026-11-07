@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const { session } = vi.hoisted(() => ({ session: { user: null as unknown } }));
+const { session, refresh } = vi.hoisted(() => ({ session: { user: null as unknown }, refresh: vi.fn() }));
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -10,7 +10,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("./session", () => ({ useSession: () => ({ user: session.user }) }));
+vi.mock("./session", () => ({ useSession: () => ({ user: session.user, refresh }) }));
 
 import { PendingApproval } from "./PendingApproval";
 
@@ -36,5 +36,14 @@ describe("PendingApproval", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("asks the server again when the person comes back to the tab, so an admin's decision shows without a reload", () => {
+    session.user = employer("pending");
+    refresh.mockClear();
+    render(<PendingApproval />);
+    expect(refresh).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event("focus"));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

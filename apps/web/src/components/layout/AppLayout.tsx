@@ -53,7 +53,7 @@ export function AppLayout({ user, onLogout, loggingOut = false, notice, children
     setCollapsed(!collapsed);
   }
   return (
-    <div className="min-h-dvh bg-cream lg:flex">
+    <div data-area={user.role === "admin" ? "admin" : undefined} className="min-h-dvh bg-cream lg:flex">
       <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name}
         collapsed={collapsed}
         onToggle={toggle}

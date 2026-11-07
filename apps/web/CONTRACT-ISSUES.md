@@ -95,3 +95,15 @@ Read from `origin/backend`. The contract is clear for `GET` and `PUT /api/employ
 5. **Unknown fields give 422.** The app sends exactly the six keys.
 
 Nothing else open.
+
+## Slice 5: admin approvals, checked against `docs/api-contract.md` on `origin/backend`
+
+`GET /api/admin/approvals`, `POST /api/admin/approvals/{id}/approve` and `/reject`, and `GET /api/admin/payments` are **built** in the contract, and the app is written against them. Nothing was called against the real backend yet. What did not fit, and what was assumed:
+
+1. **No totals, so counts come from reading pages (open).** The home counts waiting and approved employers, and paid unlocks, by reading every page (100 at a time, at most 10 pages) and counting. Over 1,000 rows it shows "1,000+". A `total` on those lists, or one `GET /api/admin/stats` returning `{pending_employers, approved_employers, seekers, unlocks}`, would make the home one cheap call.
+2. **Waiting is oldest first (open).** The contract sorts `pending` oldest signup first; the screens want newest first. The app reads all pages and sorts itself. A `?order=newest` option would avoid that.
+3. **Job seeker count: missing endpoint (open).** `GET /api/admin/users` is still "planned". The mock serves it with an **assumed** shape: `GET /api/admin/users?role=seeker&limit&cursor` returning `{items: [{id, full_name, role, created_at}], next_cursor}`, newest first. The live app does **not** call it; the Job seekers tile says "Not available yet" outside mock mode. If the real route returns a count or a different shape, only `countSeekers` in `lib/api/client.ts` and the flag `SEEKER_COUNT_AVAILABLE` in `features/admin/useAdmin.ts` change.
+4. **Unlock count from payments (assumed).** Counted as `status=paid` payments whose `target_type` is `unlock`. If a paid unlock can be refunded or reversed, this is not the right number.
+5. **The employer cannot see the reason (open).** `reason` is on the approval and in the admin list, but the user shape from `/auth/me` has no reason, so the employer's rejected screen still says "contact support". Say if the employer should see it.
+6. **`created_at` is the signup date.** The approval has `created_at` and `decided_at` only, so the "date" in the list is the signup date.
+7. **A decision can be changed afterwards (as the contract says).** The screens offer "Approve instead" on a rejected employer and "Reject instead" on an approved one.

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { RoleHome } from "@/features/auth/RoleHome";
+import { AdminHome } from "@/features/admin/AdminHome";
 
-export const metadata: Metadata = { title: "Home · Lily" };
+export const metadata: Metadata = { title: "Overview · Lily" };
 
-export default function AdminHome() {
-  return <RoleHome />;
+export default function AdminHomePage() {
+  return <AdminHome />;
 }

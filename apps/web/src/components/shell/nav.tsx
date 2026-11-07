@@ -40,7 +40,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   ],
   admin: [
     { id: "home", label: "Home", Icon: HomeIcon, href: "/admin" },
-    { id: "approvals", label: "Approvals", Icon: ShieldIcon },
+    { id: "approvals", label: "Approvals", Icon: ShieldIcon, href: "/admin/approvals" },
     { id: "payments", label: "Payments", Icon: CardIcon },
     { id: "content", label: "Content", Icon: LayersIcon },
   ],

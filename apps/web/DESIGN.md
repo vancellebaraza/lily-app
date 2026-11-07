@@ -531,3 +531,19 @@ The Messages and Notifications buttons in the signed-in shell (desktop top bar a
 | `review-animations` | Reduced motion removes the grow, as before. |
 | `break-ui` | A long title or item text wraps (`overflow-wrap:anywhere`) and the panel scrolls inside 70dvh on phones. |
 | `mobile-native` | Safe-area offsets, 70dvh cap, no sideways scroll at 360. |
+
+## Admin area (slice 5)
+
+Related to the seeker and employer areas, but its own room. Same shell, type, radii, press feedback and focus ring; different colour and layout feel.
+
+| | Seeker and employer | Admin |
+| --- | --- | --- |
+| Accent | blue `#0066cc` | teal `#0a6b5a` (6.4:1 on white) |
+| Sidebar | navy | deep green-black `#0f1f1c`; labels 7:1, soft text 12:1 |
+| Canvas | warm cream | cooler paper `#f1f4f1` |
+| Home | photo welcome card, ring cards, Soon cards | one bordered strip of four counts, then a plain list |
+| Lists | floating cards | divided rows, with the details beside the list from 1024px |
+
+How: new tokens `--color-admin-*` in `tokens.css`, and one `[data-area="admin"]` block that points the existing `--color-accent*`, `--color-sidebar*`, `--color-cream`, tile and focus-ring variables at them. `AppLayout` sets `data-area="admin"` on its root for the admin role, so no component carries admin colours. Status is always a word as well as a colour ("Waiting" amber `#8a4b00` on its tint 6.3:1, "Approved" green, "Rejected" red).
+
+Skills: `emil-design-eng` (no motion on choosing a row or switching a tab, which an admin does dozens of times a day; the confirm and reject panels use the existing 180ms `rise-in`; press squeeze on every button; no `transition: all`), `mobile-native` (44px targets, 16px+ text, hover only where hover exists, one thing at a time on a phone with a Back button, tab bar above the home bar), `break-ui` (a 63-character company name that wraps in the details and truncates in the list, an unnamed company, a blank company profile, a 500-character reason with a counter, 1,000+ rows), `apple-design` (one primary action per state, plain wording, a confirm step instead of a dialog so focus is never trapped).
