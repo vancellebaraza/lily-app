@@ -75,7 +75,7 @@ Nothing outside that folder knows which one runs.
 | Storage | StorageProvider | In-memory fake (tests) | R2 (dev and prod, different buckets) |
 | Course video | VideoProvider | Private R2 file + presigned link | Cloudflare Stream |
 | Live classes | LiveClassProvider | Placeholder room | Cloudflare RealtimeKit |
-| CV parsing | CvParser | Empty draft | Anthropic API |
+| AI helper (CV review, rewrite, create) | AiProvider | MockAiProvider | Anthropic API (`AI_PROVIDER=anthropic`) |
 
 ## 4. Repo, folders and git
 
@@ -242,7 +242,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 ## 7. Database (PostgreSQL 16)
 
 27 tables, UUID primary keys (`gen_random_uuid()`), foreign keys with indexes, CHECK constraints.
-Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`, `0006_payment_needs_review`.
+Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`, `0006_payment_needs_review`, `0007_ai_usage_and_consent`.
 
 | Table | Purpose and key columns |
 | --- | --- |

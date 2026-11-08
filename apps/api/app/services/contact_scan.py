@@ -28,15 +28,59 @@ MAX_SCANNED_CHARS = 20_000  # a field is at most 5,000 long; this only bounds th
 _INVISIBLE = dict.fromkeys(map(ord, "​‌‍‎‏⁠⁢⁣﻿­️⃣"))
 
 
-def _normalise(text: str) -> str:
+def _normalise(text: str, keep_lines: bool = False) -> str:
     """Fold look-alikes into plain characters: full-width and Arabic-Indic digits, non-breaking
-    spaces, zero-width characters. Whitespace runs become one space."""
+    spaces, zero-width characters. Whitespace runs become one space (with keep_lines, line breaks
+    stay and only the spaces around them collapse)."""
     text = unicodedata.normalize("NFKC", text[:MAX_SCANNED_CHARS]).translate(_INVISIBLE)
     if not text.isascii():
         text = "".join(
             str(unicodedata.decimal(c, "")) if not c.isascii() and c.isdigit() else c for c in text
         )
+    if keep_lines:
+        text = re.sub(r"[^\S\n]+", " ", text.replace("\r\n", "\n").replace("\r", "\n"))
+        return re.sub(r" ?\n[ \n]*", "\n", text)
     return re.sub(r"\s+", " ", text)
+
+
+Span = tuple[int, int]
+
+
+def _sub_mapped(
+    text: str, starts: list[int], ends: list[int], pattern: re.Pattern[str], repl: str
+) -> tuple[str, list[int], list[int]]:
+    """Replace every match by `repl` (one character) and keep, for each character of the result,
+    where it came from in the original text, so a match in the result can be traced back."""
+    out: list[str] = []
+    new_starts: list[int] = []
+    new_ends: list[int] = []
+    pos = 0
+    for m in pattern.finditer(text):
+        out.append(text[pos : m.start()])
+        new_starts += starts[pos : m.start()]
+        new_ends += ends[pos : m.start()]
+        out.append(repl)
+        new_starts.append(starts[m.start()])
+        new_ends.append(ends[m.end() - 1])
+        pos = m.end()
+    out.append(text[pos:])
+    new_starts += starts[pos:]
+    new_ends += ends[pos:]
+    return "".join(out), new_starts, new_ends
+
+
+def _identity(text: str) -> tuple[list[int], list[int]]:
+    return list(range(len(text))), list(range(1, len(text) + 1))
+
+
+def _merge(spans: list[Span]) -> list[Span]:
+    merged: list[Span] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 # --- phone numbers ----------------------------------------------------------------------------
@@ -111,12 +155,19 @@ def _is_phone(digits: str, plus: bool, separators: list[int], groups: list[int])
     return plus and 9 <= len(digits) <= 15 and digits[0] != "0"
 
 
-def _run_has_phone(run: list[tuple[str, bool, int]]) -> bool:
-    """Try every stretch of whole groups in a run of digit groups (e.g. 0712 | 345 | 678)."""
-    for i in range(len(run)):
+_Group = tuple[str, bool, int, int, int]  # digits, preceded by +, gap before, start, end
+
+
+def _run_spans(run: list[_Group]) -> list[Span]:
+    """Every phone number in a run of digit groups (e.g. 0712 | 345 | 678): the longest stretch of
+    whole groups that reads as a number, starting from each group not already used."""
+    spans: list[Span] = []
+    i = 0
+    while i < len(run):
         digits = ""
         seps: list[int] = []
         groups: list[int] = []
+        best = -1
         for j in range(i, min(len(run), i + 16)):
             if j > i:
                 seps.append(run[j][2])
@@ -125,17 +176,29 @@ def _run_has_phone(run: list[tuple[str, bool, int]]) -> bool:
             if len(digits) > 15:
                 break
             if _is_phone(digits, run[i][1], seps, groups):
-                return True
-    return False
+                best = j
+        if best >= 0:
+            spans.append((run[i][3], run[best][4]))
+            i = best + 1
+        else:
+            i += 1
+    return spans
 
 
-def has_phone(text: str) -> bool:
+def _mask_dates(text: str) -> str:
+    """Blank out dates, year ranges and postal boxes without moving anything else."""
     for pattern in _NOT_PHONE:
-        text = pattern.sub(" DATE ", text)
-    run: list[tuple[str, bool, int]] = []  # (digits, preceded by +, separator length before it)
+        text = pattern.sub(lambda m: "D" + " " * (len(m.group()) - 1), text)
+    return text
+
+
+def phone_spans(text: str) -> list[Span]:
+    text = _mask_dates(text)
+    spans: list[Span] = []
+    run: list[_Group] = []
     last_end = 0
     multiplier = 1
-    multiplier_span: tuple[int, int] | None = None
+    multiplier_span: Span | None = None
     for m in _TOKEN.finditer(text):
         token = m.group()
         if token.lower() in _MULTIPLIER:  # "double seven" means 77; it does not end the run
@@ -143,24 +206,27 @@ def has_phone(text: str) -> bool:
             continue
         digits = _digits_of(token) if len(token) <= 80 else None
         if digits is None:
-            if _run_has_phone(run):
-                return True
+            spans += _run_spans(run)
             run, multiplier, multiplier_span = [], 1, None
             continue
         gap = text[last_end : m.start()]
         if multiplier_span is not None:
             gap = text[last_end : multiplier_span[0]] + text[multiplier_span[1] : m.start()]
         if run and (len(gap) > 3 or not _SEPARATOR.fullmatch(gap)):
-            if _run_has_phone(run):
-                return True
+            spans += _run_spans(run)
             run = []
         if multiplier_span is not None and len(digits) == 1:
             digits *= multiplier
+        start = multiplier_span[0] if multiplier_span is not None else m.start()
         multiplier, multiplier_span = 1, None
         plus = _PLUS_BEFORE.search(text[max(0, m.start() - 3) : m.start()]) is not None
-        run.append((digits, plus, len(gap) if run else 0))
+        run.append((digits, plus, len(gap) if run else 0, start, m.end()))
         last_end = m.end()
-    return _run_has_phone(run)
+    return spans + _run_spans(run)
+
+
+def has_phone(text: str) -> bool:
+    return bool(phone_spans(text))
 
 
 # --- email addresses --------------------------------------------------------------------------
@@ -188,9 +254,28 @@ _EMAIL_PATTERNS = [
 ]
 
 
+def _deobfuscate(
+    text: str, extra: list[tuple[re.Pattern[str], str]] | None = None
+) -> tuple[str, list[int], list[int]]:
+    """Turn "(at)" into @ and "[dot]" into . (and apply `extra`), remembering where each character
+    of the result came from."""
+    starts, ends = _identity(text)
+    for pattern, repl in [(_BRACKET_AT, "@"), (_BRACKET_DOT, "."), *(extra or [])]:
+        text, starts, ends = _sub_mapped(text, starts, ends, pattern, repl)
+    return text, starts, ends
+
+
+def email_spans(text: str) -> list[Span]:
+    deobfuscated, starts, ends = _deobfuscate(text)
+    return [
+        (starts[m.start()], ends[m.end() - 1])
+        for p in _EMAIL_PATTERNS
+        for m in p.finditer(deobfuscated)
+    ]
+
+
 def has_email(text: str) -> bool:
-    deobfuscated = _BRACKET_DOT.sub(".", _BRACKET_AT.sub("@", text))
-    return any(p.search(deobfuscated) for p in _EMAIL_PATTERNS)
+    return bool(email_spans(text))
 
 
 # --- links ------------------------------------------------------------------------------------
@@ -221,11 +306,23 @@ _NOT_A_SITE_NAME = frozenset(
 )
 
 
+def link_spans(text: str) -> list[Span]:
+    # "[dot]" becomes "." and technology names that look like domains are blanked, with the
+    # position of every character remembered.
+    cleaned, starts, ends = _deobfuscate(text, [(_NOT_LINKS, " ")])
+    spans = [
+        (starts[m.start()], ends[m.end() - 1]) for p in _LINK_PATTERNS for m in p.finditer(cleaned)
+    ]
+    spans += [
+        (starts[m.start()], ends[m.end() - 1])
+        for m in _DOT_WORD_LINK.finditer(cleaned)
+        if m.group(1).lower() not in _NOT_A_SITE_NAME
+    ]
+    return spans
+
+
 def has_link(text: str) -> bool:
-    cleaned = _NOT_LINKS.sub(" ", _BRACKET_DOT.sub(".", text))
-    if any(p.search(cleaned) for p in _LINK_PATTERNS):
-        return True
-    return any(m.group(1).lower() not in _NOT_A_SITE_NAME for m in _DOT_WORD_LINK.finditer(cleaned))
+    return bool(link_spans(text))
 
 
 # --- social media handles ---------------------------------------------------------------------
@@ -258,7 +355,8 @@ _PLAIN_HANDLE = re.compile(r"[a-z]{4,}")
 _STRONG_GLUE = re.compile(r"(?i)id|handle|user ?name|is|name")
 
 
-def has_handle(text: str) -> bool:
+def handle_spans(text: str) -> list[Span]:
+    spans: list[Span] = []
     mentions_platform = (
         re.search(rf"(?i)(?<![a-z0-9])(?:{_PLATFORM})(?![a-z0-9])", text) is not None
     )
@@ -271,28 +369,31 @@ def has_handle(text: str) -> bool:
             or before == ""
             or before[-1] in ":-–|("
         ):
-            return True  # "Developer @Safaricom" has none of these, so it passes
+            spans.append(m.span())  # "Developer @Safaricom" has none of these, so it passes
     for m in _PLATFORM_HANDLE.finditer(text):
         handle = m["handle"]
         if not re.search(r"[a-z]", handle, re.I):
             continue
-        if m["at"]:
-            return True
-        glue = m["glue"]
-        if re.search(r"[0-9_]", handle):
-            return True
+        if m["at"] or re.search(r"[0-9_]", handle):
+            spans.append(m.span("handle"))
+            continue
         if handle.lower() in _NOT_A_HANDLE:
             continue
         # A plain lowercase word after the name of a platform counts only when it is clearly
         # given as the account: "ig: johndoe", "my telegram is johndoe", not "Instagram marketing".
+        glue = m["glue"]
         punctuated = glue.strip()[-1:] in ":=>–-" or _STRONG_GLUE.search(glue) is not None
         if (
             punctuated
             and _PLAIN_HANDLE.fullmatch(handle)
             and (m["after"] in ",.;)" or not m["after"])
         ):
-            return True
-    return False
+            spans.append(m.span("handle"))
+    return spans
+
+
+def has_handle(text: str) -> bool:
+    return bool(handle_spans(text))
 
 
 # --- public interface -------------------------------------------------------------------------
@@ -306,6 +407,69 @@ def find_contact_details(text: str) -> list[str]:
         return []
     cleaned = _normalise(text)
     return sorted(kind for kind, check in _CHECKS if check(cleaned))
+
+
+# --- removing contact details before text leaves the building ----------------------------------
+
+REMOVED = "[removed]"
+_SPAN_FINDERS = (
+    (PHONE, phone_spans),
+    (EMAIL, email_spans),
+    (LINK, link_spans),
+    (HANDLE, handle_spans),
+)
+
+
+def _widen(text: str, span: Span) -> Span:
+    """Stretch a match to the whole space-delimited word around it, minus trailing punctuation,
+    so "https://" never leaves "x.co/me" behind."""
+    start, end = span
+    while start > 0 and not text[start - 1].isspace():
+        start -= 1
+    while end < len(text) and not text[end].isspace():
+        end += 1
+    while end > span[1] and text[end - 1] in ".,;:!?)\"'":
+        end -= 1
+    return start, end
+
+
+class RedactionError(Exception):
+    """Contact details are still in the text after every attempt to remove them."""
+
+
+def redact_contact_details(text: str) -> tuple[str, dict[str, int]]:
+    """The text with every phone number, email address, link and social handle replaced by
+    "[removed]", and how many of each kind were removed.
+
+    Line breaks are kept (a CV is read by line). After the replacement the whole text is scanned
+    again; a line that still trips the scan is removed whole, and if the text is still not clean
+    (a number split across lines, say) RedactionError is raised, so nothing doubtful is ever sent.
+    """
+    base = _normalise(text, keep_lines=True)
+    flat = base.replace("\n", " ")  # same length, so positions line up
+    found: dict[str, int] = {}
+    spans: list[Span] = []
+    for kind, finder in _SPAN_FINDERS:
+        kind_spans = _merge([_widen(flat, sp) for sp in finder(flat)])
+        spans += kind_spans
+        if kind_spans:
+            found[kind] = len(kind_spans)
+    out = base
+    for start, end in reversed(_merge(spans)):
+        out = out[:start] + REMOVED + out[end:]
+    if not find_contact_details(out):
+        return out, found
+    lines = out.split("\n")
+    for i, line in enumerate(lines):
+        kinds = find_contact_details(line)
+        if kinds:
+            lines[i] = REMOVED
+            for kind in kinds:
+                found[kind] = found.get(kind, 0) + 1
+    out = "\n".join(lines)
+    if find_contact_details(out):
+        raise RedactionError("contact details could not be removed")
+    return out, found
 
 
 # --- seeker profile ---------------------------------------------------------------------------

@@ -306,9 +306,7 @@ about 10,000.
 - The expiry job asks the provider one last time first: a success found then is fulfilled, not expired.
   A success confirmed later, by callback or by a status poll (expired payments are polled for 24 hours,
   at most every 30 seconds), still fulfils and logs "late success". We never keep money without delivering.
-- Scripts: `scripts
-un-worker.ps1`, `scripts
-un-beat.ps1` (Windows runs the worker with
+- Scripts: `scripts\run-worker.ps1`, `scripts\run-beat.ps1` (Windows runs the worker with
   `--pool=solo`), `scripts/run-worker`, `scripts/run-beat` (Linux). Run one worker and exactly one beat.
   Both need `lily-redis`. The beat schedule file `.celerybeat-schedule` is git-ignored.
 - An unlock is created only by `fulfil_payment` (idempotent, trigger guard unchanged) and is permanent for
@@ -319,8 +317,7 @@ un-beat.ps1` (Windows runs the worker with
   one employer starting five times at once (one payment, one push; the test fails if the advisory lock
   is removed), a callback racing the sweep and expiry, the rate limit, phone rules, raw body stored,
   masked phones in logs, role matrix, source scans, the mock settling itself through the real handler.
-- Checked by hand: started a real worker (`scripts
-un-worker.ps1`) against `lily-redis` and the dev
+- Checked by hand: started a real worker (`scripts\run-worker.ps1`) against `lily-redis` and the dev
   database, queued `payments.recheck` and `payments.sweep`; both ran and succeeded, one event loop reused.
   Beat starts and loads the schedule; it was stopped before a scheduled task fired, so a beat-to-worker
   round trip is not verified.
@@ -363,6 +360,36 @@ un-worker.ps1`) against `lily-redis` and the dev
 - `python -m scripts.scan_profiles` (read only, in a read-only transaction) lists profiles that would
   now be refused. It prints ids, field paths and kinds, never the contact details themselves.
 - Links are refused outright, including a GitHub or LinkedIn address.
+
+## AI foundation and seeker CV features: done (mock provider; real key not yet tried)
+
+- Provider layer `app/integrations/ai`: interface, `MockAiProvider` (deterministic, no network),
+  `AnthropicProvider` (official async SDK 2.6.0, `max_retries=0`). `AI_PROVIDER=mock|anthropic`;
+  key only from `ANTHROPIC_API_KEY`. Production refuses to start unless AI is off or provider is
+  anthropic with a key and the four price values set.
+- Controls: `AI_ENABLED` kill switch (503), `AI_MONTHLY_BUDGET_USD` (503), per-seeker monthly limits
+  per feature (429), one request at a time per seeker (429), all with plain messages.
+- Migration `0007_ai_usage_and_consent`: table `ai_usage` (user, feature, model, tokens, cost,
+  prompt version, status, attempts, error code, time; the app login can only SELECT and INSERT) and
+  `seeker_profiles.ai_consent_at` / `ai_consent_version`.
+- Consent: `GET` and `POST /api/ai/consent`; every AI route is 403 until the current wording version
+  is agreed.
+- `POST /api/ai/cv/review`, `/rewrite`, `/create` (contract in `docs/api-contract.md`).
+- CV text extraction (`app/services/cv_text.py`): PDF via pypdf 7.0.0 (10 pages), DOCX via zipfile and
+  ElementTree (no DOCTYPE or entities, 20 MB of XML), 5 MB file, 30,000 characters. None existed
+  before. Added `Storage.get`.
+- `contact_scan.py` now returns spans (`phone_spans`, `email_spans`, `link_spans`, `handle_spans`) and
+  has `redact_contact_details()`. `has_*` and `find_contact_details` behave as before: corpus still
+  84 positive (3 known misses) and 88 negative (1 known false positive).
+- Decisions the brief did not cover: review uses the small model, rewrite and create the mid model;
+  the typed name is not sent to the AI (the result shows it); `GET /api/ai/consent` and its
+  `available` flag were added so the page knows whether to show the buttons; consent is tied to a
+  wording version; handles are removed as well as phones, emails and links; the "no invention" check
+  is a heuristic (numbers must occur in the source, names must share half their words), so a model
+  that writes "five" for "5" is fine but "5" for "five" is rejected and retried; prices in `.env.example`
+  are placeholders.
+- Not done, on purpose: employer and admin AI features, PDF or Word download of the result, and any
+  call to the real API (no key yet). `python -m scripts.ai_smoke` is ready for that.
 
 ## Not yet verified
 

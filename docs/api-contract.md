@@ -37,6 +37,11 @@ The HTTP status plus:
 | 409 | `conflict` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` (has a `Retry-After` header in seconds) |
+| 403 | `ai_consent_required` (AI helper: the seeker has not agreed yet) |
+| 429 | `ai_limit_reached` (AI helper: monthly allowance used; `Retry-After` set) |
+| 429 | `ai_busy` (AI helper: another AI request of this seeker is still running) |
+| 503 | `ai_disabled`, `ai_budget_reached`, `ai_unavailable` (AI helper) |
+| 502 | `ai_error`, `ai_bad_output` (AI helper) |
 
 ## Shared shapes
 
@@ -239,6 +244,96 @@ my_application = application + {job_title, company_name, job_status: "draft"|"op
 
 A job that has since been closed still shows, with `job_status: "closed"`. Other seekers'
 applications are never visible.
+
+## AI helper for seekers: built (mock provider until the Anthropic key exists)
+
+Role `seeker` only (employer and admin get **403**, signed-out **401**). Writes need
+`X-CSRF-Token`. Nothing is saved to the profile by these routes: the browser shows the result and
+the seeker decides what to copy into their profile. Downloadable PDF or Word files do not exist yet.
+
+**Order of checks** (first failure wins): AI switched off (**503** `ai_disabled`) -> no consent for
+the current wording (**403** `ai_consent_required`) -> monthly budget used up (**503**
+`ai_budget_reached`) -> seeker's allowance for this feature used up (**429** `ai_limit_reached`) ->
+another AI request of this seeker still running (**429** `ai_busy`) -> input problems (**404**, **422**).
+
+| Status / code | message (shown to the seeker as is) |
+| --- | --- |
+| 403 `ai_consent_required` | "Please agree to the AI helper terms first (POST /api/ai/consent)." |
+| 429 `ai_limit_reached` | "You have used all 5 of your CV rewrites for this month. Your allowance starts again on 01 December 2026." `Retry-After` = seconds until then |
+| 429 `ai_busy` | "You already have an AI request running. Wait for it to finish, then try again." |
+| 503 `ai_disabled` | "The AI helper is switched off at the moment. Please try again later." |
+| 503 `ai_budget_reached` | "The AI helper has reached its limit for this month. It will be back next month." |
+| 503 `ai_unavailable` | "The AI helper is busy or not reachable right now. Please try again in a few minutes." (timeout, network, provider overloaded) |
+| 502 `ai_error` | "The AI helper could not finish this request. Please try again later." |
+| 502 `ai_bad_output` | "The AI helper did not give a usable answer this time. Please try again." |
+
+A request that fails on our side (the 502 and 503 above, after the checks) is **never counted**
+against the seeker's allowance. Limits and the budget run on the UTC calendar month.
+
+### GET /api/ai/consent, POST /api/ai/consent: built
+`GET` returns **200**:
+
+```
+{"consented": bool, "consented_at": null | "ISO time", "version": null | "2026-11-v1",
+ "current_version": "2026-11-v1", "text": "the wording to show next to the button",
+ "available": bool}
+```
+
+`consented` is true only for the **current** wording version, so changing the text (a new
+`current_version`) asks everyone again. `available` is false while the helper is switched off or the
+monthly budget is used up, so the page can hide the buttons. `POST` takes `{"agree": true}` (anything
+else is **422**), stores the time and version on the seeker's profile and returns the same shape.
+Agreeing again to the same version keeps the first time. It works even while the helper is off.
+
+### POST /api/ai/cv/review: built
+No body. Reads the CV the seeker uploaded (PDF or .docx, up to 10 pages / 30,000 characters;
+**404** `not_found` when none is uploaded; **422** with a plain message when the file cannot be read,
+is a scan with no text, is password protected or is too long). Returns **200**:
+
+```
+{"suggestions": [{"area": "summary"|"experience"|"education"|"skills"|"language"|"layout"|"overall",
+                  "problem": "up to 400 characters", "suggested_fix": "up to 400 characters",
+                  "priority": "high"|"medium"|"low"}],   // 1 to 12, most important first
+ "usage": {"used_this_month": 1, "limit_per_month": 10, "remaining": 9}}
+```
+
+### POST /api/ai/cv/rewrite: built
+No body. Same input as review. Returns the CV as sections, with spelling and grammar fixed in
+British English (see "AI output shape"). Uses a more capable model than review.
+
+### POST /api/ai/cv/create: built
+Body (unknown fields are **422**):
+
+```
+{"name": "1 to 100 characters", "history": "1 to 6000 characters: jobs, dates, what they did",
+ "education": "up to 3000 characters (optional)", "skills": ["up to 40 skills of up to 80 characters"]}
+```
+
+Same code path and same output as rewrite. The `name` is not sent to the AI: it is only copied
+into the result.
+
+### AI output shape (rewrite and create)
+
+```
+{"name": "string",
+ "contact": {"email": "string|null", "phone": "string|null"},
+ "summary": "up to 1500 characters",
+ "experience": [{"title", "company", "dates", "bullets": ["up to 10, 400 characters each"]}],  // up to 20
+ "education": [{"qualification", "school", "dates"}],                                           // up to 10
+ "skills": ["up to 40"],
+ "usage": {"used_this_month", "limit_per_month", "remaining"}}
+```
+
+- `contact` is always the account's email and phone. `name` is the account name (rewrite) or the
+  name typed (create). The AI never supplies either.
+- **Nothing is invented.** Where the seeker gave no detail the text is exactly `"[add detail]"`
+  (a missing employer, dates, or the whole summary). Show such text so the seeker fills it in.
+  The server rejects an answer that holds a number that is not in the source text, or an employer,
+  school or qualification that shares less than half its words with it, and asks once more before
+  returning **502** `ai_bad_output`. This is a safety net, not a proof.
+- Contact details are removed from the text before it is sent to the AI (phone numbers, emails,
+  links, social handles), and an answer containing any is rejected.
+- Treat the result as a draft. It is not saved anywhere.
 
 ## Employer
 

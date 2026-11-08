@@ -37,5 +37,10 @@ class Storage(ABC):
         """Write bytes directly (used by scripts and tests, not by browsers)."""
 
     @abstractmethod
+    def get(self, key: str, max_bytes: int) -> bytes | None:
+        """The object's bytes, or None if it is not there. Raises ValueError if it is bigger than
+        max_bytes (never reads more than that)."""
+
+    @abstractmethod
     def delete(self, key: str) -> None:
         """Remove an object. Deleting a missing key is not an error."""

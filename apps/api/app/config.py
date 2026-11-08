@@ -49,6 +49,29 @@ class Settings(BaseSettings):
     mock_payment_auto_callback: bool = True
     mock_payment_delay_seconds: float = 3.0
 
+    # --- AI helper (CV review, rewrite, create) ---
+    # Off switch for every AI feature. In production AI_ENABLED=false runs without a key.
+    ai_enabled: bool = True
+    ai_provider: Literal["mock", "anthropic"] = "mock"
+    anthropic_api_key: str = ""
+    ai_model_small: str = "claude-haiku-5-5"  # cheap tier: reviews
+    ai_model_mid: str = "claude-sonnet-5-5"  # better writing: rewrite and create
+    ai_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+    # Spend cap for ALL users together, per calendar month (UTC), in US dollars. When the month's
+    # estimated cost reaches it, every AI feature answers 503 until the month changes.
+    ai_monthly_budget_usd: float = Field(default=50.0, ge=0)
+    # Per seeker, per calendar month. A request that fails on our side never counts.
+    ai_limit_cv_review_per_month: int = Field(default=10, ge=0)
+    ai_limit_cv_rewrite_per_month: int = Field(default=5, ge=0)
+    ai_limit_cv_create_per_month: int = Field(default=5, ge=0)
+    # US dollars per million tokens. PLACEHOLDERS for development: prices change, so production
+    # refuses to start with the real provider unless all four are set explicitly. Check them
+    # against the provider's current price list before relying on the budget cap.
+    ai_price_small_input_per_mtok: float = Field(default=1.0, ge=0)
+    ai_price_small_output_per_mtok: float = Field(default=5.0, ge=0)
+    ai_price_mid_input_per_mtok: float = Field(default=3.0, ge=0)
+    ai_price_mid_output_per_mtok: float = Field(default=15.0, ge=0)
+
     session_ttl_hours: int = 24 * 14
     frontend_url: str = "http://localhost:3010"
     # Key for the keyed hash of emails (login lookup) and CSRF tokens.
@@ -78,6 +101,21 @@ class Settings(BaseSettings):
             raise ValueError("set UNLOCK_FEE_KES explicitly in production (the fee is not decided)")
         if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
             raise ValueError("set SECRET_KEY (32+ characters) in production")
+        if self.ai_enabled:
+            if self.ai_provider != "anthropic":
+                raise ValueError(
+                    "production needs AI_PROVIDER=anthropic (or AI_ENABLED=false to run without AI)"
+                )
+            if not self.anthropic_api_key:
+                raise ValueError("set ANTHROPIC_API_KEY in production (or AI_ENABLED=false)")
+            prices = (
+                "ai_price_small_input_per_mtok",
+                "ai_price_small_output_per_mtok",
+                "ai_price_mid_input_per_mtok",
+                "ai_price_mid_output_per_mtok",
+            )
+            if any(name not in self.model_fields_set for name in prices):
+                raise ValueError("set the four AI_PRICE_*_PER_MTOK values in production")
         return self
 
 

@@ -14,13 +14,16 @@ os.environ["REDIS_URL"] = "redis://127.0.0.1:6380/15"  # a scratch database
 os.environ["DATABASE_URL"] = TEST_DB.format(user="lily_app", pw="lily_app_dev")
 os.environ["MIGRATOR_DATABASE_URL"] = TEST_DB.format(user="lily_migrator", pw="lily_migrator_dev")
 
-from collections.abc import AsyncIterator  # noqa: E402
+from collections.abc import AsyncIterator, Iterator  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine  # noqa: E402
 
+from app.integrations.ai import get_ai_provider  # noqa: E402
+from app.integrations.storage.mock import MemoryStorage  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.ai_helpers import AiEnv  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parent.parent
 KEEP_TABLES = {"settings", "alembic_version"}
@@ -111,3 +114,21 @@ def queued_rechecks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr("app.jobs.schedule.enqueue_recheck", record)
     return queued
+
+
+@pytest.fixture
+def ai(monkeypatch: pytest.MonkeyPatch) -> Iterator[AiEnv]:
+    """Settings overrides and provider choice for the AI tests (see tests/ai_helpers.py)."""
+    env = AiEnv(monkeypatch)
+    yield env
+    get_ai_provider.cache_clear()
+
+
+@pytest.fixture
+def storage() -> MemoryStorage:
+    from app.integrations.storage import get_storage
+
+    store = get_storage()
+    assert isinstance(store, MemoryStorage)
+    store.objects.clear()
+    return store

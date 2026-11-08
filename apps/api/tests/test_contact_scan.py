@@ -209,3 +209,65 @@ def test_the_error_for_several_fields_names_each_one() -> None:
 
 def test_a_clean_profile_raises_nothing() -> None:
     ensure_no_contact_details({**PROFILE, "experience": PROFILE["experience"][:1]})
+
+
+# --- redaction (used before CV text is sent to the AI provider) -----------------------------
+
+
+def test_redaction_leaves_nothing_the_scan_can_find_across_the_corpus() -> None:
+    from app.services.contact_scan import REMOVED, redact_contact_details
+
+    for text, _ in POSITIVE:
+        if text in KNOWN_MISSES:
+            continue
+        clean, found = redact_contact_details(text)
+        assert find_contact_details(clean) == [], (text, clean)
+        assert REMOVED in clean and sum(found.values()) >= 1, text
+    for text in NEGATIVE:
+        if text in KNOWN_FALSE_POSITIVES:
+            continue
+        clean, found = redact_contact_details(text)
+        assert found == {} and clean == " ".join(text.split()), text  # untouched
+
+
+def test_redaction_removes_the_whole_item_and_keeps_the_rest_and_the_lines() -> None:
+    from app.services.contact_scan import redact_contact_details
+
+    text = (
+        "Jane Doe\nTel: 0712 345 678 / jane at gmail dot com\nSee https://x.co/me, (ig: @jane_d)\n"
+        "Worked 2019-2022 earning KES 85,000 at Node.js shop"
+    )
+    clean, found = redact_contact_details(text)
+    assert "Tel: [removed] / [removed]" in clean and "KES 85,000 at Node.js shop" in clean
+    for gone in ("0712", "gmail", "x.co", "jane_d"):
+        assert gone not in clean
+    assert clean.splitlines()[0] == "Jane Doe" and clean.splitlines()[-1].startswith("Worked 2019")
+    assert found["phone"] == 1 and found["email"] == 1 and found["link"] >= 1
+    assert redact_contact_details("") == ("", {})
+
+
+def test_a_number_split_across_lines_is_still_removed_or_refused() -> None:
+    from app.services.contact_scan import RedactionError, redact_contact_details
+
+    try:
+        clean, _ = redact_contact_details("Phone\n0712\n345\n678\nSkills: Excel")
+    except RedactionError:
+        return  # refusing is the safe answer
+    assert find_contact_details(clean) == [] and "0712" not in clean
+
+
+def test_span_functions_agree_with_the_has_functions() -> None:
+    from app.services import contact_scan as cs
+
+    pairs = [
+        (cs.has_phone, cs.phone_spans),
+        (cs.has_email, cs.email_spans),
+        (cs.has_link, cs.link_spans),
+        (cs.has_handle, cs.handle_spans),
+    ]
+    for text in [t for t, _ in POSITIVE] + NEGATIVE:
+        norm = cs._normalise(text)
+        for has, spans in pairs:
+            assert has(norm) == bool(spans(norm)), (text, has.__name__)
+            for start, end in spans(norm):
+                assert 0 <= start < end <= len(norm)

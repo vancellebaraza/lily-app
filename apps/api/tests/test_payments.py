@@ -82,6 +82,7 @@ PROD = {
     "r2_bucket": "lily-prod",
     "payment_callback_secret": "a-real-secret",
     "secret_key": "k" * 40,
+    "ai_enabled": False,  # AI rules have their own tests in test_config.py
 }
 
 

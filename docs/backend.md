@@ -23,10 +23,9 @@ Windows (PowerShell) first, because that is the owner's machine. Run from the re
 | First admin | `python -m scripts.create_admin` (hidden password prompt, never printed) |
 | Regenerate `openapi.json` | `python -m scripts.export_openapi` |
 | Profiles that hold contact details (read only) | `python -m scripts.scan_profiles` |
-| Background worker (payment re-check, sweep, expiry) | `scripts
-un-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
-| Scheduler (sweep and expiry every minute) | `scripts
-un-beat.ps1` (Linux: `scripts/run-beat`). Run exactly one beat |
+| Check the real AI provider once the key is set | `python -m scripts.ai_smoke` |
+| Background worker (payment re-check, sweep, expiry) | `scripts\run-worker.ps1` (Linux: `scripts/run-worker`). Windows runs tasks one at a time (`--pool=solo`) |
+| Scheduler (sweep and expiry every minute) | `scripts\run-beat.ps1` (Linux: `scripts/run-beat`). Run exactly one beat |
 
 Only containers `lily-postgres` (5433) and `lily-redis` (6380) may run. Tests use a separate
 `lily_test` database rebuilt from the migrations, never dev data.
@@ -53,9 +52,10 @@ app/
   schemas/             Pydantic request and response types
   celery_app.py        Celery app and beat schedule
   jobs/                payments.py (async jobs + thin Celery tasks), schedule.py (queue the re-check)
-  integrations/        email/, storage/ (base.py, mock.py, real.py), payments/ (base.py, mock.py), later sms/, video/, live/, cvparser/
-alembic/versions/      0001 ... 0006_payment_needs_review.py
-scripts/               check_r2, create_admin, export_openapi, seed_dev
+  integrations/        email/, storage/ (base.py, mock.py, real.py), payments/ (base.py, mock.py), ai/ (base.py, mock.py,
+                       anthropic_provider.py, prompts/*.txt), later sms/, video/, live/
+alembic/versions/      0001 ... 0007_ai_usage_and_consent.py
+scripts/               check_r2, create_admin, export_openapi, scan_profiles, seed_dev, ai_smoke
 tests/                 conftest, actors, helpers, test_* (role matrix, route declarations, code rules, db security)
 ```
 
@@ -199,6 +199,46 @@ naming each field that holds a phone number, an email, a social handle or a link
 heuristics, not a guarantee. `tests/contact_corpus.py` holds the positive and negative examples and the
 known misses; add a case there whenever the detector is changed. `python -m scripts.scan_profiles`
 lists stored profiles that would now be refused (read only).
+
+### AI helper for seekers (built, mock provider by default)
+Code: `app/integrations/ai/` (interface in `base.py`, `MockAiProvider`, `AnthropicProvider`,
+`prompts/`), `app/services/ai_cv.py` (all the rules), `app/services/cv_text.py` (PDF and DOCX text),
+`app/repositories/ai.py` (consent and the `ai_usage` log), `app/api/ai.py`, `app/schemas/ai.py`.
+
+- **Switching to the real provider is environment only:** `AI_PROVIDER=anthropic` and
+  `ANTHROPIC_API_KEY=...`. The key is read from that variable and nowhere else, and never logged.
+  Models: `AI_MODEL_SMALL` (review, default `claude-haiku-5-5`), `AI_MODEL_MID` (rewrite and create,
+  default `claude-sonnet-5-5`). Production refuses to start with `AI_ENABLED=true` unless the
+  provider is `anthropic`, the key is set and all four `AI_PRICE_*_PER_MTOK` values are set.
+  `AI_ENABLED=false` runs production without AI.
+- **Controls.** `AI_ENABLED` is the kill switch. `AI_MONTHLY_BUDGET_USD` caps the estimated spend
+  of all seekers per UTC month (every `ai_usage` row counts, including failed ones, because a failed
+  request can still cost tokens). `AI_LIMIT_CV_REVIEW|REWRITE|CREATE_PER_MONTH` are per seeker and
+  count only rows with `status = 'ok'`. The cost estimate is `tokens x AI_PRICE_*` per million tokens;
+  the shipped prices are placeholders, check the provider's price list and set all four.
+- **The budget is checked before a call, not reserved**, so concurrent requests can overshoot it by
+  the cost of the requests already in flight (a handful of cents). A Redis key
+  (`ai:inflight:<user>`) allows one AI request per seeker at a time; if Redis is down the guard is
+  skipped (same fail-open rule as the rate limiter).
+- **Per request:** checks, read the CV, remove contact details
+  (`contact_scan.redact_contact_details`, which cannot return text that still scans as holding any,
+  and raises instead), release the database connection, call the provider, validate, write one
+  `ai_usage` row, commit. The model call never holds a database transaction open.
+- **Prompts** are files with a first line `version: name-n`; change the version with the wording.
+  The CV is sent inside `<cv_text>` tags as data; any `<cv_text>` tag in the CV itself is deleted so
+  it cannot close the block. Rewrite and create share one prompt (`cv_write`) and one code path.
+- **Validation.** Model output is parsed (a code fence is tolerated), checked by the Pydantic
+  schemas in `app/schemas/ai.py` (`extra="forbid"`, length caps), scanned for contact details, and
+  for rewrite and create checked by `invented_facts()`. One retry with the reason added; then
+  **502** `ai_bad_output`. Both attempts are paid for and recorded (`attempts = 2`).
+- **Failures.** Timeout, network, 408/409/429/5xx from the provider -> **503** `ai_unavailable`;
+  other provider errors and crashes -> **502** `ai_error`. Provider text is never put in a response
+  or a log. The SDK is built with `max_retries=0` so every call is visible in `ai_usage`.
+- **Tests never call the network.** `MockAiProvider` for end to end; `AnthropicProvider` is tested
+  with the SDK's HTTP client pointed at a fake transport (`tests/test_ai_provider.py`);
+  `ScriptedProvider` (tests/ai_helpers.py) plays chosen model answers.
+- **Smoke test with the real key:** `python -m scripts.ai_smoke` (two real requests, a few cents).
+- `Storage.get(key, max_bytes)` was added to read the stored CV (R2 and memory).
 
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.

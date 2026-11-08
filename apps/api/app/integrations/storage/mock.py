@@ -20,5 +20,13 @@ class MemoryStorage(Storage):
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.objects[key] = (data, content_type)
 
+    def get(self, key: str, max_bytes: int) -> bytes | None:
+        item = self.objects.get(key)
+        if item is None:
+            return None
+        if len(item[0]) > max_bytes:
+            raise ValueError("object is too large")
+        return item[0]
+
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)

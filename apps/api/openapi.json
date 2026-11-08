@@ -761,46 +761,112 @@
         "title": "CandidateSummary",
         "type": "object"
       },
-      "ContactOut": {
+      "ConsentIn": {
+        "additionalProperties": false,
         "properties": {
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "phone": {
-            "title": "Phone",
-            "type": "string"
+          "agree": {
+            "const": true,
+            "title": "Agree",
+            "type": "boolean"
           }
         },
         "required": [
-          "email",
-          "phone"
+          "agree"
         ],
-        "title": "ContactOut",
+        "title": "ConsentIn",
         "type": "object"
       },
-      "CvOut": {
+      "ConsentOut": {
         "properties": {
-          "filename": {
-            "title": "Filename",
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "consented": {
+            "title": "Consented",
+            "type": "boolean"
+          },
+          "consented_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consented At"
+          },
+          "current_version": {
+            "title": "Current Version",
             "type": "string"
           },
-          "size": {
-            "title": "Size",
-            "type": "integer"
-          },
-          "uploaded_at": {
-            "format": "date-time",
-            "title": "Uploaded At",
+          "text": {
+            "title": "Text",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
-          "filename",
-          "size",
-          "uploaded_at"
+          "consented",
+          "consented_at",
+          "version",
+          "current_version",
+          "text",
+          "available"
         ],
-        "title": "CvOut",
+        "title": "ConsentOut",
+        "type": "object"
+      },
+      "CvCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "education": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Education",
+            "type": "string"
+          },
+          "history": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "History",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "skills": {
+            "default": [],
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "history"
+        ],
+        "title": "CvCreateIn",
         "type": "object"
       },
       "DownloadUrlOut": {
@@ -1104,87 +1170,6 @@
           "title"
         ],
         "title": "JobIn",
-        "type": "object"
-      },
-      "JobOut": {
-        "properties": {
-          "applicant_count": {
-            "title": "Applicant Count",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "location": {
-            "title": "Location",
-            "type": "string"
-          },
-          "min_experience_years": {
-            "title": "Min Experience Years",
-            "type": "number"
-          },
-          "salary_max": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Salary Max"
-          },
-          "skills": {
-            "items": {
-              "$ref": "#/components/schemas/JobSkillItem"
-            },
-            "title": "Skills",
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              "draft",
-              "open",
-              "closed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "location",
-          "min_experience_years",
-          "salary_max",
-          "status",
-          "created_at",
-          "applicant_count",
-          "description",
-          "skills",
-          "updated_at"
-        ],
-        "title": "JobOut",
         "type": "object"
       },
       "JobSkillItem": {
@@ -1642,7 +1627,7 @@
           "cv": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CvOut"
+                "$ref": "#/components/schemas/app__schemas__profile__CvOut"
               },
               {
                 "type": "null"
@@ -1916,6 +1901,49 @@
         "title": "ResetRequestIn",
         "type": "object"
       },
+      "ReviewOut": {
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "required": [
+          "suggestions",
+          "usage"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "SchoolOut": {
+        "properties": {
+          "dates": {
+            "title": "Dates",
+            "type": "string"
+          },
+          "qualification": {
+            "title": "Qualification",
+            "type": "string"
+          },
+          "school": {
+            "title": "School",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qualification",
+          "school",
+          "dates"
+        ],
+        "title": "SchoolOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "csrf_token": {
@@ -2050,6 +2078,48 @@
         "title": "StatusOut",
         "type": "object"
       },
+      "SuggestionOut": {
+        "properties": {
+          "area": {
+            "enum": [
+              "summary",
+              "experience",
+              "education",
+              "skills",
+              "language",
+              "layout",
+              "overall"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "suggested_fix": {
+            "title": "Suggested Fix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "problem",
+          "suggested_fix",
+          "priority"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
       "TokenIn": {
         "additionalProperties": false,
         "properties": {
@@ -2133,6 +2203,29 @@
           "expires_in"
         ],
         "title": "UploadUrlOut",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "limit_per_month": {
+            "title": "Limit Per Month",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "used_this_month": {
+            "title": "Used This Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used_this_month",
+          "limit_per_month",
+          "remaining"
+        ],
+        "title": "UsageOut",
         "type": "object"
       },
       "UserOut": {
@@ -2234,6 +2327,243 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "app__schemas__ai__ContactOut": {
+        "description": "Always the seeker's account details, never anything the model wrote.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "email",
+          "phone"
+        ],
+        "title": "ContactOut",
+        "type": "object"
+      },
+      "app__schemas__ai__CvOut": {
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/app__schemas__ai__ContactOut"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolOut"
+            },
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/app__schemas__ai__JobOut"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "required": [
+          "name",
+          "contact",
+          "summary",
+          "experience",
+          "education",
+          "skills",
+          "usage"
+        ],
+        "title": "CvOut",
+        "type": "object"
+      },
+      "app__schemas__ai__JobOut": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "dates": {
+            "title": "Dates",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "company",
+          "dates",
+          "bullets"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
+      "app__schemas__jobs__JobOut": {
+        "properties": {
+          "applicant_count": {
+            "title": "Applicant Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "min_experience_years": {
+            "title": "Min Experience Years",
+            "type": "number"
+          },
+          "salary_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/JobSkillItem"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "location",
+          "min_experience_years",
+          "salary_max",
+          "status",
+          "created_at",
+          "applicant_count",
+          "description",
+          "skills",
+          "updated_at"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
+      "app__schemas__profile__CvOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "size",
+          "uploaded_at"
+        ],
+        "title": "CvOut",
+        "type": "object"
+      },
+      "app__schemas__search__ContactOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "phone"
+        ],
+        "title": "ContactOut",
         "type": "object"
       }
     }
@@ -2533,6 +2863,169 @@
         "x-requires-approval": false,
         "x-roles": [
           "admin"
+        ]
+      }
+    },
+    "/api/ai/consent": {
+      "get": {
+        "operationId": "get_consent_api_ai_consent_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Consent",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      },
+      "post": {
+        "operationId": "post_consent_api_ai_consent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Consent",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/ai/cv/create": {
+      "post": {
+        "operationId": "cv_create_api_ai_cv_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__ai__CvOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cv Create",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/ai/cv/review": {
+      "post": {
+        "operationId": "cv_review_api_ai_cv_review_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cv Review",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/ai/cv/rewrite": {
+      "post": {
+        "operationId": "cv_rewrite_api_ai_cv_rewrite_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__ai__CvOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cv Rewrite",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
         ]
       }
     },
@@ -2896,7 +3389,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContactOut"
+                  "$ref": "#/components/schemas/app__schemas__search__ContactOut"
                 }
               }
             },
@@ -3073,7 +3566,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobOut"
+                  "$ref": "#/components/schemas/app__schemas__jobs__JobOut"
                 }
               }
             },
@@ -3120,7 +3613,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobOut"
+                  "$ref": "#/components/schemas/app__schemas__jobs__JobOut"
                 }
               }
             },
@@ -3175,7 +3668,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobOut"
+                  "$ref": "#/components/schemas/app__schemas__jobs__JobOut"
                 }
               }
             },
@@ -3298,7 +3791,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobOut"
+                  "$ref": "#/components/schemas/app__schemas__jobs__JobOut"
                 }
               }
             },
@@ -3345,7 +3838,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobOut"
+                  "$ref": "#/components/schemas/app__schemas__jobs__JobOut"
                 }
               }
             },

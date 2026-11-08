@@ -61,5 +61,20 @@ class R2Storage(Storage):
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self._client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
 
+    def get(self, key: str, max_bytes: int) -> bytes | None:
+        try:
+            r = self._client.get_object(Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return None
+            raise
+        if int(r.get("ContentLength", 0)) > max_bytes:
+            r["Body"].close()
+            raise ValueError("object is too large")
+        data: bytes = r["Body"].read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValueError("object is too large")
+        return data
+
     def delete(self, key: str) -> None:
         self._client.delete_object(Bucket=self.bucket, Key=key)
