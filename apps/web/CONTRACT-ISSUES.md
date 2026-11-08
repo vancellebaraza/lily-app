@@ -181,3 +181,17 @@ Nothing was called against the real backend. What did not fit, and what was assu
 7. **429 on the summary names "candidate summaries" (as written).** Shown as sent, with the wait from `Retry-After` in words.
 8. **The 503 and 502 answers carry no `why` (observed from the contract).** The rule-based reasons are only in the 200 answer, so when the AI is off or over budget the employer gets no reasons at all, although they need no AI. A reasons-only answer when the switch is off would let the screen still explain the match.
 9. **No "is it cached" check (open).** The only way to know an answer is cached is to call. The page therefore never calls on load and keeps the answer it got for the session.
+
+## Slice 11: admin payments and the AI employer summary, checked against `docs/api-contract.md`
+
+Nothing was called against the real backend. What did not fit, and what was assumed:
+
+1. **`paid` or `succeeded` (open).** `GET /admin/payments?status=` takes `paid`, while the employer's `GET /payments/{id}/status` says `succeeded`, and the admin `payment.status` is not listed. The screen accepts either and shows "Paid". The mock sends `paid`. Which word do admin items carry?
+2. **No candidate on a payment (open).** `payment` has `target_type` and `target_id` but no candidate name or headline (and the admin has no candidate route), so a payment says "Unlock of a candidate's contact details" without naming them. If the console should show who, the payment needs a headline or an admin route to read one.
+3. **No way to resolve a held payment (as written).** "Resolving a needs_review payment (approve or refund) is not built." The page is read only and says so. It also means a held payment never leaves the queue.
+4. **The admin home count is only a number (as written).** `needs_review_count` is on every page, so the home reads one row (`limit=1`) to get it. The unlock tile still counts `status=paid` rows of type unlock by reading pages (up to 1,000), as before.
+5. **Time of a payment (assumed).** Dates are shown in Nairobi time with the hour and minute, from `created_at` and `paid_at`.
+6. **Failure words (assumed).** `failure_reason` is not listed. The screen words the employer-side codes (`user_cancelled`, `insufficient_funds`, `timeout`, `failed`, `provider_error`) and shows anything else as it came.
+7. **No cache or `cached` flag on the admin summary (as written).** Every call counts. The page never calls on load, and keeps the answer in the page cache for the session.
+8. **Flag kinds (as written).** The screen has a short title for each listed kind and shows an unknown one as words, so a new kind does not break it.
+9. **The summary says "approve" nowhere (as written).** The server rejects an answer that approves, rejects, trusts or accuses. The screen adds a line that a flag is a reason to look closer, not a finding.

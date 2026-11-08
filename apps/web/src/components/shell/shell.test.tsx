@@ -31,7 +31,7 @@ describe("nav config", () => {
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
     expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper", "/seeker/jobs", "/seeker/applications"]);
     expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/jobs", "/employer/talent"]);
-    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals"]);
+    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals", "/admin/payments"]);
   });
 
   it("marks Home active only on the home page, the profile item on the profile page, and the waiting screen counts as the employer's Home", () => {
@@ -159,7 +159,7 @@ describe("TabBar", () => {
     rerender(<TabBar role="employer" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     rerender(<TabBar role="admin" />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals", "Payments"]);
     expect(container).not.toBeEmptyDOMElement();
   });
 });

@@ -14,7 +14,7 @@ export const AI_TEXT =
   "it is not saved and not shared with employers by this step. From this version, your profile may also be used to write " +
   "short summaries that employers see. You can stop using the helper at any time.";
 
-export const AI_LIMITS = { review: 10, rewrite: 5, create: 5, jobdraft: 20, summary: 100 } as const;
+export const AI_LIMITS = { review: 10, rewrite: 5, create: 5, jobdraft: 20, summary: 100, adminsummary: 500 } as const;
 export type AiFeature = keyof typeof AI_LIMITS;
 
 const PHONE = /(?:\+?\d[\s().-]?){9,}/;

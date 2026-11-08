@@ -56,7 +56,7 @@ test.describe("admin home", () => {
     await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toHaveText("Savannah Logistics Ltd");
   });
 
-  test("the sidebar or tab bar leads to Approvals, and Payments and Content are still Soon", async ({ page }) => {
+  test("the sidebar or tab bar leads to Approvals and Payments, and Content is still Soon", async ({ page }) => {
     await loginAdmin(page);
     await page.getByRole("link", { name: "Approvals" }).first().click();
     await expect(page).toHaveURL(/\/admin\/approvals$/);

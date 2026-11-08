@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ApiError, REASON_MAX } from "@/lib/api";
 import type { Approval } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { EmployerSummary } from "./EmployerSummary";
 import { StatusBadge } from "./StatusBadge";
 import { companyName, useDecision } from "./useAdmin";
 
@@ -275,6 +276,9 @@ export function ApprovalDetail({
           </Row>
         </dl>
       </section>
+
+      {/* Advice only. It is given the employer's id and nothing else, and cannot reach the decision above. */}
+      <EmployerSummary key={approval.user_id} employerId={approval.user_id} />
     </article>
   );
 }

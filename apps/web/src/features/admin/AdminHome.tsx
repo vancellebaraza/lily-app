@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { useSession } from "@/features/auth/session";
 import { formatCount, formatDate } from "@/lib/format";
+import { useReviewCount } from "@/features/adminpayments/useAdminPayments";
 import { StatusBadge } from "./StatusBadge";
 import { companyName, SEEKER_COUNT_AVAILABLE, useApprovals, useSeekerCount, useUnlockCount } from "./useAdmin";
 
@@ -82,6 +83,7 @@ export function AdminHome() {
   const approved = useApprovals("approved");
   const seekers = useSeekerCount();
   const unlocks = useUnlockCount();
+  const review = useReviewCount();
   if (!user) return null;
 
   const counted = (q: { isPending: boolean; isError: boolean; data?: { items: unknown[]; capped: boolean }; refetch: () => unknown }) =>
@@ -131,6 +133,31 @@ export function AdminHome() {
             <StatTile key={tile.label} tile={tile} />
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="review-title" className="overflow-hidden rounded-card-lg border border-card-edge bg-surface">
+        <Link
+          href="/admin/payments?status=needs_review"
+          className="press flex min-h-touch items-center gap-3 px-5 py-4 transition-colors duration-(--motion-duration) ease-press hover:bg-accent-tint/60"
+        >
+          <span className="min-w-0 flex-1">
+            <span id="review-title" className="block text-headline font-semibold">
+              Payments to review
+            </span>
+            <span className="block text-small text-ink-soft">
+              {review.isPending
+                ? "Counting…"
+                : review.isError
+                  ? "We couldn’t count them. Open the Payments page to look."
+                  : review.data === 0
+                    ? "None are held. Every confirmed payment matched."
+                    : "Held because the money confirmed does not match what we expected."}
+            </span>
+          </span>
+          {review.isSuccess ? (
+            <span className={`shrink-0 text-[2.25rem] leading-tight font-semibold tabular-nums ${review.data > 0 ? "text-admin-warn" : "text-ink"}`}>{review.data}</span>
+          ) : null}
+        </Link>
       </section>
 
       <section aria-labelledby="recent-title" className="overflow-hidden rounded-card-lg border border-card-edge bg-surface">

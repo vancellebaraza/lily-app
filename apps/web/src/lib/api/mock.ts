@@ -1,5 +1,6 @@
 import { COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
+  AdminPayment,
   AiJobDraft,
   Approval,
   Job,
@@ -17,10 +18,11 @@ import type {
   SeekerProfileInput,
   User,
 } from "./types";
-import { SEARCH_LIMITS } from "./types";
+import { ADMIN_PAYMENT_FILTERS, SEARCH_LIMITS } from "./types";
 import { normalisePhone } from "../format";
 import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildJobDraft, buildReview, buildRewrite, findContact } from "./mockAi";
 import { checkDraftNotes, checkJob, normaliseJob } from "./mockJobs";
+import { buildEmployerSummary, maskPhone, SEED_ADMIN_PAYMENTS } from "./mockAdmin";
 import { buildAiSummary, buildWhy, fingerprint, SEED_NOT_AGREED } from "./mockMatch";
 import { matchesBrowse, newestFirst, SEED_BOARD_JOBS, toPublic } from "./mockBoard";
 import type { BoardJob, MockApplication } from "./mockBoard";
@@ -172,15 +174,6 @@ const SEED_COMPANIES: Record<string, CompanyProfile> = {
   },
   [uid(25)]: { company_name: "Dukawalla Imports", industry: "Wholesale", size: "1-10", location: "Eastleigh", website: "", description: "" },
 };
-
-/** A few payments, so the admin home has contact unlocks to count. Only the fields the app reads. */
-const MOCK_PAYMENTS = [
-  { id: "pay-1", target_type: "unlock", status: "paid" },
-  { id: "pay-2", target_type: "unlock", status: "paid" },
-  { id: "pay-3", target_type: "unlock", status: "paid" },
-  { id: "pay-4", target_type: "unlock", status: "failed" },
-  { id: "pay-5", target_type: "course", status: "paid" },
-] as const;
 
 type MockCandidate = Omit<Candidate, "unlocked"> & { email: string; phone: string };
 
@@ -808,7 +801,7 @@ export function createMockFetch(
   }
 
   /** limit 1 to 100 (default 20) and an opaque cursor (here: how many rows to skip). */
-  function paged<T>(rows: T[], query: URLSearchParams): Response {
+  function paged<T>(rows: T[], query: URLSearchParams, extra: Record<string, unknown> = {}): Response {
     const limit = query.has("limit") ? Number(query.get("limit")) : 20;
     const cursor = query.get("cursor");
     const skip = cursor === null ? 0 : Number(cursor);
@@ -819,7 +812,7 @@ export function createMockFetch(
       return fail(422, "validation_error", "Some fields are invalid.", { cursor: "This cursor is not valid." });
     }
     const items = rows.slice(skip, skip + limit);
-    return json(200, { items, next_cursor: skip + limit < rows.length ? String(skip + limit) : null });
+    return json(200, { items, next_cursor: skip + limit < rows.length ? String(skip + limit) : null, ...extra });
   }
 
   /** Same order as the contract: waiting is oldest signup first, decided is newest decision first. */
@@ -867,16 +860,57 @@ export function createMockFetch(
     return json(200, approvalOf(changed));
   }
 
+  /**
+   * Every payment on the pretend server: the made-up ones, then the real ones employers started here, so an
+   * unlock made in mock mode shows. A phone ending in 9 is held for review (amount mismatch).
+   */
+  function allAdminPayments(): AdminPayment[] {
+    const people = users();
+    const real: AdminPayment[] = Object.values(store.loadPayments())
+      .map(settle)
+      .map((p) => {
+        const held = p.status === "needs_review";
+        const done = p.status === "succeeded";
+        return {
+          id: p.id,
+          employer_id: p.employer_id,
+          employer_name: companyOf(p.employer_id).company_name || people.find((u) => u.id === p.employer_id)?.full_name || "",
+          target_type: "unlock" as const,
+          target_id: p.candidate_id,
+          amount_kes: MOCK_FEE_KES,
+          phone: maskPhone(p.phone),
+          status: done ? "paid" : p.status,
+          mpesa_receipt: done ? `MOCK${p.id.replace(/\W/g, "").slice(-6).toUpperCase()}` : null,
+          failure_reason: p.status === "failed" ? p.failure_code : null,
+          review_reason: held ? ("amount_mismatch" as const) : null,
+          reported_amount_kes: held ? 50 : null,
+          reported_receipt: held ? `MOCK${p.id.replace(/\W/g, "").slice(-6).toUpperCase()}` : null,
+          created_at: new Date(p.created_at).toISOString(),
+          expires_at: new Date(p.expires_at).toISOString(),
+          paid_at: done && p.settle_at !== null ? new Date(p.settle_at).toISOString() : null,
+          last_queried_at: held && p.settle_at !== null ? new Date(p.settle_at).toISOString() : null,
+        };
+      });
+    return [...SEED_ADMIN_PAYMENTS, ...real].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+  }
+
+  /** GET /admin/payments: newest first, filtered by status, with the total held for review whatever the filter. */
+  function adminPayments(query: URLSearchParams): Response {
+    const status = query.get("status");
+    if (status !== null && !(ADMIN_PAYMENT_FILTERS as readonly string[]).includes(status)) {
+      return fail(422, "validation_error", "Some fields are invalid.", { status: "Use pending, paid, failed, expired or needs_review." });
+    }
+    const all = allAdminPayments();
+    return paged(all.filter((payment) => !status || payment.status === status), query, { needs_review_count: all.filter((p) => p.status === "needs_review").length });
+  }
+
   function admin(method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
     if (method === "GET" && path === "/admin/approvals") return listApprovals(query);
     const decision = path.match(/^\/admin\/approvals\/([^/]+)\/(approve|reject)$/);
     if (method === "POST" && decision) {
       return decide(decodeURIComponent(decision[1]), decision[2] === "approve" ? "approved" : "rejected", body);
     }
-    if (method === "GET" && path === "/admin/payments") {
-      const status = query.get("status");
-      return paged(MOCK_PAYMENTS.filter((payment) => !status || payment.status === status), query);
-    }
+    if (method === "GET" && path === "/admin/payments") return adminPayments(query);
     // ASSUMED shape, not in the contract: users with their signup date, newest first.
     if (method === "GET" && path === "/admin/users") {
       const role = query.get("role");
@@ -1416,7 +1450,7 @@ export function createMockFetch(
     const d = new Date(now());
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
   };
-  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates", jobdraft: "job drafts", summary: "candidate summaries" };
+  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates", jobdraft: "job drafts", summary: "candidate summaries", adminsummary: "employer summaries" };
 
   function consentBody(user: StoredUser) {
     const ai = store.loadAi();
@@ -1480,6 +1514,39 @@ export function createMockFetch(
       const notes = { ...(body as { role: string; duties: string }), duties: String(body.duties).replace(/\[demo:\w+\]/g, "") } as Parameters<typeof buildJobDraft>[0];
       const draft: AiJobDraft = { ...buildJobDraft(notes), usage: usageOf(user, "jobdraft") };
       return json(200, draft);
+    } finally {
+      aiBusy.delete(user.id);
+    }
+  }
+
+  /**
+   * POST /admin/ai/employers/{id}/summary: admins only. Advisory: it reads the company profile and writes a
+   * short summary and flags. It changes nothing (no approval status, no reason, no audit row): the only write
+   * is the usage count. The same demo switch as the other helpers forces the same failures.
+   */
+  async function summariseEmployer(user: StoredUser, method: string, employerId: string): Promise<Response | null> {
+    if (method !== "POST") return null;
+    if (user.role !== "admin") return fail(403, "forbidden", "Only admins can use this.");
+    const state = store.loadAi();
+    const mode = state.mode;
+    if (mode === "disabled") return fail(503, "ai_disabled", "The AI helper is switched off at the moment. Please try again later.");
+    if (mode === "budget") return fail(503, "ai_budget_reached", "The AI helper has reached its limit for this month. It will be back next month.");
+    if (usageOf(user, "adminsummary").remaining === 0 || mode === "limit") return limitReached("adminsummary");
+    if (aiBusy.has(user.id) || mode === "busy") return busyResponse();
+    const target = users().find((person) => person.id === employerId && person.role === "employer");
+    if (!target) return fail(404, "not_found", "We couldn't find that employer.");
+
+    aiBusy.add(user.id);
+    try {
+      if (aiDelay > 0) await new Promise((resolve) => setTimeout(resolve, aiDelay));
+      if (mode === "unavailable") return fail(503, "ai_unavailable", "The AI helper is busy or not reachable right now. Please try again in a few minutes.");
+      if (mode === "error") return fail(502, "ai_error", "The AI helper could not finish this request. Please try again later.");
+      if (mode === "bad_output") return fail(502, "ai_bad_output", "The AI helper did not give a usable answer this time. Please try again.");
+      const key = `${monthKey()}:adminsummary`;
+      const fresh = store.loadAi();
+      store.saveAi({ ...fresh, used: { ...fresh.used, [user.id]: { ...fresh.used[user.id], [key]: (fresh.used[user.id]?.[key] ?? 0) + 1 } } });
+      // The email goes in only so its domain can be checked. Neither it nor the phone is in the answer.
+      return json(200, { ...buildEmployerSummary(target.id, target.email, companyOf(target.id)), usage: usageOf(user, "adminsummary") });
     } finally {
       aiBusy.delete(user.id);
     }
@@ -1664,6 +1731,9 @@ export function createMockFetch(
 
     // Only this one path waits here, so other calls reach the helper in the same tick as before.
     if (path === "/ai/jobs/draft") return (await jobDraft(user, method, path, body)) ?? fail(404, "not_found", "We couldn't find that.");
+
+    const employerSummary = path.match(/^\/admin\/ai\/employers\/([^/]+)\/summary$/);
+    if (employerSummary) return (await summariseEmployer(user, method, decodeURIComponent(employerSummary[1]))) ?? fail(404, "not_found", "We couldn't find that.");
 
     const summarise = path.match(/^\/ai\/candidates\/([^/]+)\/summary$/);
     if (summarise) return (await candidateSummary(user, method, decodeURIComponent(summarise[1]), body)) ?? fail(404, "not_found", "We couldn't find that.");

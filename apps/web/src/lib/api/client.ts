@@ -16,7 +16,9 @@ import type {
   JobInput,
   JobPage,
   Application,
+  AdminPaymentFilter,
   ApplicantPage,
+  EmployerSummary,
   MatchExplanation,
   JobBrowseParams,
   MyApplicationPage,
@@ -206,6 +208,18 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     /** Admin: reject an employer. The reason is required (1 to 500 characters). */
     rejectEmployer: (userId: string, reason: string) =>
       request<Approval>("POST", `/admin/approvals/${encodeURIComponent(userId)}/reject`, { reason }),
+    /**
+     * Admin: payments, newest first, one page at a time. `needs_review_count` is the total held for a
+     * person, whatever the filter. Read only: there is no route to resolve a held payment.
+     */
+    listAdminPayments: (status: AdminPaymentFilter | null, cursor?: string | null, limit = 20) => {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (status) query.set("status", status);
+      if (cursor) query.set("cursor", cursor);
+      return request<AdminPaymentPage>("GET", `/admin/payments?${query}`);
+    },
+    /** Admin: a short advisory summary of an employer and its flags. Changes nothing; counts against the admin allowance. */
+    summariseEmployer: (employerId: string) => request<EmployerSummary>("POST", `/admin/ai/employers/${encodeURIComponent(employerId)}/summary`),
     /** Admin: how many paid contact unlocks there are, counted from GET /admin/payments?status=paid. */
     async countUnlocks(): Promise<Counted> {
       const { items, capped } = await readPages<AdminPaymentPage["items"][number]>("/admin/payments", { status: "paid" });

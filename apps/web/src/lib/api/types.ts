@@ -173,9 +173,6 @@ export type ApprovalPage = { items: Approval[]; next_cursor: string | null };
 /** A reject needs a reason of 1 to 500 characters; an approve may carry a note of up to 500. */
 export const REASON_MAX = 500;
 
-/** What the admin screens need from GET /admin/payments to count unlocks. The API sends more fields. */
-export type AdminPayment = { id: string; target_type: "unlock" | "course"; status: string };
-export type AdminPaymentPage = { items: AdminPayment[]; next_cursor: string | null };
 
 /**
  * ASSUMED, not in the contract yet: GET /admin/users?role=seeker returns this shape, paged like the
@@ -432,4 +429,60 @@ export type MatchExplanation = {
   /** True when this is an earlier answer served again: quick, and it used none of the allowance. */
   cached: boolean;
   usage: AiUsage | null;
+};
+
+/* ---------- Admin: payments and the AI employer summary (contract: GET /admin/payments, POST /admin/ai/employers/{id}/summary) ---------- */
+
+/** Why a payment is held for a person. */
+export type ReviewReason = "amount_mismatch" | "missing_receipt" | "invalid_receipt" | "receipt_reused";
+
+/**
+ * One payment as the admin console gets it. The phone is masked by the API (nine asterisks and the
+ * last three digits). `status` is the API's word: the filter says `paid`, and the employer's own
+ * route says `succeeded`, so the screen accepts either and says "Paid".
+ */
+export type AdminPayment = {
+  id: string;
+  employer_id: string;
+  employer_name: string;
+  target_type: "unlock" | "course";
+  target_id: string;
+  amount_kes: number;
+  phone: string;
+  status: string;
+  mpesa_receipt: string | null;
+  failure_reason: string | null;
+  review_reason: ReviewReason | null;
+  reported_amount_kes: number | null;
+  reported_receipt: string | null;
+  created_at: string;
+  expires_at: string;
+  paid_at: string | null;
+  last_queried_at: string | null;
+};
+export type AdminPaymentPage = { items: AdminPayment[]; next_cursor: string | null; needs_review_count: number };
+export const ADMIN_PAYMENT_FILTERS = ["pending", "paid", "failed", "expired", "needs_review"] as const;
+export type AdminPaymentFilter = (typeof ADMIN_PAYMENT_FILTERS)[number];
+
+export type SummaryFlagKind =
+  | "personal_email_domain"
+  | "incomplete_profile"
+  | "no_company_description"
+  | "vague_description"
+  | "no_website"
+  | "website_mismatch"
+  | "unclear_business"
+  | "inconsistent_details"
+  | "other";
+/** `rule` flags are checks the server ran; `ai` flags are the model's own. */
+export type SummaryFlag = { kind: SummaryFlagKind; source: "rule" | "ai"; message: string };
+
+/** Advisory only. It never approves, rejects or changes anything. */
+export type EmployerSummary = {
+  employer_id: string;
+  company_name: string;
+  summary: string;
+  flags: SummaryFlag[];
+  advisory: true;
+  usage: AiUsage;
 };
