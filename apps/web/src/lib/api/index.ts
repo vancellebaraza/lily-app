@@ -8,6 +8,7 @@ import {
   uploadToStorage,
 } from "./upload";
 import type { Uploader } from "./upload";
+import type { AiDemo } from "./mock";
 
 export { ApiError } from "./client";
 export type { Api } from "./client";
@@ -22,11 +23,11 @@ export const apiMode = process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "m
  * fixed at build time, so a live build drops that branch and the mock code is not in its files.
  * `npm run check:live-bundle` proves it.
  */
-type Backends = { send: FetchLike; upload: Uploader };
+type Backends = { send: FetchLike; upload: Uploader; aiDemo: AiDemo | null };
 
 function chooseBackends(): Backends {
   if (process.env.NEXT_PUBLIC_API_MODE === "live") {
-    return { send: (input, init) => fetch(input, init), upload: uploadToStorage };
+    return { send: (input, init) => fetch(input, init), upload: uploadToStorage, aiDemo: null };
   }
 
   // Everything below is mock only. It stays after the early return above so a live build drops it,
@@ -37,7 +38,13 @@ function chooseBackends(): Backends {
       createMockFetch(createBrowserStore()),
     ));
 
+  const demo = async () => {
+    const { aiDemoControl, createBrowserStore } = await import("./mock");
+    return aiDemoControl(createBrowserStore());
+  };
+
   return {
+    aiDemo: { get: async () => (await demo()).get(), set: async (mode) => (await demo()).set(mode) },
     send: async (input, init) => (await loadMock())(input, init),
     // The file goes to a pretend storage link inside the mock, so nothing leaves the machine.
     upload: async (ticket, file, onProgress, signal) => {
@@ -68,3 +75,6 @@ const backends = chooseBackends();
 export const api = createApi(backends.send);
 /** Sends a CV file to storage with progress. Live it is a real PUT to the link from the API. */
 export const uploadCv = backends.upload;
+
+/** Mock mode only: makes the pretend AI fail on purpose, for demos. Null with a real backend. */
+export const aiDemo = backends.aiDemo;

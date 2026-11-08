@@ -5,6 +5,7 @@ import {
   CapIcon,
   CardIcon,
   ClipboardIcon,
+  FileIcon,
   HomeIcon,
   LayersIcon,
   SearchIcon,
@@ -28,6 +29,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   seeker: [
     { id: "home", label: "Home", Icon: HomeIcon, href: "/seeker" },
     { id: "profile", label: "My profile", Icon: UserIcon, href: "/seeker/profile" },
+    { id: "cv", label: "CV helper", Icon: FileIcon, href: "/seeker/cv-helper" },
     { id: "jobs", label: "Jobs", Icon: BriefcaseIcon },
     { id: "applications", label: "Applications", Icon: ClipboardIcon },
     { id: "courses", label: "Courses", Icon: CapIcon },

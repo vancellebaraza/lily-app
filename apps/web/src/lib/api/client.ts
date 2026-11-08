@@ -2,7 +2,11 @@ import type {
   AdminPaymentPage,
   AdminUserPage,
   Approval,
+  AiConsent,
+  AiCv,
   AuthResponse,
+  CreateCvInput,
+  CvReview,
   Candidate,
   CandidateContact,
   Counted,
@@ -235,6 +239,13 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     },
     paymentStatus: (paymentId: string) =>
       request<PaymentStatus>("GET", `/payments/${encodeURIComponent(paymentId)}/status`),
+    getAiConsent: () => request<AiConsent>("GET", "/ai/consent"),
+    /** Agrees to the current wording. Works even while the helper is switched off. */
+    giveAiConsent: () => request<AiConsent>("POST", "/ai/consent", { agree: true }),
+    /** These three take several seconds. Nothing is saved by them. */
+    reviewCv: () => request<CvReview>("POST", "/ai/cv/review"),
+    rewriteCv: () => request<AiCv>("POST", "/ai/cv/rewrite"),
+    createCv: (input: CreateCvInput) => request<AiCv>("POST", "/ai/cv/create", input),
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

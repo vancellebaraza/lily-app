@@ -34,6 +34,14 @@ export type ErrorCode =
   | "rate_limited"
   | "not_unlocked"
   | "provider_unavailable"
+  | "ai_consent_required"
+  | "ai_limit_reached"
+  | "ai_busy"
+  | "ai_disabled"
+  | "ai_budget_reached"
+  | "ai_unavailable"
+  | "ai_error"
+  | "ai_bad_output"
   /** Not from the API: the server could not be reached or sent something unreadable. */
   | "network_error";
 
@@ -263,3 +271,41 @@ export type PaymentStatus = {
   unlocked: boolean;
   expires_at: string;
 };
+
+/* ---------- The seeker's AI CV helper (contract: AI helper) ---------- */
+
+/** `consented` covers the CV features. `summaries_consented` is the newer wording (employer summaries). */
+export type AiConsent = {
+  consented: boolean;
+  summaries_consented: boolean;
+  consented_at: string | null;
+  version: string | null;
+  current_version: string;
+  /** The wording to show next to the button. Shown as it comes. */
+  text: string;
+  /** False while the helper is switched off or the month's budget is used up. */
+  available: boolean;
+};
+
+export type AiUsage = { used_this_month: number; limit_per_month: number; remaining: number };
+
+export type SuggestionArea = "summary" | "experience" | "education" | "skills" | "language" | "layout" | "overall";
+export type SuggestionPriority = "high" | "medium" | "low";
+export type CvSuggestion = { area: SuggestionArea; problem: string; suggested_fix: string; priority: SuggestionPriority };
+export type CvReview = { suggestions: CvSuggestion[]; usage: AiUsage };
+
+/** A rewritten or newly written CV. `dates` is free text. `[add detail]` marks what the AI was not told. */
+export type AiCv = {
+  name: string;
+  contact: { email: string | null; phone: string | null };
+  summary: string;
+  experience: { title: string; company: string; dates: string; bullets: string[] }[];
+  education: { qualification: string; school: string; dates: string }[];
+  skills: string[];
+  usage: AiUsage;
+};
+
+export const AI_PLACEHOLDER = "[add detail]";
+
+export type CreateCvInput = { name: string; history: string; education?: string; skills: string[] };
+export const CREATE_CV_LIMITS = { name: 100, history: 6000, education: 3000, skills: 40, skill: 80 } as const;

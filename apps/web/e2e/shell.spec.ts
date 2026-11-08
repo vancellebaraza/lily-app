@@ -33,7 +33,7 @@ test.describe("phone", () => {
     await login(page, "seeker@lily.test", /\/seeker$/);
 
     const tabs = page.getByRole("navigation", { name: "Main" });
-    await expect(tabs.getByRole("link")).toHaveText(["Home", "My profile"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Home", "My profile", "CV helper"]);
     await expect(page.getByRole("complementary")).toHaveCount(0);
 
     const messages = page.getByRole("button", { name: "Messages" });
@@ -138,7 +138,7 @@ test.describe("desktop", () => {
   test("the sidebar shows the role, the nav, the user card, and logs out", async ({ page }) => {
     await login(page, "seeker@lily.test", /\/seeker$/);
     const side = page.getByRole("navigation", { name: "Main" });
-    await expect(side.getByRole("link")).toHaveText(["Home", "My profile"]);
+    await expect(side.getByRole("link")).toHaveText(["Home", "My profile", "CV helper"]);
     await expect(side.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     await expect(side.getByText("Coming soon")).toBeVisible();
     for (const label of ["Jobs", "Applications", "Courses"]) {

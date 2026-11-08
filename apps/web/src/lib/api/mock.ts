@@ -16,6 +16,8 @@ import type {
 } from "./types";
 import { SEARCH_LIMITS } from "./types";
 import { normalisePhone } from "../format";
+import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildReview, buildRewrite, findContact } from "./mockAi";
+import type { AiFeature } from "./mockAi";
 import type { FetchLike } from "./client";
 
 /**
@@ -49,7 +51,20 @@ export type MockStore = {
   savePayments(payments: Record<string, MockPayment>): void;
   loadUnlocks(): Record<string, string[]>;
   saveUnlocks(unlocks: Record<string, string[]>): void;
+  /** The fake AI helper's memory: who agreed to what, what each person has used this month, and the demo switch. */
+  loadAi(): AiState;
+  saveAi(state: AiState): void;
 };
+
+export type AiState = {
+  consent: Record<string, { version: string; at: string }>;
+  /** user id, then "YYYY-MM:feature", then how many succeeded. */
+  used: Record<string, Record<string, number>>;
+  /** Forces one failure on every AI call (see AI_MODES), or "" for normal behaviour. */
+  mode: string;
+};
+export const EMPTY_AI: AiState = { consent: {}, used: {}, mode: "" };
+export const AI_MODES = ["", "consent", "limit", "busy", "disabled", "budget", "unavailable", "error", "bad_output"] as const;
 
 /** What the fake provider will do with a payment, decided by the last digit of the phone (see `planFor`). */
 export type MockPayment = {
@@ -395,6 +410,10 @@ function checkProfile(body: Record<string, unknown>): Record<string, string> {
   text("headline", L.headline);
   text("summary", L.summary);
   text("location", L.location);
+  for (const key of ["headline", "summary"] as const) {
+    const kind = typeof body[key] === "string" ? findContact(body[key] as string) : null;
+    if (kind && !fields[key]) fields[key] = `This looks like it contains ${kind === "email address" ? "an" : "a"} ${kind}. Please remove it.`;
+  }
 
   const salary = body.expected_salary;
   if (salary !== null && salary !== undefined) {
@@ -455,6 +474,9 @@ function checkProfile(body: Record<string, unknown>): Record<string, string> {
     required(`experience.${i}.title`, row?.title, L.title, "Enter the job title.");
     if (String(row?.description ?? "").length > L.description) {
       fields[`experience.${i}.description`] = tooLong(L.description);
+    } else {
+      const kind = findContact(String(row?.description ?? ""));
+      if (kind) fields[`experience.${i}.description`] = `This looks like it contains ${kind === "email address" ? "an" : "a"} ${kind}. Please remove it.`;
     }
     dates("experience", row, i, true);
   });
@@ -525,7 +547,12 @@ function assertMockMode() {
   }
 }
 
-export function createMockFetch(store: MockStore, now: () => number = Date.now): FetchLike {
+export function createMockFetch(
+  store: MockStore,
+  now: () => number = Date.now,
+  /** How long the pretend AI "thinks", in ms. The real one takes several seconds; tests pass 0. */
+  options: { aiDelay?: number } = {},
+): FetchLike {
   assertMockMode();
   // Saved accounts first. Seeded accounts the browser has not saved yet are added, so a browser that
   // kept its old accounts still gets the admin demo data.
@@ -1123,6 +1150,122 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
     return null;
   }
 
+  // ----- The seeker's AI helper -----
+  const aiBusy = new Set<string>();
+  const aiDelay = options.aiDelay ?? 2500;
+  const monthKey = () => new Date(now()).toISOString().slice(0, 7);
+  const nextMonth = () => {
+    const d = new Date(now());
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  };
+  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates" };
+
+  function consentBody(user: StoredUser) {
+    const ai = store.loadAi();
+    const mine = ai.consent[user.id];
+    const available = ai.mode !== "disabled" && ai.mode !== "budget";
+    return {
+      consented: Boolean(mine),
+      summaries_consented: mine?.version === AI_VERSION,
+      consented_at: mine?.at ?? null,
+      version: mine?.version ?? null,
+      current_version: AI_VERSION,
+      text: AI_TEXT,
+      available,
+    };
+  }
+
+  const usageOf = (user: StoredUser, feature: AiFeature) => {
+    const used = store.loadAi().used[user.id]?.[`${monthKey()}:${feature}`] ?? 0;
+    return { used_this_month: used, limit_per_month: AI_LIMITS[feature], remaining: Math.max(0, AI_LIMITS[feature] - used) };
+  };
+
+  async function ai(user: StoredUser, method: string, path: string, body: Record<string, unknown>): Promise<Response | null> {
+    if (!path.startsWith("/ai/")) return null;
+    if (user.role !== "seeker") return fail(403, "forbidden", "Only job seekers can use this.");
+    const state = store.loadAi();
+
+    if (path === "/ai/consent") {
+      if (method === "GET") return json(200, consentBody(user));
+      if (method === "POST") {
+        if (body.agree !== true) return fail(422, "validation_error", "Please agree to continue.", { agree: "This must be true." });
+        const had = state.consent[user.id];
+        const keep = had?.version === AI_VERSION ? had : { version: AI_VERSION, at: new Date(now()).toISOString() };
+        store.saveAi({ ...state, consent: { ...state.consent, [user.id]: keep } });
+        return json(200, consentBody(user));
+      }
+    }
+
+    const feature: AiFeature | null =
+      method === "POST" && path === "/ai/cv/review" ? "review" : method === "POST" && path === "/ai/cv/rewrite" ? "rewrite" : method === "POST" && path === "/ai/cv/create" ? "create" : null;
+    if (!feature) return null;
+
+    // The contract's order: switched off, consent, budget, allowance, one at a time, then the input.
+    const phrase = typeof body.history === "string" ? /\[demo:(\w+)\]/.exec(body.history)?.[1] : undefined;
+    const mode = phrase ?? state.mode;
+    if (mode === "disabled") return fail(503, "ai_disabled", "The AI helper is switched off at the moment. Please try again later.");
+    if (!state.consent[user.id] || mode === "consent") {
+      return fail(403, "ai_consent_required", "Please agree to the AI helper terms first (POST /api/ai/consent).");
+    }
+    if (mode === "budget") return fail(503, "ai_budget_reached", "The AI helper has reached its limit for this month. It will be back next month.");
+    const usage = usageOf(user, feature);
+    if (usage.remaining === 0 || mode === "limit") {
+      const when = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(nextMonth());
+      return new Response(
+        JSON.stringify({ error: { code: "ai_limit_reached", message: `You have used all ${AI_LIMITS[feature]} of your ${FEATURE_WORDS[feature]} for this month. Your allowance starts again on ${when}.` } } satisfies ErrorBody),
+        { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(Math.max(1, Math.round((nextMonth() - now()) / 1000))) } },
+      );
+    }
+    if (aiBusy.has(user.id) || mode === "busy") {
+      return new Response(
+        JSON.stringify({ error: { code: "ai_busy", message: "You already have an AI request running. Wait for it to finish, then try again." } } satisfies ErrorBody),
+        { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "10" } },
+      );
+    }
+
+    // Input problems.
+    const profile = store.loadProfiles()[user.id];
+    if (feature !== "create") {
+      if (!profile?.cv) return fail(404, "not_found", "Upload your CV first, then try again.");
+      if (/scan/i.test(profile.cv.filename)) {
+        return fail(422, "validation_error", "This CV looks like a scan with no text we can read. Upload a PDF or Word file where the text can be selected.");
+      }
+    } else {
+      const fields: Record<string, string> = {};
+      for (const key of Object.keys(body)) if (!["name", "history", "education", "skills"].includes(key)) fields[key] = "This field is not allowed.";
+      const name = String(body.name ?? "").trim();
+      if (!name || name.length > 100) fields.name = "Enter a name of 1 to 100 characters.";
+      const history = String(body.history ?? "").trim();
+      if (!history || history.length > 6000) fields.history = "Enter 1 to 6,000 characters.";
+      if (String(body.education ?? "").length > 3000) fields.education = "Use 3,000 characters or fewer.";
+      if (!Array.isArray(body.skills) || body.skills.length > 40 || body.skills.some((s) => typeof s !== "string" || s.length > 80)) {
+        fields.skills = "Give up to 40 skills of up to 80 characters each.";
+      }
+      if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
+    }
+
+    // The "thinking" time. Failures here are our side of things and are never counted.
+    aiBusy.add(user.id);
+    try {
+      if (aiDelay > 0) await new Promise((resolve) => setTimeout(resolve, aiDelay));
+      if (mode === "unavailable") return fail(503, "ai_unavailable", "The AI helper is busy or not reachable right now. Please try again in a few minutes.");
+      if (mode === "error") return fail(502, "ai_error", "The AI helper could not finish this request. Please try again later.");
+      if (mode === "bad_output") return fail(502, "ai_bad_output", "The AI helper did not give a usable answer this time. Please try again.");
+      const key = `${monthKey()}:${feature}`;
+      const fresh = store.loadAi();
+      store.saveAi({ ...fresh, used: { ...fresh.used, [user.id]: { ...fresh.used[user.id], [key]: (fresh.used[user.id]?.[key] ?? 0) + 1 } } });
+      const after = usageOf(user, feature);
+      if (feature === "review") return json(200, { suggestions: buildReview(profile), usage: after });
+      const cv =
+        feature === "rewrite"
+          ? buildRewrite(profile, user.full_name, user.email, user.phone)
+          : buildCreate({ name: String(body.name), history: String(body.history).replace(/\[demo:\w+\]/g, ""), education: String(body.education ?? ""), skills: body.skills as string[] }, user.email, user.phone);
+      return json(200, { ...cv, usage: after });
+    } finally {
+      aiBusy.delete(user.id);
+    }
+  }
+
   return async (input, init = {}) => {
     const method = (init.method ?? "GET").toUpperCase();
     const [path, queryString = ""] = input.replace(/^\/api/, "").split("?");
@@ -1157,6 +1300,9 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
 
     const talent = employerRoutes(user, method, path, query, body);
     if (talent) return talent;
+
+    const helper = await ai(user, method, path, body);
+    if (helper) return helper;
 
     if (method === "POST" && path === "/auth/resend-verification") {
       // 3 per hour per user. The answer never says whether the email was already verified.
@@ -1219,7 +1365,15 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       if (method === "PUT") {
         const fields = checkProfile(body);
         if (Object.keys(fields).length > 0) {
-          return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+          const contact = Object.entries(fields).find(([, message]) => message.startsWith("This looks like it contains"));
+          return fail(
+            422,
+            "validation_error",
+            contact
+              ? "Your profile text contains a phone number, email address, link or social media handle. Please remove it. Employers get your contact details from Lily once they unlock your profile."
+              : "Please fix the highlighted fields.",
+            fields,
+          );
         }
         // Keep only the contract keys. Completeness is read only and always worked out here.
         const input = body as unknown as SeekerProfileInput;
@@ -1273,7 +1427,12 @@ export function createMemoryStore(): MockStore {
   let companies: Record<string, CompanyProfile> = {};
   let payments: Record<string, MockPayment> = {};
   let unlocks: Record<string, string[]> = {};
+  let ai: AiState = EMPTY_AI;
   return {
+    loadAi: () => ai,
+    saveAi: (next) => {
+      ai = next;
+    },
     loadPayments: () => payments,
     savePayments: (next) => {
       payments = next;
@@ -1307,6 +1466,7 @@ const PROFILES_KEY = "lily_mock_profiles";
 const COMPANIES_KEY = "lily_mock_companies";
 const PAYMENTS_KEY = "lily_mock_payments";
 const UNLOCKS_KEY = "lily_mock_unlocks";
+const AI_KEY = "lily_mock_ai";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
@@ -1332,6 +1492,8 @@ export function createBrowserStore(): MockStore {
     savePayments: (next) => write(PAYMENTS_KEY, next),
     loadUnlocks: () => read<Record<string, string[]>>(UNLOCKS_KEY, {}),
     saveUnlocks: (next) => write(UNLOCKS_KEY, next),
+    loadAi: () => ({ ...EMPTY_AI, ...read<Partial<AiState>>(AI_KEY, {}) }),
+    saveAi: (next) => write(AI_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.
     loadCompanies() {
       try {
@@ -1388,6 +1550,19 @@ export function createBrowserStore(): MockStore {
       document.cookie = userId
         ? `${COOKIE}=${encodeURIComponent(userId)}; path=/; SameSite=Lax`
         : `${COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+    },
+  };
+}
+
+/** Demo switch for the pretend AI (mock mode only): makes every helper call fail in a chosen way. */
+export type AiDemo = { get(): Promise<{ mode: string }>; set(mode: string): Promise<{ mode: string }> };
+export function aiDemoControl(store: MockStore): AiDemo {
+  return {
+    get: async () => ({ mode: store.loadAi().mode }),
+    set: async (mode) => {
+      if (!(AI_MODES as readonly string[]).includes(mode)) throw new Error("Unknown mode.");
+      store.saveAi({ ...store.loadAi(), mode });
+      return { mode };
     },
   };
 }

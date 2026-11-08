@@ -207,6 +207,9 @@ function CvStatusCard({ profile }: { profile: SeekerProfile }) {
             Replace
           </Link>
         ) : null}
+        <Link href="/seeker/cv-helper" className={buttonClass("quiet")}>
+          CV helper
+        </Link>
       </div>
     </section>
   );

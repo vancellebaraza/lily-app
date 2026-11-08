@@ -121,3 +121,18 @@ Search, candidates and payments are **built** in the contract and the app is wri
 7. **Rate limits.** The app reads `Retry-After` on 429 and turns it into words. If the header is missing it says "wait a moment".
 8. **Match points have no published maximum.** The score breakdown shows points per part without "out of"; the reasons are written from what was asked and what came back, not from weights.
 9. **Cursor is opaque.** Never read or built by the app. The mock uses a number as a string, which is its own business.
+
+## Slice 7: AI CV helper, checked against the AI section of `docs/api-contract.md` (copied into this branch)
+
+Consent, review, rewrite and create are built against the contract on a mock provider; nothing was called against the real backend. What did not line up:
+
+1. **The AI result does not fit the profile one to one (open).** The profile needs ISO `start` dates and a `years` number per skill; the AI gives `dates` as free text and skills as plain strings. The app reads dates itself (`features/cvhelper/dates.ts`). Where it cannot, the field is left empty and the seeker picks the date; a year alone becomes January or December and the screen says to check the month. Skill years are never guessed: filled from the profile when the skill is already there, otherwise the seeker types them. Structured `start`/`end` and skill `years` in the AI output would remove this step.
+2. **Bullets become one text.** Up to ten bullets of 400 characters per job, against one `description` of 2,000 characters. The app joins them one per line and warns before sending if it is too long.
+3. **No headline, location, pay or availability in the result.** Apply keeps those from the current profile and replaces summary, experience, education and skills (the profile PUT replaces the whole profile).
+4. **The profile holds 30 skills; the AI can return 40.** Said on screen before sending.
+5. **No way to withdraw consent (open).** "Stop any time" can only mean "stop using it". A `DELETE /api/ai/consent` is needed if it should also forget the agreement.
+6. **`403 ai_consent_required` message mentions the API route.** Not for seekers, so the app writes its own words.
+7. **Usage is only learned after a call.** A `usage` object on `GET /ai/consent` would let the hub show what is left before pressing.
+8. **Review and rewrite read the uploaded file on the server; the mock has no file text.** The mock builds its output from the saved profile instead, so it is plausible rather than faithful.
+9. **The demo switch and `[demo:xxx]` phrases** exist only in mock mode (the switch is a store setting, not an API route); the live bundle contains neither, which `check:live-bundle` now checks.
+10. **Not built:** employer AI routes (job draft, candidate summary), admin summary, PDF/Word download (browser print only).

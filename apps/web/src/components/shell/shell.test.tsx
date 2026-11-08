@@ -26,10 +26,10 @@ beforeEach(() => {
 
 describe("nav config", () => {
   it("gives each role the destinations from the brief, and only Home plus the profile are real for a seeker", () => {
-    expect(NAV.seeker.map((i) => i.label)).toEqual(["Home", "My profile", "Jobs", "Applications", "Courses"]);
+    expect(NAV.seeker.map((i) => i.label)).toEqual(["Home", "My profile", "CV helper", "Jobs", "Applications", "Courses"]);
     expect(NAV.employer.map((i) => i.label)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
-    expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile"]);
+    expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper"]);
     expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/talent"]);
     expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals"]);
   });
@@ -150,7 +150,7 @@ describe("Sidebar", () => {
 describe("TabBar", () => {
   it("lists only the real places of a seeker, an employer and an admin", () => {
     const { container, rerender } = render(<TabBar role="seeker" />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile", "CV helper"]);
     rerender(<TabBar role="employer" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Find talent"]);
     rerender(<TabBar role="admin" />);

@@ -551,3 +551,15 @@ Skills: `emil-design-eng` (no motion on choosing a row or switching a tab, which
 ## Find talent and unlock (slice 6)
 
 Same room as the employer home: warm cards, blue accent, serif-free score numerals (tabular figures). Search is a filter card (sticky beside the results from 1024px, stacked above them on a phone) and a list of result cards. The score is a large number with a word under it; the reasons are a short bulleted list; the breakdown hides in a `details`. The candidate page is one column: contact panel first (the thing the employer came for), then the profile. The unlock panel is one card whose content changes by step (price, phone, confirm, waiting, outcome); it uses the existing 180 ms `rise-in` on entry only, no motion for polling updates, and moves focus to its new heading on each step. Waiting and review are `role="status"`; only a failure is `role="alert"`. `needs_review` is deliberately neutral, not red.
+
+## CV helper (slice 7)
+
+The seeker's room again: warm cards, blue accent. A new token pair `--color-attention` and `--color-attention-tint` (amber on cream) marks what needs the seeker's own detail: an amber ring on the field, a note under it, and an amber panel listing every gap. It is a "to do", not an error, so it is not red; real errors (a profile refusal) are red.
+
+**Waiting is a screen, not a spinner.** One large heading (so the page always has a level-one heading), a plain sentence that it takes up to a minute, a bar that moves with `transform: scaleX` on a long ease-out and rests near the end, and a step line that changes every 5 s. Only the first sentence is announced. Reduced motion shows a still half bar.
+
+**Result view:** summary, jobs, education and skills as bordered cards of plain fields; no motion for typing or editing. The confirm and success panels use the existing `rise-in`. "Apply" is one primary button; it is `aria-disabled` rather than `disabled` while gaps remain, so keyboard and screen-reader users can still reach it and hear why.
+
+**Print:** `@media print` hides `aside`, `header`, `nav`, the toasts and everything marked `.ai-screen`, and shows only `.ai-printable`: black on white, name as the title, section rules, no page break inside a job.
+
+**Demo controls** are a dashed, collapsed `details` at the bottom of the helper page, rendered only in mock mode.
