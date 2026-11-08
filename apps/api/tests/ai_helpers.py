@@ -150,11 +150,11 @@ class AiEnv:
 
     def set(self, **changes: Any) -> None:
         self.settings = self.settings.model_copy(update=changes)
-        for module in ("app.services.ai_cv", "app.integrations.ai"):
+        for module in ("app.services.ai_core", "app.integrations.ai"):
             self.mp.setattr(f"{module}.get_settings", lambda: self.settings)
 
     def use(self, provider: AiProvider) -> AiProvider:
-        self.mp.setattr("app.services.ai_cv.get_ai_provider", lambda: provider)
+        self.mp.setattr("app.services.ai_core.get_ai_provider", lambda: provider)
         return provider
 
 

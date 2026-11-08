@@ -391,6 +391,31 @@ about 10,000.
 - Not done, on purpose: employer and admin AI features, PDF or Word download of the result, and any
   call to the real API (no key yet). `python -m scripts.ai_smoke` is ready for that.
 
+## Employer and admin AI features: done (mock provider; real key not yet tried)
+
+- `POST /api/ai/jobs/draft` (approved employers): notes in, a job-create-shaped draft out, with
+  `"[add detail]"` placeholders and a `placeholders` list. Pay, benefits, years and skills not in the
+  notes are rejected by the server (retry once, then 502).
+- `POST /api/ai/candidates/{id}/summary` (approved employers): always returns the rule-based `why`;
+  the AI summary only when the candidate's seeker agreed to the current wording; cached per employer,
+  candidate and job by a hash of the exact text sent; never touches scoring or ranking.
+- `POST /api/admin/ai/employers/{id}/summary` (admin): advisory summary and flags (server-side rule
+  flags plus the model's); phone, email and website address are not sent; changes no approval state.
+- Limits in env: `AI_LIMIT_JOB_DRAFT_PER_MONTH` (20), `AI_LIMIT_CANDIDATE_SUMMARY_PER_MONTH` (100),
+  `AI_LIMIT_ADMIN_EMPLOYER_SUMMARY_PER_MONTH` (500). Same 429/503 behaviour.
+- Migration `0008_ai_employer_admin`: `ai_usage.user_role`, three more feature names,
+  `ai_summary_cache`. Applied to dev; fresh-database upgrade and downgrade checked.
+- Consent wording bumped to `2026-11-v2`. Seekers on v1 keep the CV features but count as not
+  consented for summaries (documented in the contract).
+- Refactor: the shared pipeline moved from `ai_cv.py` to `ai_core.py` with no change in behaviour
+  for the seeker routes (their tests pass unchanged except the module name patched).
+- Decisions the brief did not cover: the candidate summary and admin summary also use the small model;
+  a cached summary is served free and does not count against the limit; the switch also blocks cached
+  views; the kill switch is checked before the "candidate has not agreed" answer; the job id goes in
+  the body of the summary route, not the path; admin flags are mostly rule-based because the model
+  cannot be given the email or website; there is still no way for a seeker to withdraw consent.
+- Not done, on purpose: nothing beyond the three routes. Still untried against the real API.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

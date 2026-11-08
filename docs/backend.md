@@ -54,7 +54,7 @@ app/
   jobs/                payments.py (async jobs + thin Celery tasks), schedule.py (queue the re-check)
   integrations/        email/, storage/ (base.py, mock.py, real.py), payments/ (base.py, mock.py), ai/ (base.py, mock.py,
                        anthropic_provider.py, prompts/*.txt), later sms/, video/, live/
-alembic/versions/      0001 ... 0007_ai_usage_and_consent.py
+alembic/versions/      0001 ... 0008_ai_employer_admin.py
 scripts/               check_r2, create_admin, export_openapi, scan_profiles, seed_dev, ai_smoke
 tests/                 conftest, actors, helpers, test_* (role matrix, route declarations, code rules, db security)
 ```
@@ -239,6 +239,36 @@ Code: `app/integrations/ai/` (interface in `base.py`, `MockAiProvider`, `Anthrop
   `ScriptedProvider` (tests/ai_helpers.py) plays chosen model answers.
 - **Smoke test with the real key:** `python -m scripts.ai_smoke` (two real requests, a few cents).
 - `Storage.get(key, max_bytes)` was added to read the stored CV (R2 and memory).
+
+### AI helper for employers and admins (built, mock provider by default)
+The shared machinery moved to `app/services/ai_core.py` (`AiRunner`): switch, budget, per-user limit,
+one request at a time, contact removal, provider call with one retry, output checks, usage row. The
+three groups of features only choose the input, prompt, schema and checks:
+`ai_cv.py` (seeker, plus the consent wording), `ai_employer.py` (job drafts, candidate summaries),
+`ai_admin.py` (employer summaries). Features are listed once, in `SPECS` in `ai_core.py` (model tier,
+prompt file, token cap, which `AI_LIMIT_*` setting and the noun used in the 429 message).
+
+- **Usage by role.** `ai_usage.user_role` (migration `0008`) is set from the acting user; the limit
+  query is per user and feature, so employers and admins have their own allowances.
+- **Models.** All three new features use the small model (`AI_MODEL_SMALL`); the mid model is used
+  only for CV rewrite and create.
+- **Candidate summary.** Input is `CandidateDetail` (the pre-unlock view: no name, no contact field)
+  plus the employer's own job, both rendered as labelled lines and cleaned by `redact_contact_details`.
+  The seeker's consent is read with `AiRepository.seeker_consent_version`, which returns only the
+  version string. No consent for the current wording means no call, no usage row, no cache write.
+  The summary has no link to scoring: nothing in `candidate_search.py` or `services/search.py`
+  imports it, and a test compares the ranking before and after.
+- **Cache** (`ai_summary_cache`, one row per employer, candidate and job). The key to freshness is
+  `input_hash` = SHA-256 of the prompt version and the exact text sent, so any change to the profile
+  fields an employer can see, to the job, or to the prompt invalidates it with no extra bookkeeping.
+  A hit costs nothing and is not counted against the limit. The row is replaced in place.
+- **Consent wording** is `AI_CONSENT_VERSION` in `ai_cv.py` (`CV_CONSENT_VERSIONS` accepted for the CV
+  features, `SUMMARY_CONSENT_VERSIONS` for summaries). Change the text and the version together; a new
+  version that must not lock people out of the CV features is added to `CV_CONSENT_VERSIONS`.
+- **Admin summary.** `ai_admin.py` imports no approval-decision code; `ApprovalRepository.get_employer`
+  is read only. Rule flags are computed in code (`rule_flags`), so the important ones do not depend on
+  the model.
+- `python -m scripts.ai_smoke` now covers all five model-backed features.
 
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.

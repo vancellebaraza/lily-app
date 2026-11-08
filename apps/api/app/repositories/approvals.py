@@ -57,6 +57,20 @@ class ApprovalRepository:
             reason=user.approval_reason,
         )
 
+    async def get_employer(self, actor: Principal, user_id: uuid.UUID) -> ApprovalItem:
+        """One employer account with its company profile, in any approval state (read only)."""
+        self._require_admin(actor)
+        row = (
+            await self.db.execute(
+                select(User, EmployerProfile)
+                .outerjoin(EmployerProfile, EmployerProfile.user_id == User.id)
+                .where(User.id == user_id, User.role == "employer")
+            )
+        ).first()
+        if row is None:
+            raise not_found("Employer not found.")
+        return self._item(row[0], row[1])
+
     async def list(
         self, actor: Principal, status: ApprovalStatus, limit: int, cursor: str | None
     ) -> ApprovalPage:

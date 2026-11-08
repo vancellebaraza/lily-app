@@ -242,17 +242,142 @@ def review_cv(text: str) -> dict[str, object]:
     return {"suggestions": found[:12]}
 
 
+# ---- employer and admin features ----------------------------------------------------------------
+def block(user: str, tag: str) -> str:
+    m = re.search(rf"<{tag}>\n?(.*?)\n?</{tag}>", user, re.S)
+    return m.group(1) if m else ""
+
+
+def values(text: str, label: str) -> list[str]:
+    """What follows "Label:" on each line that starts with it."""
+    found = []
+    for line in text.splitlines():
+        head, sep, rest = line.partition(":")
+        if sep and head.strip().lower() == label.lower() and rest.strip():
+            found.append(rest.strip())
+    return found
+
+
+def first(text: str, label: str) -> str:
+    got = values(text, label)
+    return got[0] if got else ""
+
+
+_YEARS = re.compile(r"(\d+(?:\.\d)?)\s*\+?\s*years?", re.I)
+
+
+def draft_job(notes: str) -> dict[str, object]:
+    duties = [tidy(x) for x in values(notes, "Duty")]
+    musts = [tidy(x) for x in values(notes, "Must-have")]
+    pay = first(notes, "Pay")
+    years = [float(m.group(1)) for x in musts for m in _YEARS.finditer(x)]
+    amounts = [
+        int(float(m.group(1).replace(",", "")) * (1000 if m.group(2) else 1))
+        for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(k)?\b", pay, re.I)
+    ]
+    skills: list[dict[str, object]] = []
+    for item in musts:
+        name = item.lower().strip(" .")
+        if _YEARS.search(name) or not name or len(name.split()) > 5 or len(name) > 80:
+            continue
+        if name not in (str(x["name"]) for x in skills):
+            skills.append({"name": name, "min_years": 0})
+
+    def bullets(items: list[str]) -> str:
+        return ("\n").join("- " + x for x in items) if items else PLACEHOLDER
+
+    return {
+        "title": (tidy(first(notes, "Role")) or PLACEHOLDER)[:200],
+        "description": f"Duties:\n{bullets(duties)}\n\nRequirements:\n{bullets(musts)}"[:5000],
+        "location": (tidy(first(notes, "Location")) or PLACEHOLDER)[:100],
+        "min_experience_years": max(years) if years else 0,
+        "salary_max": max(amounts) if amounts else None,
+        "skills": skills[:20],
+    }
+
+
+def _skill_years(line: str) -> tuple[str, str]:
+    m = re.match(r"\s*(.+?)\s*\((?:at least )?([\d.]+) years?\)\s*$", line)
+    return (m.group(1).lower(), m.group(2)) if m else (line.strip().lower(), "")
+
+
+def summarise_candidate(user: str) -> dict[str, object]:
+    job, cand = block(user, "job"), block(user, "candidate")
+    wanted = dict(_skill_years(x) for x in values(job, "Required skill"))
+    have = dict(_skill_years(x) for x in values(cand, "Skill"))
+    strong: list[str] = []
+    gaps: list[str] = []
+    for name, need in wanted.items():
+        if name not in have:
+            gaps.append(f"No {name} on the profile.")
+        elif need and have[name] and float(have[name]) < float(need):
+            gaps.append(f"{name}: {have[name]} years shown, the job asks for {need}.")
+        else:
+            strong.append(f"Has {name}" + (f" ({have[name]} years)." if have[name] else "."))
+    need_years = first(job, "Minimum experience years")
+    has_years = first(cand, "Years of experience")
+    if need_years and has_years and float(need_years) > 0:
+        if float(has_years) >= float(need_years):
+            strong.append(f"{has_years} years of experience; the job asks for {need_years}.")
+        else:
+            gaps.append(f"{has_years} years of experience; the job asks for {need_years}.")
+    job_place, cand_place = first(job, "Location"), first(cand, "Location")
+    if job_place and cand_place:
+        if job_place.lower() == cand_place.lower():
+            strong.append(f"Based in {cand_place}, where the job is.")
+        else:
+            gaps.append(f"Based in {cand_place}; the job is in {job_place}.")
+    matched = [n for n in wanted if n in have]
+    if matched:
+        text = "The profile shows these skills the job asks for: " + ", ".join(matched) + "."
+    else:
+        text = "The profile does not show the skills the job asks for."
+    missing = [n for n in wanted if n not in have]
+    if missing:
+        text += " Not shown: " + ", ".join(missing) + "."
+    return {"text": text[:800], "strongest_points": strong[:5], "gaps": gaps[:5]}
+
+
+def summarise_employer(user: str) -> dict[str, object]:
+    text = block(user, "employer")
+    company = first(text, "Company name") or "The company"
+    industry, place = first(text, "Industry"), first(text, "Location")
+    about = tidy(first(text, "Description"))
+    summary = company
+    if industry:
+        summary += f" describes itself as a {industry} business"
+    if place:
+        summary += f" based in {place}"
+    summary += "."
+    if about:
+        summary += " " + re.split(r"(?<=[.!?])\s", about)[0][:300]
+    flags: list[dict[str, str]] = []
+    if not industry:
+        flags.append({"kind": "unclear_business", "message": "The industry is not stated."})
+    return {"summary": summary[:600], "flags": flags}
+
+
 class MockAiProvider(AiProvider):
     def __init__(self) -> None:
         self.requests: list[AiRequest] = []  # what the "model" was sent, for tests
 
     async def complete(self, request: AiRequest) -> AiResponse:
         self.requests.append(request)
-        text = cv_block(request.user)
-        result = review_cv(text) if request.feature == "cv_review" else write_cv(text)
+        user = request.user
+        result: dict[str, object]
+        if request.feature == "cv_review":
+            result = review_cv(cv_block(user))
+        elif request.feature == "job_draft":
+            result = draft_job(block(user, "notes"))
+        elif request.feature == "candidate_summary":
+            result = summarise_candidate(user)
+        elif request.feature == "employer_summary":
+            result = summarise_employer(user)
+        else:
+            result = write_cv(cv_block(user))
         out = json.dumps(result)
         return AiResponse(
             text=out,
-            input_tokens=(len(request.system) + len(request.user)) // 4,
+            input_tokens=(len(request.system) + len(user)) // 4,
             output_tokens=len(out) // 4,
         )

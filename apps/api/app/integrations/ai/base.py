@@ -5,7 +5,14 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Literal
 
-Feature = Literal["cv_review", "cv_rewrite", "cv_create"]
+Feature = Literal[
+    "cv_review",
+    "cv_rewrite",
+    "cv_create",
+    "job_draft",
+    "candidate_summary",
+    "employer_summary",
+]
 Tier = Literal["small", "mid"]
 
 

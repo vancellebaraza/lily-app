@@ -245,16 +245,27 @@ my_application = application + {job_title, company_name, job_status: "draft"|"op
 A job that has since been closed still shows, with `job_status: "closed"`. Other seekers'
 applications are never visible.
 
-## AI helper for seekers: built (mock provider until the Anthropic key exists)
+## AI helper: built (mock provider until the Anthropic key exists)
 
-Role `seeker` only (employer and admin get **403**, signed-out **401**). Writes need
-`X-CSRF-Token`. Nothing is saved to the profile by these routes: the browser shows the result and
-the seeker decides what to copy into their profile. Downloadable PDF or Word files do not exist yet.
+Three groups of routes, each for one role (any other role gets **403**, signed-out **401**; writes
+need `X-CSRF-Token`):
 
-**Order of checks** (first failure wins): AI switched off (**503** `ai_disabled`) -> no consent for
-the current wording (**403** `ai_consent_required`) -> monthly budget used up (**503**
-`ai_budget_reached`) -> seeker's allowance for this feature used up (**429** `ai_limit_reached`) ->
-another AI request of this seeker still running (**429** `ai_busy`) -> input problems (**404**, **422**).
+- **Seekers:** `/api/ai/consent`, `/api/ai/cv/review`, `/api/ai/cv/rewrite`, `/api/ai/cv/create`.
+- **Approved employers** (a pending or rejected employer gets **403** `not_approved`):
+  `/api/ai/jobs/draft`, `/api/ai/candidates/{id}/summary`.
+- **Admins:** `/api/admin/ai/employers/{id}/summary`.
+
+Nothing is saved by these routes except the usage log and the candidate-summary cache: the browser
+shows the result and the person decides what to copy. Downloadable PDF or Word files do not exist yet.
+All routes share the same switch, budget, limits and error messages below. Every request is logged
+in `ai_usage` with the user's role (`seeker`, `employer` or `admin`).
+
+**Order of checks** (first failure wins): AI switched off (**503** `ai_disabled`) -> for seeker
+routes, no consent (**403** `ai_consent_required`) -> monthly budget used up (**503**
+`ai_budget_reached`) -> the user's allowance for this feature used up (**429** `ai_limit_reached`) ->
+another AI request of this user still running (**429** `ai_busy`) -> input problems (**404**, **422**).
+Allowances per UTC month, from the environment: seekers 10 reviews, 5 rewrites, 5 creates;
+employers 20 job drafts and 100 candidate summaries; admins 500 employer summaries (all defaults).
 
 | Status / code | message (shown to the seeker as is) |
 | --- | --- |
@@ -274,16 +285,22 @@ against the seeker's allowance. Limits and the budget run on the UTC calendar mo
 `GET` returns **200**:
 
 ```
-{"consented": bool, "consented_at": null | "ISO time", "version": null | "2026-11-v1",
- "current_version": "2026-11-v1", "text": "the wording to show next to the button",
- "available": bool}
+{"consented": bool, "summaries_consented": bool, "consented_at": null | "ISO time",
+ "version": null | "2026-11-v2", "current_version": "2026-11-v2",
+ "text": "the wording to show next to the button", "available": bool}
 ```
 
-`consented` is true only for the **current** wording version, so changing the text (a new
-`current_version`) asks everyone again. `available` is false while the helper is switched off or the
-monthly budget is used up, so the page can hide the buttons. `POST` takes `{"agree": true}` (anything
-else is **422**), stores the time and version on the seeker's profile and returns the same shape.
-Agreeing again to the same version keeps the first time. It works even while the helper is off.
+**Wording versions.** `2026-11-v1` covered the CV features only. `2026-11-v2` (current) adds that the
+profile may be used to write short summaries shown to employers. A seeker who agreed to **v1**
+- keeps the CV features (`consented: true`), but
+- counts as **not consented for the summary feature** (`summaries_consented: false`): employers get
+  no AI summary for them until they agree again (`POST /api/ai/consent` records v2 and a new time).
+Any other version (or none) means `consented: false` and every seeker AI route is **403**. The page
+should show `text` and call `POST` when `summaries_consented` is false. `available` is false while the
+helper is switched off or the monthly budget is used up, so the page can hide the buttons. `POST`
+takes `{"agree": true}` (anything else is **422**), stores the time and version on the seeker's
+profile and returns the same shape. Agreeing again to the same version keeps the first time. It works
+even while the helper is off. There is no route to withdraw consent yet.
 
 ### POST /api/ai/cv/review: built
 No body. Reads the CV the seeker uploaded (PDF or .docx, up to 10 pages / 30,000 characters;
@@ -334,6 +351,67 @@ into the result.
 - Contact details are removed from the text before it is sent to the AI (phone numbers, emails,
   links, social handles), and an answer containing any is rejected.
 - Treat the result as a draft. It is not saved anywhere.
+
+### POST /api/ai/jobs/draft: built
+Role: **approved employer**. Body (unknown fields **422**):
+
+```
+{"role": "1 to 200 characters", "location": "up to 100 (optional)",
+ "duties": "1 to 2500 characters, one per line or separated by ;",
+ "must_haves": "up to 1500 (optional), separated by commas, ; or new lines",
+ "pay": "up to 200 (optional), as the employer writes it"}
+```
+
+Returns **200**: the fields of the job create body, plus which fields still need filling in:
+
+```
+{"title", "description", "location", "min_experience_years", "salary_max": int | null,
+ "skills": [{"name", "min_years"}], "placeholders": ["location", "description", ...],
+ "usage": {used_this_month, limit_per_month, remaining}}
+```
+
+The first six fields can be sent as they are to `POST /api/employers/me/jobs` (they pass its
+validation). The draft is **not saved**. Rules: nothing is invented. `salary_max` is set only when the
+notes give pay, and then to a figure from the notes; with no pay it is `null` and the text does not
+mention pay. Benefits, years of experience, skills and other numbers that are not in the notes make the
+server reject the answer and ask once more (then **502** `ai_bad_output`). Where the notes give no
+detail the text is exactly `"[add detail]"`, and `placeholders` lists the fields (`title`,
+`description`, `location`) that hold it or are empty. Phone numbers, emails, links and handles in the
+notes are removed before anything is sent.
+
+### POST /api/ai/candidates/{candidate_id}/summary: built
+Role: **approved employer**. Body `{"job_id": "uuid"}` (one of the employer's own jobs; another
+employer's job or an unknown one is **404**; an unknown or not searchable candidate is **404**).
+Returns **200**:
+
+```
+{"candidate_id", "job_id",
+ "why": {"strengths": ["Has python (3 years)."], "gaps": ["No sql on the profile."]},
+ "ai_summary_available": bool,
+ "unavailable_reason": null | "candidate_has_not_agreed" | "not_available",
+ "summary": null | {"text": "up to 800 characters", "strongest_points": [up to 5], "gaps": [up to 5]},
+ "cached": bool,
+ "usage": null | {used_this_month, limit_per_month, remaining}}
+```
+
+- `why` is the rule-based explanation (skills with years, experience, location, salary, availability)
+  and is **always** returned. It is plain sentences from the profile and the job, built without AI.
+- The AI summary is made **only if the candidate's seeker has agreed to the current wording** (see
+  `summaries_consented`). Otherwise `ai_summary_available` is `false`, `unavailable_reason` is
+  `candidate_has_not_agreed`, `summary` and `usage` are `null`, **nothing is sent to the AI** and
+  nothing is counted. (`not_available` means the profile could not be safely cleaned of contact
+  details, so nothing was sent either.)
+- The AI sees only what an employer may see before unlocking: headline, summary, location,
+  availability, years, expected salary, skills, experience and education, and the job. It never sees
+  a name, phone, email, link or handle (any left in old free text are removed), and a summary that
+  contains one, a score, a rank, a percentage or hiring advice, or a number that is not in the
+  profile or job is rejected. It **never changes the match score or the order of search results**;
+  `GET /api/search/candidates` returns the same scores before and after.
+- **Cache.** One stored summary per employer, candidate and job. It is served again, free and without
+  using the employer's allowance (`cached: true`), until the text sent would change (the candidate's
+  profile, the job, or the prompt version), then it is rebuilt. Another employer, or another job,
+  has its own entry. The switch (`ai_disabled`) still applies to cached views.
+- Errors as in the table above; the 429 message names "candidate summaries".
 
 ## Employer
 
@@ -672,6 +750,31 @@ payment = {id, employer_id, employer_name, target_type: "unlock"|"course", targe
 - For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt` or
   `receipt_reused`; `reported_amount_kes` and `reported_receipt` are what the provider said (they
   are not confirmed, so `mpesa_receipt` stays `null`).
+
+### POST /api/admin/ai/employers/{employer_id}/summary: built
+Role `admin` only (others **403**, signed-out **401**; an id that is not an employer is **404**).
+Needs `X-CSRF-Token`. No body. Works for an employer in any approval state. Returns **200**:
+
+```
+{"employer_id", "company_name", "summary": "up to 600 characters",
+ "flags": [{"kind", "source": "rule" | "ai", "message"}],
+ "advisory": true, "usage": {used_this_month, limit_per_month, remaining}}
+```
+
+- **Advisory only.** The route changes nothing: not the approval status, not the reason, not the
+  profile, not the audit log (the only write is the usage row). Approving or rejecting stays with
+  `POST /api/admin/approvals/{user_id}/approve|reject`. The AI is told not to recommend, and an answer
+  that approves, rejects, trusts or accuses is rejected.
+- `flags` with `source: "rule"` are checks done by the server, not the AI: `personal_email_domain`
+  (gmail, yahoo, outlook ...), `incomplete_profile` (no company name), `no_company_description`,
+  `vague_description` (under 15 words), `no_website`, `website_mismatch` (the website name shares
+  nothing with the company name). `source: "ai"` flags (`vague_description`, `unclear_business`,
+  `inconsistent_details`, `other`) are the model's own and are dropped when a rule flag of the same
+  kind exists.
+- **Privacy.** The employer's phone and email are not sent, nor is the website address: the AI is
+  told only the result of the checks and whether a website was given. Free text is cleaned of
+  phone numbers, emails, links and handles first.
+- The admin allowance is separate and generous (default 500 a month); same 429 and 503 behaviour.
 
 ### Still planned
 

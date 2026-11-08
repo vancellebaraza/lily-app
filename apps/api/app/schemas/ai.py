@@ -1,6 +1,7 @@
 """AI helper payloads. `Model*` classes describe what the model must return (strict, with length
 caps); the others are what the API sends to the browser."""
 
+import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -58,7 +59,9 @@ class ConsentIn(Strict):
 
 
 class ConsentOut(BaseModel):
-    consented: bool
+    consented: bool  # for the CV features (review, rewrite, create)
+    # also agreed to the wording that lets employers see AI summaries of the profile
+    summaries_consented: bool
     consented_at: datetime | None
     version: str | None
     current_version: str
@@ -121,3 +124,102 @@ class CvCreateIn(Strict):
     skills: Annotated[
         list[Annotated[str, Text, Field(min_length=1, max_length=80)]], Field(max_length=40)
     ] = []
+
+
+# ==== employer and admin features ================================================================
+class JobDraftIn(Strict):
+    role: Annotated[str, Text, Field(min_length=1, max_length=200)]
+    location: Annotated[str, Text, Field(max_length=100)] = ""
+    duties: Annotated[str, Text, Field(min_length=1, max_length=2500)]
+    must_haves: Annotated[str, Text, Field(max_length=1500)] = ""
+    pay: Annotated[str, Text, Field(max_length=200)] = ""
+
+
+class ModelJobSkill(Strict):
+    name: Annotated[str, Text, Field(min_length=1, max_length=80)]
+    min_years: Annotated[float, Field(ge=0, le=60)] = 0
+
+
+class ModelJobDraft(Strict):
+    title: Annotated[str, Text, Field(min_length=1, max_length=200)]
+    description: Annotated[str, Text, Field(min_length=1, max_length=5000)]
+    location: Annotated[str, Text, Field(max_length=100)]
+    min_experience_years: Annotated[float, Field(ge=0, le=60)]
+    salary_max: Annotated[int, Field(ge=0, le=10_000_000)] | None
+    skills: Annotated[list[ModelJobSkill], Field(max_length=20)]
+
+
+class JobDraftSkillOut(BaseModel):
+    name: str
+    min_years: float
+
+
+class JobDraftOut(BaseModel):
+    """Fields match the job create body (POST /api/employers/me/jobs), so it can be sent as is
+    once the employer has filled in the placeholders."""
+
+    title: str
+    description: str
+    location: str
+    min_experience_years: float
+    salary_max: int | None
+    skills: list[JobDraftSkillOut]
+    placeholders: list[str]  # fields that still hold "[add detail]" or were left empty
+    usage: UsageOut
+
+
+class CandidateSummaryIn(Strict):
+    job_id: uuid.UUID
+
+
+class ModelCandidateSummary(Strict):
+    text: Annotated[str, Text, Field(min_length=1, max_length=800)]
+    strongest_points: Annotated[
+        list[Annotated[str, Text, Field(min_length=1, max_length=200)]], Field(max_length=5)
+    ]
+    gaps: Annotated[
+        list[Annotated[str, Text, Field(min_length=1, max_length=200)]], Field(max_length=5)
+    ]
+
+
+class WhyOut(BaseModel):
+    """The rule-based explanation, always present: plain sentences from the profile and job."""
+
+    strengths: list[str]
+    gaps: list[str]
+
+
+class CandidateSummaryOut(BaseModel):
+    candidate_id: uuid.UUID
+    job_id: uuid.UUID
+    why: WhyOut
+    ai_summary_available: bool
+    unavailable_reason: Literal["candidate_has_not_agreed", "not_available"] | None
+    summary: ModelCandidateSummary | None
+    cached: bool
+    usage: UsageOut | None
+
+
+class ModelEmployerFlag(Strict):
+    kind: Literal["vague_description", "unclear_business", "inconsistent_details", "other"]
+    message: Annotated[str, Text, Field(min_length=1, max_length=200)]
+
+
+class ModelEmployerSummary(Strict):
+    summary: Annotated[str, Text, Field(min_length=1, max_length=600)]
+    flags: Annotated[list[ModelEmployerFlag], Field(max_length=5)]
+
+
+class EmployerFlagOut(BaseModel):
+    kind: str
+    source: Literal["rule", "ai"]
+    message: str
+
+
+class EmployerSummaryOut(BaseModel):
+    employer_id: uuid.UUID
+    company_name: str
+    summary: str
+    flags: list[EmployerFlagOut]
+    advisory: Literal[True] = True
+    usage: UsageOut

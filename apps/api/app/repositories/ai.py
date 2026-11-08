@@ -9,8 +9,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden
@@ -86,8 +88,7 @@ class AiRepository:
         return Decimal(value)
 
     async def used_this_month(self, actor: Principal, feature: str) -> int:
-        """How many successful requests this seeker has made of this feature this month."""
-        self._require_seeker(actor)
+        """How many successful requests this user has made of this feature this month."""
         value = (
             await self.db.execute(
                 text(
@@ -113,13 +114,12 @@ class AiRepository:
         attempts: int,
         error_code: str | None = None,
     ) -> uuid.UUID:
-        self._require_seeker(actor)
         row_id: uuid.UUID = (
             await self.db.execute(
                 text(
                     "INSERT INTO ai_usage (user_id, feature, model, input_tokens, output_tokens, "
-                    "cost_usd, prompt_version, status, attempts, error_code) VALUES "
-                    "(:u, :f, :m, :i, :o, :c, :p, :s, :a, :e) RETURNING id"
+                    "cost_usd, prompt_version, status, attempts, error_code, user_role) VALUES "
+                    "(:u, :f, :m, :i, :o, :c, :p, :s, :a, :e, :r) RETURNING id"
                 ),
                 {
                     "u": actor.user_id,
@@ -132,7 +132,69 @@ class AiRepository:
                     "s": status,
                     "a": attempts,
                     "e": error_code,
+                    "r": actor.role,
                 },
             )
         ).scalar_one()
         return row_id
+
+    async def seeker_consent_version(self, actor: Principal, seeker_id: uuid.UUID) -> str | None:
+        """The wording version a searchable seeker agreed to, or None. Nothing else about the
+        seeker is read, so an employer learns only whether an AI summary may be made."""
+        if not actor.is_approved_employer:
+            raise forbidden()
+        return (
+            await self.db.execute(
+                text(
+                    "SELECT ai_consent_version FROM seeker_profiles "
+                    "WHERE user_id = :s AND status = 'approved'"
+                ),
+                {"s": seeker_id},
+            )
+        ).scalar_one_or_none()
+
+    async def cached_summary(
+        self, actor: Principal, seeker_id: uuid.UUID, job_id: uuid.UUID, input_hash: str
+    ) -> dict[str, Any] | None:
+        """This employer's stored summary, only if it was made from exactly this input."""
+        if not actor.is_approved_employer:
+            raise forbidden()
+        row = (
+            await self.db.execute(
+                text(
+                    "SELECT summary FROM ai_summary_cache WHERE employer_id = :e "
+                    "AND seeker_id = :s AND job_id = :j AND input_hash = :h"
+                ),
+                {"e": actor.user_id, "s": seeker_id, "j": job_id, "h": input_hash},
+            )
+        ).scalar_one_or_none()
+        return dict(row) if row is not None else None
+
+    async def store_summary(
+        self,
+        actor: Principal,
+        seeker_id: uuid.UUID,
+        job_id: uuid.UUID,
+        input_hash: str,
+        prompt_version: str,
+        summary: dict[str, Any],
+    ) -> None:
+        if not actor.is_approved_employer:
+            raise forbidden()
+        statement = text(
+            "INSERT INTO ai_summary_cache (employer_id, seeker_id, job_id, input_hash, "
+            "prompt_version, summary) VALUES (:e, :s, :j, :h, :p, :d) "
+            "ON CONFLICT (employer_id, seeker_id, job_id) DO UPDATE SET input_hash = :h, "
+            "prompt_version = :p, summary = :d, created_at = now()"
+        ).bindparams(bindparam("d", type_=JSONB))
+        await self.db.execute(
+            statement,
+            {
+                "e": actor.user_id,
+                "s": seeker_id,
+                "j": job_id,
+                "h": input_hash,
+                "p": prompt_version,
+                "d": summary,
+            },
+        )

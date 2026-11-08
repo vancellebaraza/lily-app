@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     admin,
+    admin_ai,
     ai,
     auth,
     candidates,
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(candidates.router, prefix="/api")
     app.include_router(payments.router, prefix="/api")
     app.include_router(ai.router, prefix="/api")
+    app.include_router(admin_ai.router, prefix="/api")
     declare_and_check_routes(app)
     return app
 

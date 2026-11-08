@@ -242,7 +242,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 ## 7. Database (PostgreSQL 16)
 
 27 tables, UUID primary keys (`gen_random_uuid()`), foreign keys with indexes, CHECK constraints.
-Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`, `0006_payment_needs_review`, `0007_ai_usage_and_consent`.
+Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`, `0002_cv_upload`, `0003_job_title_search`, `0004_searchable_profiles`, `0005_payment_callbacks`, `0006_payment_needs_review`, `0007_ai_usage_and_consent`, `0008_ai_employer_admin`.
 
 | Table | Purpose and key columns |
 | --- | --- |

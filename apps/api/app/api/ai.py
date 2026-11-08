@@ -1,18 +1,31 @@
 """AI helper for job seekers: consent, then CV review, rewrite and create."""
 
+import uuid
 from typing import Annotated
 
 from fastapi import Depends
 
-from app.access import DB, seeker_only
+from app.access import DB, employer_approved, seeker_only
 from app.principal import Principal
 from app.route_check import LilyRouter
-from app.schemas.ai import ConsentIn, ConsentOut, CvCreateIn, CvOut, ReviewOut
+from app.schemas.ai import (
+    CandidateSummaryIn,
+    CandidateSummaryOut,
+    ConsentIn,
+    ConsentOut,
+    CvCreateIn,
+    CvOut,
+    JobDraftIn,
+    JobDraftOut,
+    ReviewOut,
+)
 from app.services.ai_cv import AiCvService
+from app.services.ai_employer import AiEmployerService
 
 router = LilyRouter(prefix="/ai", tags=["ai"])
 
 Me = Annotated[Principal, Depends(seeker_only)]
+Employer = Annotated[Principal, Depends(employer_approved)]
 
 
 @router.get("/consent", response_model=ConsentOut)
@@ -38,3 +51,15 @@ async def cv_rewrite(me: Me, db: DB) -> CvOut:
 @router.post("/cv/create", response_model=CvOut)
 async def cv_create(data: CvCreateIn, me: Me, db: DB) -> CvOut:
     return await AiCvService(db).create(me, data)
+
+
+@router.post("/jobs/draft", response_model=JobDraftOut)
+async def job_draft(data: JobDraftIn, me: Employer, db: DB) -> JobDraftOut:
+    return await AiEmployerService(db).draft_job(me, data)
+
+
+@router.post("/candidates/{candidate_id}/summary", response_model=CandidateSummaryOut)
+async def candidate_summary(
+    candidate_id: uuid.UUID, data: CandidateSummaryIn, me: Employer, db: DB
+) -> CandidateSummaryOut:
+    return await AiEmployerService(db).candidate_summary(me, candidate_id, data.job_id)

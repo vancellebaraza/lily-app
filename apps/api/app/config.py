@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     ai_limit_cv_review_per_month: int = Field(default=10, ge=0)
     ai_limit_cv_rewrite_per_month: int = Field(default=5, ge=0)
     ai_limit_cv_create_per_month: int = Field(default=5, ge=0)
+    # Employers (approved) per month, and admins per month (generous: it speeds up approvals).
+    ai_limit_job_draft_per_month: int = Field(default=20, ge=0)
+    ai_limit_candidate_summary_per_month: int = Field(default=100, ge=0)
+    ai_limit_admin_employer_summary_per_month: int = Field(default=500, ge=0)
     # US dollars per million tokens. PLACEHOLDERS for development: prices change, so production
     # refuses to start with the real provider unless all four are set explicitly. Check them
     # against the provider's current price list before relying on the budget cap.

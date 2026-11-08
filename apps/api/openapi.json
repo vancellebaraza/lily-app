@@ -761,6 +761,93 @@
         "title": "CandidateSummary",
         "type": "object"
       },
+      "CandidateSummaryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "CandidateSummaryIn",
+        "type": "object"
+      },
+      "CandidateSummaryOut": {
+        "properties": {
+          "ai_summary_available": {
+            "title": "Ai Summary Available",
+            "type": "boolean"
+          },
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelCandidateSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "candidate_has_not_agreed",
+                  "not_available"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "$ref": "#/components/schemas/WhyOut"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "job_id",
+          "why",
+          "ai_summary_available",
+          "unavailable_reason",
+          "summary",
+          "cached",
+          "usage"
+        ],
+        "title": "CandidateSummaryOut",
+        "type": "object"
+      },
       "ConsentIn": {
         "additionalProperties": false,
         "properties": {
@@ -802,6 +889,10 @@
             "title": "Current Version",
             "type": "string"
           },
+          "summaries_consented": {
+            "title": "Summaries Consented",
+            "type": "boolean"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -820,6 +911,7 @@
         },
         "required": [
           "consented",
+          "summaries_consented",
           "consented_at",
           "version",
           "current_version",
@@ -934,6 +1026,33 @@
         "title": "EducationItem",
         "type": "object"
       },
+      "EmployerFlagOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "rule",
+              "ai"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "message"
+        ],
+        "title": "EmployerFlagOut",
+        "type": "object"
+      },
       "EmployerProfileIn": {
         "additionalProperties": false,
         "properties": {
@@ -1018,6 +1137,48 @@
           }
         },
         "title": "EmployerProfileOut",
+        "type": "object"
+      },
+      "EmployerSummaryOut": {
+        "properties": {
+          "advisory": {
+            "const": true,
+            "default": true,
+            "title": "Advisory",
+            "type": "boolean"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "employer_id": {
+            "format": "uuid",
+            "title": "Employer Id",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/EmployerFlagOut"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "required": [
+          "employer_id",
+          "company_name",
+          "summary",
+          "flags",
+          "usage"
+        ],
+        "title": "EmployerSummaryOut",
         "type": "object"
       },
       "ExperienceItem": {
@@ -1113,6 +1274,126 @@
           "redis"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "JobDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "duties": {
+            "maxLength": 2500,
+            "minLength": 1,
+            "title": "Duties",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Location",
+            "type": "string"
+          },
+          "must_haves": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Must Haves",
+            "type": "string"
+          },
+          "pay": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Pay",
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "duties"
+        ],
+        "title": "JobDraftIn",
+        "type": "object"
+      },
+      "JobDraftOut": {
+        "description": "Fields match the job create body (POST /api/employers/me/jobs), so it can be sent as is\nonce the employer has filled in the placeholders.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "min_experience_years": {
+            "title": "Min Experience Years",
+            "type": "number"
+          },
+          "placeholders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "salary_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/JobDraftSkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "location",
+          "min_experience_years",
+          "salary_max",
+          "skills",
+          "placeholders",
+          "usage"
+        ],
+        "title": "JobDraftOut",
+        "type": "object"
+      },
+      "JobDraftSkillOut": {
+        "properties": {
+          "min_years": {
+            "title": "Min Years",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "min_years"
+        ],
+        "title": "JobDraftSkillOut",
         "type": "object"
       },
       "JobIn": {
@@ -1352,6 +1633,44 @@
           "matched_skills"
         ],
         "title": "MatchOut",
+        "type": "object"
+      },
+      "ModelCandidateSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "gaps": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "strongest_points": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Strongest Points",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "strongest_points",
+          "gaps"
+        ],
+        "title": "ModelCandidateSummary",
         "type": "object"
       },
       "MyApplicationOut": {
@@ -2329,6 +2648,31 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WhyOut": {
+        "description": "The rule-based explanation, always present: plain sentences from the profile and job.",
+        "properties": {
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Strengths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "strengths",
+          "gaps"
+        ],
+        "title": "WhyOut",
+        "type": "object"
+      },
       "app__schemas__ai__ContactOut": {
         "description": "Always the seeker's account details, never anything the model wrote.",
         "properties": {
@@ -2574,6 +2918,53 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/ai/employers/{employer_id}/summary": {
+      "post": {
+        "operationId": "employer_summary_api_admin_ai_employers__employer_id__summary_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Employer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployerSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Employer Summary",
+        "tags": [
+          "admin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/approvals": {
       "get": {
         "operationId": "list_approvals_api_admin_approvals_get",
@@ -2866,6 +3257,63 @@
         ]
       }
     },
+    "/api/ai/candidates/{candidate_id}/summary": {
+      "post": {
+        "operationId": "candidate_summary_api_ai_candidates__candidate_id__summary_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateSummaryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Candidate Summary",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
     "/api/ai/consent": {
       "get": {
         "operationId": "get_consent_api_ai_consent_get",
@@ -3026,6 +3474,51 @@
         "x-requires-approval": false,
         "x-roles": [
           "seeker"
+        ]
+      }
+    },
+    "/api/ai/jobs/draft": {
+      "post": {
+        "operationId": "job_draft_api_ai_jobs_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Draft",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
         ]
       }
     },

@@ -151,7 +151,7 @@ async def test_monthly_budget_switches_the_features_off(
             await conn.execute(
                 text(
                     "INSERT INTO ai_usage (user_id, feature, model, cost_usd, prompt_version, "
-                    "status) VALUES (:u, 'cv_review', 'm', :c, 'v', :s)"
+                    "status, user_role) VALUES (:u, 'cv_review', 'm', :c, 'v', :s, 'seeker')"
                 ),
                 {"u": user, "c": Decimal(cost), "s": status},
             )
@@ -399,7 +399,7 @@ async def test_invented_employer_or_number_is_rejected_then_retried_once(
     body = str(r.json()["experience"])
     assert "Safaricom" not in body and "45" not in body
     assert len(spy.requests) == 2  # type: ignore[attr-defined]
-    assert "not in the CV" in spy.requests[1].user  # type: ignore[attr-defined]
+    assert "not in the input" in spy.requests[1].user  # type: ignore[attr-defined]
     [row] = await usage_rows(owner_engine)
     assert row["status"] == "ok" and row["attempts"] == 2
     assert row["input_tokens"] == 2000 and row["output_tokens"] == 1000  # both calls are paid for
@@ -548,3 +548,29 @@ async def test_an_unreadable_or_empty_cv_is_a_plain_422(
     r = await post(client, scan, REVIEW)
     assert r.status_code == 422 and "scan" in r.json()["error"]["message"]
     assert ai.mock.requests == [] and await usage_rows(owner_engine) == []
+
+
+async def test_old_wording_still_allows_cv_features_but_not_employer_summaries(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, storage: MemoryStorage, ai: AiEnv
+) -> None:
+    from app.services.ai_cv import AI_CONSENT_TEXT, AI_CONSENT_VERSION
+
+    me = await ready(client, owner_engine, storage, consent=False)
+    async with owner_engine.begin() as conn:  # someone who agreed before summaries existed
+        await conn.execute(
+            text(
+                "UPDATE seeker_profiles SET ai_consent_at = now() - interval '3 days', "
+                "ai_consent_version = '2026-11-v1'"
+            )
+        )
+    old = (await client.get(CONSENT, headers=me.headers())).json()
+    assert old["consented"] is True and old["summaries_consented"] is False
+    assert old["version"] == "2026-11-v1" and old["current_version"] == AI_CONSENT_VERSION
+    assert (await post(client, me, REVIEW)).status_code == 200  # CV features keep working
+
+    new = (await client.post(CONSENT, json={"agree": True}, headers=me.headers())).json()
+    assert new["summaries_consented"] is True and new["version"] == AI_CONSENT_VERSION
+    assert new["consented_at"] > old["consented_at"]  # a new agreement, a new time
+    assert "employers" in AI_CONSENT_TEXT and "summary of your profile" in AI_CONSENT_TEXT
+    [row] = await usage_rows(owner_engine)
+    assert row["user_role"] == "seeker"
