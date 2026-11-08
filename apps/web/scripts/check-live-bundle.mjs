@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { join } from "node:path";
 
 // Strings that only exist in the mock code.
-const MARKERS = ["lily_mock_session", "lily-demo-1234", "mock-csrf-", "mock-upload://"];
+const MARKERS = ["lily_mock_session", "lily-demo-1234", "mock-csrf-", "mock-upload://", "lily_mock_payments"];
 
 function build(mode, dir) {
   rmSync(dir, { recursive: true, force: true });

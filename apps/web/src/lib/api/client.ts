@@ -3,6 +3,8 @@ import type {
   AdminUserPage,
   Approval,
   AuthResponse,
+  Candidate,
+  CandidateContact,
   Counted,
   Decision,
   CvDownload,
@@ -11,12 +13,18 @@ import type {
   ErrorBody,
   ErrorCode,
   LoginInput,
+  PaymentStatus,
+  SearchPage,
+  SearchParams,
+  StkStarted,
+  UnlockPrice,
   SeekerProfile,
   CompanyProfile,
   SeekerProfileInput,
   SignupInput,
   StatusResponse,
 } from "./types";
+import { SEARCH_LIMITS } from "./types";
 
 /** Anything shaped like the browser's fetch. Mock mode swaps in its own. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -25,13 +33,22 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ErrorCode;
   readonly fields: Record<string, string>;
+  /** Seconds from the Retry-After header on a 429, when there was one. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, code: ErrorCode, message: string, fields: Record<string, string> = {}) {
+  constructor(
+    status: number,
+    code: ErrorCode,
+    message: string,
+    fields: Record<string, string> = {},
+    retryAfter: number | null = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -51,10 +68,10 @@ export const MAX_PAGES = 10;
 
 const NETWORK_MESSAGE = "We can't reach Lily right now. Check your connection and try again.";
 
-function readError(status: number, body: unknown): ApiError {
+function readError(status: number, body: unknown, retryAfter: number | null = null): ApiError {
   const error = (body as Partial<ErrorBody> | null)?.error;
   if (error && typeof error.code === "string" && typeof error.message === "string") {
-    return new ApiError(status, error.code as ErrorCode, error.message, error.fields ?? {});
+    return new ApiError(status, error.code as ErrorCode, error.message, error.fields ?? {}, retryAfter);
   }
   return new ApiError(status, "network_error", "Something went wrong. Please try again.");
 }
@@ -63,7 +80,12 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
   let csrfToken: string | null = null;
   let handlers: ErrorHandlers = {};
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Like `request`, but also says which success status came back (the unlock start answers 201 or 200). */
+  async function requestWithStatus<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; data: T }> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -80,7 +102,7 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
       throw new ApiError(0, "network_error", NETWORK_MESSAGE);
     }
 
-    if (response.status === 204) return undefined as T;
+    if (response.status === 204) return { status: 204, data: undefined as T };
 
     let payload: unknown = null;
     try {
@@ -90,14 +112,19 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     }
 
     if (!response.ok) {
-      const error = readError(response.status, payload);
+      const wait = Number(response.headers.get("Retry-After"));
+      const error = readError(response.status, payload, Number.isFinite(wait) && wait > 0 ? wait : null);
       if (!OWN_ERROR_PATHS.has(path)) {
         if (error.code === "unauthenticated") handlers.onUnauthenticated?.();
         if (error.code === "not_approved") handlers.onNotApproved?.();
       }
       throw error;
     }
-    return payload as T;
+    return { status: response.status, data: payload as T };
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return (await requestWithStatus<T>(method, path, body)).data;
   }
 
   async function remember(promise: Promise<AuthResponse>): Promise<AuthResponse> {
@@ -173,6 +200,41 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
       const { items, capped } = await readPages<AdminUserPage["items"][number]>("/admin/users", { role: "seeker" });
       return { count: items.length, capped };
     },
+    /**
+     * Approved employers only. Every filter is optional. Skills go as repeated `skills=` values; the
+     * cursor is the opaque `next_cursor` of the page before.
+     */
+    searchCandidates: (params: SearchParams, cursor?: string | null) => {
+      const query = new URLSearchParams();
+      for (const skill of params.skills ?? []) query.append("skills", skill);
+      if (params.location) query.set("location", params.location);
+      if (params.availability) query.set("availability", params.availability);
+      if (params.min_experience_years !== undefined) query.set("min_experience_years", String(params.min_experience_years));
+      if (params.max_salary !== undefined) query.set("max_salary", String(params.max_salary));
+      query.set("limit", String(SEARCH_LIMITS.pageSize));
+      if (cursor) query.set("cursor", cursor);
+      return request<SearchPage>("GET", `/search/candidates?${query}`);
+    },
+    /** A candidate without contact details. `unlocked` says whether this employer may read them. */
+    getCandidate: (id: string) => request<Candidate>("GET", `/candidates/${encodeURIComponent(id)}`),
+    /** 403 not_unlocked unless this employer has unlocked the candidate. */
+    getCandidateContact: (id: string) =>
+      request<CandidateContact>("GET", `/candidates/${encodeURIComponent(id)}/contact`),
+    /** The fee for one unlock. The app never sends an amount. */
+    getUnlockPrice: () => request<UnlockPrice>("GET", "/payments/unlock-price"),
+    /**
+     * Ask M-Pesa to prompt the phone. 201 is a new payment; 200 is one already running for this
+     * candidate (the phone sent is then ignored). `resumed` tells them apart.
+     */
+    async startUnlock(candidateId: string, phone: string): Promise<StkStarted & { resumed: boolean }> {
+      const { status, data } = await requestWithStatus<StkStarted>("POST", "/payments/stk", {
+        candidate_id: candidateId,
+        phone,
+      });
+      return { ...data, resumed: status === 200 };
+    },
+    paymentStatus: (paymentId: string) =>
+      request<PaymentStatus>("GET", `/payments/${encodeURIComponent(paymentId)}/status`),
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

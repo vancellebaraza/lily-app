@@ -37,6 +37,11 @@ The HTTP status plus:
 | 409 | `conflict` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` (has a `Retry-After` header in seconds) |
+| 403 | `ai_consent_required` (AI helper: the seeker has not agreed yet) |
+| 429 | `ai_limit_reached` (AI helper: monthly allowance used; `Retry-After` set) |
+| 429 | `ai_busy` (AI helper: another AI request of this seeker is still running) |
+| 503 | `ai_disabled`, `ai_budget_reached`, `ai_unavailable` (AI helper) |
+| 502 | `ai_error`, `ai_bad_output` (AI helper) |
 
 ## Shared shapes
 
@@ -65,6 +70,12 @@ Public. Body `{token}`. Returns **200** `{"status": "verified"}`. The token come
 the email (`<frontend>/verify-email?token=...`), is valid for 3 days and works once. An unknown,
 used or expired token gives **422** with `fields: {"token": "invalid"}`.
 
+### POST /api/auth/resend-verification: built
+Signed in, any role, needs `X-CSRF-Token`. No body. Always returns **202**
+`{"status": "accepted"}`. If the email is already verified nothing is sent. Otherwise earlier
+verification links stop working and a new one is emailed. Limits: 3 per hour per user and 10 per
+hour per address (**429** `rate_limited` with `Retry-After`).
+
 ### POST /api/auth/login: built
 Public. Body `{email, password}`. Returns **200** `session` and sets the cookie. Wrong email or
 password gives **401** `unauthenticated` with the same message for both. After 5 wrong passwords
@@ -86,7 +97,8 @@ has an account (the response and its timing do not reveal which). If it does, a 
 ### POST /api/auth/reset: built
 Public. Body `{token, new_password}` (at least 10 characters). Returns **200**
 `{"status": "password_changed"}`. The token is valid for 1 hour and works once. Every session of
-that user is ended, so the user must log in again. A bad, used, replaced or expired token gives
+that user is ended, so the user must log in again. A successful reset also clears any login
+lockout and failed-attempt count on the account, so the new password works straight away. A bad, used, replaced or expired token gives
 **422** with `fields: {"token": "invalid"}`.
 
 ## Seeker
@@ -95,8 +107,8 @@ that user is ended, so the user must log in again. A bad, used, replaced or expi
 Role `seeker`. Returns **200** `profile`.
 
 ### PUT /api/seekers/me: built
-Role `seeker`. Body is the whole profile (everything below except `completeness`, which is
-ignored if sent). It **replaces** the previous profile: skills, experience and education not in
+Role `seeker`. Body is the whole profile (everything below except `completeness` and `cv`, which are
+ignored if sent, so a client may send back exactly what it read). The CV is never changed here. It **replaces** the previous profile: skills, experience and education not in
 the body are removed. Returns **200** `profile`. Other roles get **403**.
 
 ```
@@ -107,12 +119,13 @@ profile = {
   skills:     [{name, years}],
   experience: [{company, title, start, end, description}],
   education:  [{school, qualification, start, end}],
-  completeness: 0..100
+  completeness: 0..100,
+  cv: {filename, size, uploaded_at} | null
 }
 ```
 
 A new seeker's profile is empty: empty strings, `expected_salary: null`, `availability: "now"`,
-empty lists, `completeness: 0`.
+empty lists, `completeness: 0`, `cv: null`.
 
 Limits and rules:
 
@@ -125,6 +138,28 @@ Limits and rules:
 | skills | up to 30. `name` 1 to 80 characters (stored lower case, trimmed, no duplicates after that). `years` number from 0 to 60, one decimal place |
 | experience | up to 20. `company` and `title` 1 to 200 characters, `description` up to 2000 characters, `start` required, `end` optional (`null` = current job) and not before `start` |
 | education | up to 10. `school` and `qualification` 1 to 200 characters, `start` and `end` optional, `end` not before `start` |
+
+**No contact details in free text.** Employers pay to unlock a seeker's phone and email, so every
+free-text field (headline, summary, location, skill names, and each experience and education
+text field) is scanned. A phone number (Kenyan or international, with spaces, dashes or dots,
+spelled out in words or with letters swapped in), an email address (including "name at gmail dot
+com" styles), a social media handle (`@name`, `ig: name`, `WhatsApp: name`) or a link gives
+**422** `validation_error` and nothing is saved:
+
+```
+{"error": {"code": "validation_error",
+           "message": "Your experience 2, description contains a phone number. Please remove it. Employers get your contact details from Lily once they unlock your profile.",
+           "fields": {"experience.1.description": "This looks like it contains a phone number. Please remove it."}}}
+```
+
+`fields` has one entry for every offending field, keyed by its position (`headline`, `summary`,
+`location`, `skills.N.name`, `experience.N.company|title|description`, `education.N.school|qualification`,
+N counting from 0). With several, `message` lists them: "These parts of your profile contain contact
+details: headline (a social media handle); summary (a web link). Please remove them. ...". The text
+that was found is never repeated in the response. Years, dates, salary figures and technology names
+(ASP.NET, Node.js) pass. This is a heuristic: it stops the obvious and lightly disguised attempts and
+cannot stop someone who describes a number in a way no pattern recognises. An existing profile that
+already holds a number can still be read; it is refused when it is next saved.
 
 Order of returned lists: skills by `years` (highest first) then name; experience and education
 newest `start` first. The order sent in a PUT is not kept.
@@ -146,52 +181,419 @@ nowhere in this payload.
 | at least 1 education entry | 10 |
 | CV uploaded and confirmed | 10 |
 
-Text counts as filled when it has something other than spaces. The CV part stays at 0 until CV
-upload is built. `availability` always has a value, so it earns no points.
+Text counts as filled when it has something other than spaces. The CV part counts only while a confirmed CV exists (it goes back down if the CV is deleted).
+`availability` always has a value, so it earns no points.
 
-### POST /api/seekers/me/cv/upload-url: planned
-Role `seeker`. Body `{filename, content_type, size}`. Returns `{upload_url, file_id}`.
+### CV upload: built
+The browser uploads the file straight to storage (Cloudflare R2). The API never receives the file
+bytes. A seeker has at most one CV. All four routes are role `seeker` only (others get **403**,
+signed-out callers **401**).
 
-### POST /api/seekers/me/cv/{file_id}/complete: planned
-Role `seeker`.
+Allowed types: `application/pdf` and
+`application/vnd.openxmlformats-officedocument.wordprocessingml.document` (.docx). Largest file:
+5 MB (5,242,880 bytes).
 
-### GET /api/jobs: planned
-Open jobs (list shape above).
+**1. POST /api/seekers/me/cv/upload-url**, needs `X-CSRF-Token`.
+Body `{filename, content_type, size}` (`size` is an integer number of bytes). Returns **200**:
 
-### POST /api/jobs/{id}/apply: planned
+```json
+{"upload_url": "https://...", "method": "PUT", "headers": {"Content-Type": "application/pdf"}, "expires_in": 600}
+```
 
-### GET /api/seekers/me/applications: planned
+Then the browser sends `PUT upload_url` with exactly those `headers` and the file as the body.
+The `Content-Type` must match, and the file must be exactly `size` bytes, or storage refuses it.
+The link works for 10 minutes. The server picks the storage key itself
+(`cvs/<user id>/<random id>.pdf|docx`); a client cannot choose or send a key, and unknown body
+fields are rejected. `filename` is only a display name (folders are stripped, up to 200
+characters). Asking again replaces any earlier unconfirmed upload. Errors: **422** with `fields`
+`content_type` ("Only PDF and Word (.docx) files are allowed."), `size` ("The file must be 5 MB
+or smaller.") or `filename`; **429** after 10 requests in an hour.
+
+**2. POST /api/seekers/me/cv/confirm**, needs `X-CSRF-Token`. No body. Call it after the PUT
+succeeded. The server checks that the object exists, is within 5 MB and has the declared type.
+On success it becomes the active CV, any previous CV is deleted, and the response is **200** with
+the full seeker `profile` (same shape as `GET /api/seekers/me`, with `cv` filled in and the new
+`completeness`). **422** `validation_error` with `fields: {"file": "..."}` when there is no
+pending upload, the file is not there yet (upload it and confirm again), it is too big, or it is
+the wrong type (in the last two cases the uploaded file is deleted and a new upload link is
+needed). Your current CV is never touched by a failed confirm.
+
+**3. GET /api/seekers/me/cv/download-url** returns **200**
+`{"download_url": "https://...", "expires_in": 300}`: a link that works for 5 minutes. **404**
+`not_found` when there is no CV.
+
+**4. DELETE /api/seekers/me/cv**, needs `X-CSRF-Token`. Deletes the file and clears the CV.
+Returns **204** (also when there was no CV). `completeness` drops by 10.
+
+### POST /api/jobs/{id}/apply: built
+Role `seeker`, needs `X-CSRF-Token`. No body. The job must be open (and its employer still
+approved); a draft, closed or unknown job gives **404** `not_found`. A second application to the
+same job gives **409** `conflict`. Returns **201**:
+
+```
+application = {id, job_id, status: "submitted"|"reviewed"|"rejected", created_at}
+```
+
+### GET /api/seekers/me/applications: built
+Role `seeker`. `?limit=20&cursor=`, limit 1 to 100. The seeker's own applications, newest first,
+keyset paged by `(created_at, id)`. Returns `{items: [my_application], next_cursor}`:
+
+```
+my_application = application + {job_title, company_name, job_status: "draft"|"open"|"closed"}
+```
+
+A job that has since been closed still shows, with `job_status: "closed"`. Other seekers'
+applications are never visible.
+
+## AI helper for seekers: built (mock provider until the Anthropic key exists)
+
+Role `seeker` only (employer and admin get **403**, signed-out **401**). Writes need
+`X-CSRF-Token`. Nothing is saved to the profile by these routes: the browser shows the result and
+the seeker decides what to copy into their profile. Downloadable PDF or Word files do not exist yet.
+
+**Order of checks** (first failure wins): AI switched off (**503** `ai_disabled`) -> no consent for
+the current wording (**403** `ai_consent_required`) -> monthly budget used up (**503**
+`ai_budget_reached`) -> seeker's allowance for this feature used up (**429** `ai_limit_reached`) ->
+another AI request of this seeker still running (**429** `ai_busy`) -> input problems (**404**, **422**).
+
+| Status / code | message (shown to the seeker as is) |
+| --- | --- |
+| 403 `ai_consent_required` | "Please agree to the AI helper terms first (POST /api/ai/consent)." |
+| 429 `ai_limit_reached` | "You have used all 5 of your CV rewrites for this month. Your allowance starts again on 01 December 2026." `Retry-After` = seconds until then |
+| 429 `ai_busy` | "You already have an AI request running. Wait for it to finish, then try again." |
+| 503 `ai_disabled` | "The AI helper is switched off at the moment. Please try again later." |
+| 503 `ai_budget_reached` | "The AI helper has reached its limit for this month. It will be back next month." |
+| 503 `ai_unavailable` | "The AI helper is busy or not reachable right now. Please try again in a few minutes." (timeout, network, provider overloaded) |
+| 502 `ai_error` | "The AI helper could not finish this request. Please try again later." |
+| 502 `ai_bad_output` | "The AI helper did not give a usable answer this time. Please try again." |
+
+A request that fails on our side (the 502 and 503 above, after the checks) is **never counted**
+against the seeker's allowance. Limits and the budget run on the UTC calendar month.
+
+### GET /api/ai/consent, POST /api/ai/consent: built
+`GET` returns **200**:
+
+```
+{"consented": bool, "consented_at": null | "ISO time", "version": null | "2026-11-v1",
+ "current_version": "2026-11-v1", "text": "the wording to show next to the button",
+ "available": bool}
+```
+
+`consented` is true only for the **current** wording version, so changing the text (a new
+`current_version`) asks everyone again. `available` is false while the helper is switched off or the
+monthly budget is used up, so the page can hide the buttons. `POST` takes `{"agree": true}` (anything
+else is **422**), stores the time and version on the seeker's profile and returns the same shape.
+Agreeing again to the same version keeps the first time. It works even while the helper is off.
+
+### POST /api/ai/cv/review: built
+No body. Reads the CV the seeker uploaded (PDF or .docx, up to 10 pages / 30,000 characters;
+**404** `not_found` when none is uploaded; **422** with a plain message when the file cannot be read,
+is a scan with no text, is password protected or is too long). Returns **200**:
+
+```
+{"suggestions": [{"area": "summary"|"experience"|"education"|"skills"|"language"|"layout"|"overall",
+                  "problem": "up to 400 characters", "suggested_fix": "up to 400 characters",
+                  "priority": "high"|"medium"|"low"}],   // 1 to 12, most important first
+ "usage": {"used_this_month": 1, "limit_per_month": 10, "remaining": 9}}
+```
+
+### POST /api/ai/cv/rewrite: built
+No body. Same input as review. Returns the CV as sections, with spelling and grammar fixed in
+British English (see "AI output shape"). Uses a more capable model than review.
+
+### POST /api/ai/cv/create: built
+Body (unknown fields are **422**):
+
+```
+{"name": "1 to 100 characters", "history": "1 to 6000 characters: jobs, dates, what they did",
+ "education": "up to 3000 characters (optional)", "skills": ["up to 40 skills of up to 80 characters"]}
+```
+
+Same code path and same output as rewrite. The `name` is not sent to the AI: it is only copied
+into the result.
+
+### AI output shape (rewrite and create)
+
+```
+{"name": "string",
+ "contact": {"email": "string|null", "phone": "string|null"},
+ "summary": "up to 1500 characters",
+ "experience": [{"title", "company", "dates", "bullets": ["up to 10, 400 characters each"]}],  // up to 20
+ "education": [{"qualification", "school", "dates"}],                                           // up to 10
+ "skills": ["up to 40"],
+ "usage": {"used_this_month", "limit_per_month", "remaining"}}
+```
+
+- `contact` is always the account's email and phone. `name` is the account name (rewrite) or the
+  name typed (create). The AI never supplies either.
+- **Nothing is invented.** Where the seeker gave no detail the text is exactly `"[add detail]"`
+  (a missing employer, dates, or the whole summary). Show such text so the seeker fills it in.
+  The server rejects an answer that holds a number that is not in the source text, or an employer,
+  school or qualification that shares less than half its words with it, and asks once more before
+  returning **502** `ai_bad_output`. This is a safety net, not a proof.
+- Contact details are removed from the text before it is sent to the AI (phone numbers, emails,
+  links, social handles), and an answer containing any is rejected.
+- Treat the result as a draft. It is not saved anywhere.
 
 ## Employer
 
-### GET, PUT /api/employers/me: planned
-Body `{company_name, industry, size, location, website, description}`.
+### GET /api/employers/me, PUT /api/employers/me: built
+Role `employer`, any approval status (a pending employer can fill the profile in while waiting).
+Seekers and admins get **403**, signed-out callers **401**. PUT needs `X-CSRF-Token`. Both return
+**200**:
 
-### GET, POST /api/employers/me/jobs: planned
+```
+company_profile = {company_name, industry, size, location, website, description}
+```
 
-### GET, PUT, DELETE /api/employers/me/jobs/{id}: planned
-`job = {title, description, skills: [{name, min_years}], min_experience_years, location, salary_max, status: "draft"|"open"|"closed"}`
+All six are strings. A new employer with no saved profile gets all of them as empty strings. PUT
+**replaces** the whole profile (a missing field becomes empty). Text is trimmed. Unknown fields,
+including `email`, `phone` and `role`, give **422** with the field name in `fields`.
 
-## Search: planned
+| Field | Rule |
+| --- | --- |
+| company_name | up to 200 characters |
+| industry | up to 100 characters |
+| size | up to 50 characters (free text, for example `11-50`) |
+| location | up to 100 characters |
+| website | empty, or an `http://` or `https://` address with a host, up to 300 characters |
+| description | up to 5000 characters |
 
-### POST /api/search/candidates
-Body `{job_id?, filters: {skills[], location, min_years, max_salary, availability}, limit, cursor}`.
-Returns items `[{candidate_id, headline, location, years_experience, top_skills[], expected_salary, score, unlocked}]`.
-Never contains any contact field.
+An invalid website gives **422** with `fields.website` ("Enter a valid web address starting with
+http:// or https://."). One employer can never read or change another's profile.
 
-### GET /api/candidates/{id}
-Profile summary without contact details, plus `unlocked`.
+### Employer jobs: built
+All six routes need an **approved** employer: a pending or rejected employer gets **403**
+`not_approved`, seekers and admins **403** `forbidden`, signed-out callers **401**. Writes need
+`X-CSRF-Token`. Another employer's job is **404** `not_found` on every route.
 
-### GET /api/candidates/{id}/contact
-Returns `{email, phone}`, or **403** `not_unlocked`.
+```
+job_input = {title, description?, location?, min_experience_years?, salary_max?, skills?}
+job = {id, title, description, location, min_experience_years, salary_max, status: "draft"|"open"|"closed",
+       skills: [{name, min_years}], applicant_count, created_at, updated_at}
+job_summary = job without description, skills and updated_at
+```
 
-## Payments: planned
+| Field | Rule |
+| --- | --- |
+| title | required, 1 to 200 characters after trimming |
+| description | up to 5000 characters (default empty) |
+| location | up to 100 characters (default empty) |
+| min_experience_years | 0 to 60, one decimal (default 0) |
+| salary_max | integer KES from 0 to 10,000,000, or `null` (default) |
+| skills | up to 20 of `{name, min_years}`. `name` 1 to 80 characters, trimmed and lower-cased like seeker skills; `min_years` 0 to 60, one decimal (default 0). Two entries with the same name after that give **422** `fields.skills`. Skills share the `skills` table with seekers |
 
-- `POST /api/payments/stk` body `{target_type: "unlock"|"course", target_id, phone}` returns **202**
-  `{payment_id, status: "pending"}`. The client never sends an amount.
-- `GET /api/payments/{id}/status` returns `{status: "pending"|"paid"|"failed"|"expired"}`.
-- `POST /api/payments/callback/{secret}` is for the payment provider only.
-- Mock provider: a phone number ending in 0 fails, any other succeeds after about 3 seconds.
+Unknown fields (`status`, `employer_id`, ...) give **422**. Skills are returned highest `min_years`
+first, then by name.
+
+- **POST /api/employers/me/jobs**: body `job_input`. Returns **201** `job` with `status: "draft"`.
+- **GET /api/employers/me/jobs**: `?limit=20&cursor=`, limit 1 to 100. Own jobs, newest first,
+  keyset paged by `(created_at, id)`. Returns `{items: [job_summary], next_cursor}`. `applicant_count`
+  is the number of applications.
+- **GET /api/employers/me/jobs/{id}**: **200** `job`.
+- **PUT /api/employers/me/jobs/{id}**: body `job_input`. **Replaces** the whole job, skills
+  included, in one transaction. Works on a draft or an open job; an open job cannot be saved with
+  an empty description (**422**). A closed job is read-only: **409** `conflict`.
+- **POST /api/employers/me/jobs/{id}/publish**: draft to open. A job with no title or no
+  description gives **422** with `fields`. Any other state gives **409**. Returns **200** `job`.
+- **POST /api/employers/me/jobs/{id}/close**: open to closed. Any other state gives **409**.
+  Returns **200** `job`.
+
+- **GET /api/employers/me/jobs/{id}/applications**: approved employer, own job only (another
+  employer's job is **404**). `?limit=20&cursor=`, limit 1 to 100. Applicants newest first, keyset
+  paged by `(created_at, id)`. Returns `{items: [applicant], next_cursor}`:
+
+  ```
+  applicant = {id, status, created_at,
+               candidate: {seeker_id, headline, location, years_experience,
+                           skills: [{name, years}], completeness}}
+  ```
+
+  There is **no email, phone, CV link or any other contact field**. Contact details still need an
+  unlock (slice 6). Works for closed jobs too.
+
+There is no delete route; close a job instead.
+
+### Public job board: built
+Public (no login), limited to **60 requests per minute per address** across both routes (**429**
+`rate_limited` with `Retry-After`). Only jobs with status `open` whose employer is still approved
+appear. No response contains an employer email, phone or user id.
+
+```
+public_job = {id, title, location, salary_max, min_experience_years, skills: [{name, min_years}],
+              created_at, company_name}
+```
+
+- **GET /api/jobs**: `?q=&location=&skill=&limit=20&cursor=`. Newest first, keyset paged by
+  `(created_at, id)`, returns `{items: [public_job], next_cursor}`. `q` is a full-text search on
+  the title (English word stems, all words must match, up to 100 characters). `location` is a
+  case-insensitive "contains". `skill` is one skill name (case-insensitive, exact). Filters
+  combine with AND. `company_name` comes from the employer profile (empty if not filled in).
+- **GET /api/jobs/{id}**: `public_job` plus `description`. A draft, closed or unknown job, or one
+  of an employer who is no longer approved, gives **404**.
+
+## Search
+
+### Searchable profiles: built
+A seeker profile has a `status`: `draft`, `approved` or `hidden`. It is **searchable** when it is
+`approved`. The server sets this on every profile save, CV confirm and CV delete (they change
+`completeness`): at or above `settings.searchable_min_completeness` (default **60**) the profile
+becomes `approved`, below it goes back to `draft`. A `hidden` profile is never changed by this.
+Raising or lowering the setting takes effect for a profile at its next save or CV change.
+
+### GET /api/search/candidates: built
+Role `employer`, **approved** only (pending or rejected: **403** `not_approved`; seekers and
+admins **403** `forbidden`; signed out **401**). Limit: **60 requests per minute per user**
+(**429** `rate_limited`). All parameters are optional:
+
+| Parameter | Meaning |
+| --- | --- |
+| `job_id` | One of the employer's own jobs (another's or unknown: **404**). Supplies defaults: its skills (with `min_years`), `min_experience_years`, `location` (if not empty) and `salary_max` as the salary ceiling |
+| `skills` | Repeatable (`skills=python&skills=sql`), trimmed and lower-cased, up to 20. Replaces the job's skills; required years are then 0 |
+| `location` | Text, up to 100 characters |
+| `availability` | `now`, `1_month` or `3_months`: candidates available **by then** (`1_month` also returns `now`; `3_months` returns all) |
+| `min_experience_years` | 0 to 60 |
+| `max_salary` | The employer's ceiling, integer KES from 0 |
+| `limit` | 1 to 50, default 20 |
+| `cursor` | The `next_cursor` of the previous page |
+
+Anything given explicitly overrides what `job_id` supplied. A bad value gives **422**.
+
+**Hard filters**, applied first in this order: (1) profile status `approved`; (2) `availability`,
+if given; (3) `location`, if given: a case-insensitive match on the whole value after trimming
+(`nairobi` matches `Nairobi` but not `Nairobi, Kenya`); (4) `max_salary`, if given: a candidate
+whose `expected_salary` is above it is removed, one with no expected salary stays; (5) `skills`,
+if any are asked for: the candidate must have **at least one** of them.
+
+**Score** (rounded to a whole number out of 100) for what is left. The weights come from
+`settings.scoring_weights` (defaults `skills 40, experience 25, location 15, salary 10,
+quality 10`; a missing key uses its default). Each factor is between 0 and 1 and is multiplied by
+its weight:
+
+| Factor | Rule |
+| --- | --- |
+| skills | for each requested skill: the candidate's years divided by the required years, at most 1; 1 when the required years are 0 and the candidate has the skill; 0 when the candidate lacks it. The factor is the average over the requested skills |
+| experience | `min(years_experience / min_experience_years, 1)`; 1 when the minimum is 0 or not given |
+| location | 1 on a case-insensitive match, 0 otherwise; 1 when no location was asked for |
+| salary | 1 when `expected_salary` is at or below the ceiling; 0.5 when the candidate has none; 1 when no ceiling was given |
+| quality | `completeness / 100` |
+
+When a criterion is absent its factor is 1 for everyone, so it does not change the order.
+Worked example (job wants python 4 years and sql 2 years; candidate has python 2 and sql 2,
+completeness 80, nothing else asked): skills `(0.5 + 1) / 2 = 0.75` gives 30, experience 25,
+location 15, salary 10, quality 8: total **88**.
+
+Order: score descending, then candidate id ascending, so ties are stable. Keyset paged on
+`(score, id)`; `cursor` is opaque.
+
+Returns **200** `{"items": [result], "next_cursor": null | "string"}`:
+
+```
+result = {candidate_id, headline, location, years_experience, availability, expected_salary,
+          completeness, skills: [{name, years}],
+          match: {score, skills, experience, location, salary, quality, matched_skills: [string]}}
+```
+
+`candidate_id` is the seeker's user id (use it with the candidate routes). `match.skills` to
+`match.quality` are the points each factor gave (out of its weight, one decimal); `score` is their
+sum rounded to an integer. **There is no name, email, phone or other contact field**, and the
+response type does not have one.
+
+### GET /api/candidates/{id}: built
+Role `employer`, **approved** only (others as for search). `id` is the `candidate_id` from search.
+Returns **200**:
+
+```
+candidate = {candidate_id, headline, summary, location, expected_salary: integer | null,
+             availability, years_experience, completeness,
+             skills: [{name, years}],
+             experience: [{company, title, start, end, description}],
+             education: [{school, qualification, start, end}],
+             has_cv: boolean, unlocked: boolean}
+```
+
+Only a searchable (`approved`) profile can be viewed; a draft, hidden or unknown profile gives
+**404** `not_found`. `unlocked` is true when this employer has an unlock for this candidate; other
+employers' unlocks never count. `has_cv` says whether a CV exists and nothing more: employers
+cannot download the file. **There is no name, email, phone or other contact field.** Experience
+and education are newest first.
+
+### GET /api/candidates/{id}/contact: built
+Role `employer`, **approved** only. Returns **200** `{"email": "...", "phone": "254..."}` when this
+employer has an unlock for the candidate; otherwise **403** `not_unlocked` (also for an unknown
+id, so it reveals nothing). Every successful view writes an `audit_log` row (`contact.view`, actor
+the employer, target the candidate). Unlocks are created only by a confirmed payment
+(`POST /api/payments/stk`); there is no other way to get one. An unlock is permanent for that
+employer and candidate.
+
+## Payments: unlock, built (mock provider only)
+
+Employers pay by M-Pesa to unlock one candidate's contact details. The client never sends an
+amount. There is **no real M-Pesa code yet**: a mock provider stands in (a phone number ending in
+`0` fails with `user_cancelled`, any other succeeds about 3 seconds after the push, through the
+same callback handler the real provider will use). Courses will use the same payment table in
+slice 7; their route is not part of this section.
+
+### GET /api/payments/unlock-price: built
+Role `employer`, **approved** only. Returns **200** `{"amount_kes": 500}`: the fee for one unlock,
+whole KES, from the server setting `UNLOCK_FEE_KES`. **The value 500 is a development placeholder;
+the real fee is not decided.** Production refuses to start unless the setting is given.
+
+### POST /api/payments/stk: built
+Role `employer`, **approved** only, CSRF required. Body (no other field is accepted, so an
+`amount` gives **422**):
+
+```
+{"candidate_id": "uuid", "phone": "0712345678"}
+```
+
+`phone` may be `07..`, `01..`, `+254..` or `254..` (spaces and dashes are ignored); it is stored as
+`254` plus 9 digits. Anything else gives **422** with `fields.phone`.
+
+Returns **201** `{payment_id, status: "pending", amount_kes, expires_at}` for a new payment: the
+customer's phone gets the M-Pesa prompt and the payment lives for 15 minutes. If this employer
+already has a pending payment for this candidate under 15 minutes old, it is returned unchanged
+with **200** and no second prompt is sent (the phone in the body is then ignored).
+
+| Status | Meaning |
+| --- | --- |
+| 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) |
+| 409 `conflict` | this employer has already unlocked the candidate, or a payment for this candidate is under review (`needs_review`) |
+| 422 `validation_error` | bad phone or an extra field (`fields` names it) |
+| 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
+| 502 `provider_unavailable` | the provider could not be reached; the payment is marked failed and the employer may try again at once |
+
+### GET /api/payments/{id}/status: built
+Role `employer`, **approved** only; the owner only (another employer's payment, or an unknown id,
+is **404**). Returns **200**:
+
+```
+{payment_id, status: "pending"|"succeeded"|"failed"|"expired"|"needs_review",
+ failure_code: null|"user_cancelled"|"insufficient_funds"|"timeout"|"failed"|"provider_error",
+ unlocked: boolean, expires_at}
+```
+
+`failure_code` is set only when `status` is `failed`. `unlocked` is true once the contact can be
+read (`GET /api/candidates/{id}/contact`). Poll about every 2 seconds while `pending`; the server
+asks the provider itself at most every 30 seconds, so a missing callback does not leave the payment
+stuck. A payment that is `expired` may still turn `succeeded` if the provider later confirms the
+money (we never keep money without delivering): keep the "unlocked" check in mind after expiry.
+The server keeps asking the provider about an expired payment for 24 hours after it was created, so
+a lost callback still ends in an unlock.
+
+`needs_review` means the provider confirmed money but the amount or the receipt is not what we
+expected (wrong amount, no receipt, a malformed receipt, or a receipt already used by another
+payment). Nothing is unlocked automatically and the server stops asking the provider; a person
+resolves it (there is no route for that yet). Show the employer "We received your payment and are
+checking it" and do not offer a second payment: `POST /api/payments/stk` for that candidate gives
+**409** `conflict` while one payment is under review.
+
+### POST /api/payments/callback/{secret}: built, provider only
+Public (no cookie, no CSRF). `{secret}` is `PAYMENT_CALLBACK_SECRET`, compared in constant time;
+a wrong secret gives **404** and nothing is stored. With the right secret the raw body is stored
+and the answer is always **200** `{"status": "ok"}`, even for bodies that make no sense. The body
+decides nothing: the server asks the provider for the real status and amount, and only a
+confirmed, matching success unlocks. Replays are harmless. The secret is never logged.
 
 ## Courses: planned
 
@@ -207,12 +609,76 @@ Returns `{email, phone}`, or **403** `not_unlocked`.
 - `WS /ws/chat` sends `{type: "message", conversation_id, body, sent_at, sender_id}`
 - `GET /api/notifications`, `POST /api/notifications/{id}/read`
 
-## Admin: planned
+## Admin
 
-- `GET /api/admin/users`, `GET /api/admin/approvals`
-- `POST /api/admin/approvals/{user_id}` body `{decision: "approved"|"rejected", reason?}`
+### GET /api/admin/approvals: built
+Role `admin` only (others **403**, signed-out **401**). Employer accounts by approval status.
+Query: `status=pending|approved|rejected` (default `pending`), `limit` 1 to 100 (default 20),
+`cursor`. Order: `pending` is oldest signup first (`created_at`, `id`); `approved` and `rejected` are newest
+decision first (`decided_at` descending, `id` descending). Keyset paged in both orders: a decision made between two
+page requests never makes an item repeat or vanish. Returns **200**
+`{"items": [approval], "next_cursor": null | "string"}`; pass `next_cursor` back as `cursor`. A bad
+`status`, `limit` or `cursor` gives **422**.
+
+```
+approval = {user_id, full_name, email, phone, status: "pending"|"approved"|"rejected",
+            company: company_profile, created_at, decided_at: null|time, reason: null|string}
+```
+
+`company` has the same six fields as `GET /api/employers/me` (blank strings when the employer has
+not filled it in). `reason` is the admin's note from the latest decision.
+
+### POST /api/admin/approvals/{user_id}/approve: built
+Role `admin`, needs `X-CSRF-Token`. Body is optional: `{reason?}` (up to 500 characters; unknown
+fields give **422**). Returns **200** `approval` with the new status.
+
+### POST /api/admin/approvals/{user_id}/reject: built
+Role `admin`, needs `X-CSRF-Token`. Body `{reason}`, required, 1 to 500 characters after trimming
+(**422** otherwise). Returns **200** `approval`.
+
+Rules for both decisions:
+
+- Only users with role `employer` can be decided. An unknown id, or a seeker or admin id, gives
+  **404** `not_found`.
+- Deciding to the status the employer already has gives **409** `conflict` and changes nothing.
+  Changing a decision (rejected to approved, approved to rejected) is allowed. An approve without
+  a reason clears the old reason.
+- One transaction sets `approval_status`, `approval_reason`, `approval_decided_by` and
+  `approval_decided_at`, and writes an `audit_log` row (`approval.approve` or `approval.reject`,
+  target the user id, meta `{previous_status, reason}`).
+- The employer's own session sees the new status on its next request, no new login needed. An
+  approved employer passes routes that need approval; a pending or rejected one gets **403**
+  `not_approved`.
+
+### GET /api/admin/payments: built
+Role `admin` only (others **403**, signed-out **401**). Every payment, newest first (`created_at`
+descending, `id` descending), keyset paged. Query: `status=pending|paid|failed|expired|needs_review`
+(none = all), `limit` 1 to 100 (default 20), `cursor`. A bad `status`, `limit` or `cursor` gives
+**422**. Returns **200**:
+
+```
+{"items": [payment], "next_cursor": null | "string", "needs_review_count": 0}
+
+payment = {id, employer_id, employer_name, target_type: "unlock"|"course", target_id,
+           amount_kes, phone: "*********678", status, mpesa_receipt | null, failure_reason | null,
+           review_reason | null, reported_amount_kes | null, reported_receipt | null,
+           created_at, expires_at, paid_at | null, last_queried_at | null}
+```
+
+- `phone` is masked: nine asterisks and the **last 3 digits**. The full number never leaves the
+  database for this route.
+- **Payments waiting for a person:** `?status=needs_review`. `needs_review_count` is always the total
+  number of such payments, whatever the filter, so the console can show a badge.
+- For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt` or
+  `receipt_reused`; `reported_amount_kes` and `reported_receipt` are what the provider said (they
+  are not confirmed, so `mpesa_receipt` stays `null`).
+
+### Still planned
+
+- `GET /api/admin/users`
 - `GET, POST, PUT /api/admin/courses`
-- `GET /api/admin/payments`, `GET /api/admin/audit`
+- `GET /api/admin/audit`
+- Resolving a `needs_review` payment (approve or refund) is not built.
 
 ## Other
 

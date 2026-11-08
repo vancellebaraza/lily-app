@@ -32,6 +32,8 @@ export type ErrorCode =
   | "conflict"
   | "validation_error"
   | "rate_limited"
+  | "not_unlocked"
+  | "provider_unavailable"
   /** Not from the API: the server could not be reached or sent something unreadable. */
   | "network_error";
 
@@ -176,3 +178,88 @@ export type AdminUserPage = { items: AdminUser[]; next_cursor: string | null };
 
 /** A count worked out by reading pages. `capped` means there were more pages than we read. */
 export type Counted = { count: number; capped: boolean };
+
+/* ---------- Find talent and unlock (contract: Search, Candidates, Payments) ---------- */
+
+/** One skill a candidate has, with years. */
+export type CandidateSkill = { name: string; years: number };
+
+/**
+ * How well a candidate fits. `score` is a whole number out of 100. The other numbers are the points
+ * each part gave (one decimal), and add up to the score. `matched_skills` are the skills asked for that
+ * the candidate has.
+ */
+export type Match = {
+  score: number;
+  skills: number;
+  experience: number;
+  location: number;
+  salary: number;
+  quality: number;
+  matched_skills: string[];
+};
+
+/** A row of search results. There is no name, email or phone in it: the API has none. */
+export type SearchResult = {
+  candidate_id: string;
+  headline: string;
+  location: string;
+  years_experience: number;
+  availability: Availability;
+  expected_salary: number | null;
+  completeness: number;
+  skills: CandidateSkill[];
+  match: Match;
+};
+
+export type SearchPage = { items: SearchResult[]; next_cursor: string | null };
+
+/** What we can send to GET /search/candidates. Every part is optional. */
+export type SearchParams = {
+  skills?: string[];
+  location?: string;
+  availability?: Availability;
+  min_experience_years?: number;
+  max_salary?: number;
+};
+
+export const SEARCH_LIMITS = { skills: 20, location: 100, years: 60, pageSize: 20 } as const;
+
+/**
+ * A candidate before unlocking. By contract it has no name, email, phone or any contact field, and the
+ * app reads only these fields, so even if one ever arrived it would not be shown.
+ */
+export type Candidate = {
+  candidate_id: string;
+  headline: string;
+  summary: string;
+  location: string;
+  expected_salary: number | null;
+  availability: Availability;
+  years_experience: number;
+  completeness: number;
+  skills: CandidateSkill[];
+  experience: { company: string; title: string; start: string; end: string | null; description: string }[];
+  education: { school: string; qualification: string; start: string | null; end: string | null }[];
+  has_cv: boolean;
+  unlocked: boolean;
+};
+
+/** Only readable after an unlock: otherwise the API answers 403 not_unlocked. */
+export type CandidateContact = { email: string; phone: string };
+
+export type UnlockPrice = { amount_kes: number };
+
+export type PaymentState = "pending" | "succeeded" | "failed" | "expired" | "needs_review";
+export type FailureCode = "user_cancelled" | "insufficient_funds" | "timeout" | "failed" | "provider_error";
+
+/** The answer to POST /payments/stk: 201 for a new payment, 200 when one is already running. */
+export type StkStarted = { payment_id: string; status: "pending"; amount_kes: number; expires_at: string };
+export type PaymentStatus = {
+  payment_id: string;
+  status: PaymentState;
+  failure_code: FailureCode | null;
+  /** True once the contact can be read. */
+  unlocked: boolean;
+  expires_at: string;
+};

@@ -44,13 +44,14 @@ async function expectNoAxeViolations(page: Page) {
   expect(result.violations).toEqual([]);
 }
 
-test("the demo employer lands on the new home with the welcome card, two cards and three Soon cards", async ({ page }) => {
+test("the demo employer lands on the new home with the welcome card, two cards, a real Find talent card and two Soon cards", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome,");
   await expect(page.getByRole("link", { name: "Set up your company" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your company" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Next step" })).toBeVisible();
-  for (const title of ["Your jobs", "Find talent", "Unlocked contacts"]) {
+  await expect(page.getByRole("region", { name: "Find talent" }).getByRole("link", { name: "Search candidates" })).toBeVisible();
+  for (const title of ["Your jobs", "Unlocked contacts"]) {
     await expect(page.getByRole("region", { name: title }).getByText("Soon", { exact: true })).toBeVisible();
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

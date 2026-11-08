@@ -50,6 +50,14 @@ describe("employerRedirect: who may open what", () => {
     expect(employerRedirect(employer("pending"), "/employer/companyX")).toBe("/pending-approval");
   });
 
+  it("Find talent (search and candidate pages) is for approved employers only", () => {
+    for (const path of ["/employer/talent", "/employer/talent/abc"]) {
+      expect(employerRedirect(employer("approved"), path)).toBeNull();
+      expect(employerRedirect(employer("pending"), path)).toBe("/pending-approval");
+      expect(employerRedirect(employer("rejected"), path)).toBe("/pending-approval");
+    }
+  });
+
   it("rejected employers stay on the waiting screen, even for the company profile", () => {
     expect(employerRedirect(employer("rejected"), "/employer/company")).toBe("/pending-approval");
     expect(employerRedirect(employer("rejected"), "/employer")).toBe("/pending-approval");

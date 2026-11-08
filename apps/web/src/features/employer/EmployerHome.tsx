@@ -77,7 +77,21 @@ function NextStepCard() {
       <CardTitle id="next-step-title" tone="teal" icon={<FlagIcon {...icon} />}>
         Next step
       </CardTitle>
-      <p className="text-ink-soft">Job posting and candidate search are coming soon.</p>
+      <p className="text-ink-soft">Search for candidates and unlock the ones you want to contact. Job posting is coming soon.</p>
+    </section>
+  );
+}
+
+function FindTalentCard() {
+  return (
+    <section aria-labelledby="find-talent-title" style={place(4)} className={`${homeCard} flex flex-col gap-4 lg:col-span-4`}>
+      <CardTitle id="find-talent-title" tone="green" icon={<SearchIcon {...icon} />}>
+        Find talent
+      </CardTitle>
+      <p className="text-ink-soft">Search job seekers by skill, place and experience, ranked by how well they fit.</p>
+      <Link href="/employer/talent" className={homePill}>
+        Search candidates
+      </Link>
     </section>
   );
 }
@@ -99,7 +113,7 @@ function HomeSkeleton() {
   );
 }
 
-/** The approved employer's home: welcome card with three numbers, the company ring, a next step, and three cards that are coming. */
+/** The approved employer's home: welcome card with three numbers, the company ring, a next step, a link to Find talent, and two cards that are coming. */
 export function EmployerHome() {
   const { user } = useSession();
   const company = useCompany();
@@ -147,7 +161,7 @@ export function EmployerHome() {
         <NextStepCard />
       </div>
       <SoonCard i={3} tone="amber" icon={<BriefcaseIcon {...icon} />} title="Your jobs" text="The jobs you post will show here once job posting opens." />
-      <SoonCard i={4} tone="green" icon={<SearchIcon {...icon} />} title="Find talent" text="Search for candidates by skill and place. This opens soon." />
+      <FindTalentCard />
       <SoonCard i={5} tone="violet" icon={<UnlockIcon {...icon} />} title="Unlocked contacts" text="Candidates whose contact details you unlock will show here." />
     </div>
   );

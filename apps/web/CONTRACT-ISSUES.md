@@ -107,3 +107,17 @@ Nothing else open.
 5. **The employer cannot see the reason (open).** `reason` is on the approval and in the admin list, but the user shape from `/auth/me` has no reason, so the employer's rejected screen still says "contact support". Say if the employer should see it.
 6. **`created_at` is the signup date.** The approval has `created_at` and `decided_at` only, so the "date" in the list is the signup date.
 7. **A decision can be changed afterwards (as the contract says).** The screens offer "Approve instead" on a rejected employer and "Reject instead" on an approved one.
+
+## Slice 6: Find talent and unlock, checked against `docs/api-contract.md` (now copied from `origin/backend` into this branch)
+
+Search, candidates and payments are **built** in the contract and the app is written against them. Nothing was called against the real backend. What did not fit:
+
+1. **409 means two things (open).** `POST /payments/stk` answers 409 both for "already unlocked" and for "a payment is under review". The app tells them apart by reading the candidate again (`unlocked`). A distinct code (`already_unlocked`, `payment_under_review`) would save the extra call.
+2. **No way to look up a payment or list payments for an employer (open).** If the employer closes the tab, the payment id is lost. The app does not store it; it relies on the candidate's `unlocked` flag turning true, and on a second start returning 200 for a payment still running. Fine for success; for `needs_review` there is no way to show the outcome except the same flag.
+3. **No list of unlocked contacts (open).** The employer home's "Unlocked contacts" card stays Soon. A `GET /api/employer/unlocks` (candidate id, headline, unlocked_at) would let it be built.
+4. **`job_id` on search is not used.** There is no jobs screen yet, so matching to a job is skipped.
+5. **Status word.** Payments use `succeeded` here but the admin payments list uses `paid`. The app handles each where it appears; worth one word.
+6. **The price is a placeholder (assumed).** The mock says KES 500. The app only shows what `GET /payments/unlock-price` returns and never sends an amount.
+7. **Rate limits.** The app reads `Retry-After` on 429 and turns it into words. If the header is missing it says "wait a moment".
+8. **Match points have no published maximum.** The score breakdown shows points per part without "out of"; the reasons are written from what was asked and what came back, not from weights.
+9. **Cursor is opaque.** Never read or built by the app. The mock uses a number as a string, which is its own business.

@@ -117,17 +117,25 @@ describe("employer cards", () => {
     expect(within(card).getByRole("link", { name: "Edit company profile" })).toBeInTheDocument();
   });
 
-  it("Next step is a plain line with no button or link", () => {
+  it("Next step is a plain line with no button or link, and no longer says search is coming", () => {
     show(demo);
     const card = screen.getByRole("region", { name: "Next step" });
-    expect(within(card).getByText("Job posting and candidate search are coming soon.")).toBeInTheDocument();
+    expect(within(card).getByText(/Search for candidates and unlock the ones you want to contact/)).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/candidate search are coming soon/);
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("three Soon cards with a plain empty state, a chip, no buttons and no numbers", () => {
+  it("Find talent is a real card with a link to the search page, not a Soon card", () => {
     show(demo);
-    for (const title of ["Your jobs", "Find talent", "Unlocked contacts"]) {
+    const card = screen.getByRole("region", { name: "Find talent" });
+    expect(within(card).queryByText("Soon")).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Search candidates" })).toHaveAttribute("href", "/employer/talent");
+  });
+
+  it("two Soon cards (jobs, unlocked contacts) with a plain empty state, a chip, no buttons and no numbers", () => {
+    show(demo);
+    for (const title of ["Your jobs", "Unlocked contacts"]) {
       const card = screen.getByRole("region", { name: title });
       expect(within(card).getByText("Soon")).toBeInTheDocument();
       expect(within(card).queryByRole("link")).not.toBeInTheDocument();

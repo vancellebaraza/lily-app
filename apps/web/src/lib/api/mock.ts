@@ -1,5 +1,21 @@
 import { COMPANY_LIMITS, CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
-import type { Approval, CompanyProfile, Decision, ErrorBody, Role, SeekerProfile, SeekerProfileInput, User } from "./types";
+import type {
+  Approval,
+  Availability,
+  Candidate,
+  CompanyProfile,
+  Decision,
+  ErrorBody,
+  FailureCode,
+  PaymentState,
+  Role,
+  SearchResult,
+  SeekerProfile,
+  SeekerProfileInput,
+  User,
+} from "./types";
+import { SEARCH_LIMITS } from "./types";
+import { normalisePhone } from "../format";
 import type { FetchLike } from "./client";
 
 /**
@@ -28,6 +44,26 @@ export type MockStore = {
   saveProfiles(profiles: Record<string, SeekerProfile>): void;
   loadCompanies(): Record<string, CompanyProfile>;
   saveCompanies(companies: Record<string, CompanyProfile>): void;
+  /** The fake payment table and the fake unlocks (employer id to candidate ids). Both live on the "server". */
+  loadPayments(): Record<string, MockPayment>;
+  savePayments(payments: Record<string, MockPayment>): void;
+  loadUnlocks(): Record<string, string[]>;
+  saveUnlocks(unlocks: Record<string, string[]>): void;
+};
+
+/** What the fake provider will do with a payment, decided by the last digit of the phone (see `planFor`). */
+export type MockPayment = {
+  id: string;
+  employer_id: string;
+  candidate_id: string;
+  phone: string;
+  created_at: number;
+  expires_at: number;
+  /** When the fake provider answers, and with what. Null: it never answers before the payment expires. */
+  settle_at: number | null;
+  outcome: "succeeded" | FailureCode | "needs_review" | null;
+  status: PaymentState;
+  failure_code: FailureCode | null;
 };
 
 export const DEMO_PASSWORD = "lily-demo-1234";
@@ -115,6 +151,137 @@ const MOCK_PAYMENTS = [
   { id: "pay-4", target_type: "unlock", status: "failed" },
   { id: "pay-5", target_type: "course", status: "paid" },
 ] as const;
+
+type MockCandidate = Omit<Candidate, "unlocked"> & { email: string; phone: string };
+
+const job = (company: string, title: string, start: string, end: string | null, description = "") => ({ company, title, start, end, description });
+const school = (name: string, qualification: string, start: string, end: string) => ({ school: name, qualification, start, end });
+
+/**
+ * Made-up job seekers who can be found by search. Their email and phone are kept apart from what the
+ * candidate routes return, and only the contact route reads them (after an unlock).
+ */
+const MOCK_CANDIDATES: MockCandidate[] = [
+  {
+    candidate_id: uid(101), headline: "Retail sales supervisor", summary: "Six years on shop floors in Nairobi, the last three leading a team of eight. Good with customers, stock counts and daily cash-ups.",
+    location: "Nairobi", expected_salary: 45000, availability: "now", years_experience: 6, completeness: 88,
+    skills: [{ name: "customer service", years: 6 }, { name: "inventory", years: 5 }, { name: "pos systems", years: 4 }, { name: "excel", years: 3 }],
+    experience: [job("Naivas", "Shop floor supervisor", "2022-02-01", null, "Led eight people, weekly stock counts."), job("Quickmart", "Sales assistant", "2019-03-01", "2022-01-01")],
+    education: [school("Kenya Institute of Business", "Certificate in Sales and Marketing", "2017-09-01", "2018-12-01")],
+    has_cv: true, email: "grace.w@mail.lily.test", phone: "254711100101",
+  },
+  {
+    candidate_id: uid(102), headline: "Delivery rider and logistics coordinator", summary: "Four years in last-mile delivery in Mombasa. Know the routes, keep the records straight.",
+    location: "Mombasa", expected_salary: 40000, availability: "now", years_experience: 4, completeness: 72,
+    skills: [{ name: "logistics", years: 4 }, { name: "driving", years: 4 }, { name: "route planning", years: 3 }, { name: "customer service", years: 2 }],
+    experience: [job("Jumia Logistics", "Delivery rider", "2021-01-01", null), job("Pwani Couriers", "Rider", "2020-01-01", "2020-12-01")],
+    education: [school("Mombasa Technical Institute", "Certificate in Logistics", "2018-01-01", "2019-12-01")],
+    has_cv: false, email: "juma.k@mail.lily.test", phone: "254711100102",
+  },
+  {
+    candidate_id: uid(103), headline: "Accountant (CPA part II)", summary: "Five years in small-business accounts: payables, payroll, VAT returns and month-end close.",
+    location: "Nairobi", expected_salary: 120000, availability: "1_month", years_experience: 5, completeness: 92,
+    skills: [{ name: "accounting", years: 5 }, { name: "excel", years: 5 }, { name: "quickbooks", years: 4 }, { name: "tax", years: 3 }],
+    experience: [job("Kamau Associates", "Accountant", "2021-06-01", null, "Month-end close for 14 clients."), job("Sunrise Supplies", "Accounts clerk", "2019-01-01", "2021-05-01")],
+    education: [school("University of Nairobi", "BCom, Accounting", "2014-09-01", "2018-06-01"), school("KASNEB", "CPA Part II", "2018-09-01", "2020-11-01")],
+    has_cv: true, email: "mercy.a@mail.lily.test", phone: "254711100103",
+  },
+  {
+    candidate_id: uid(104), headline: "Front-end developer", summary: "Three years building dashboards and storefronts with React and TypeScript.",
+    location: "Nairobi", expected_salary: 150000, availability: "now", years_experience: 3, completeness: 85,
+    skills: [{ name: "javascript", years: 3 }, { name: "react", years: 3 }, { name: "css", years: 4 }, { name: "typescript", years: 2 }],
+    experience: [job("Pesa Labs", "Front-end developer", "2023-02-01", null), job("Freelance", "Web developer", "2021-01-01", "2023-01-01")],
+    education: [school("Strathmore University", "BSc Informatics", "2017-09-01", "2021-06-01")],
+    has_cv: true, email: "kevin.o@mail.lily.test", phone: "254711100104",
+  },
+  {
+    candidate_id: uid(105), headline: "Python data analyst", summary: "Four years turning messy spreadsheets into reports people read. Python, SQL and Power BI.",
+    location: "Nairobi", expected_salary: 130000, availability: "1_month", years_experience: 4, completeness: 80,
+    skills: [{ name: "python", years: 4 }, { name: "sql", years: 4 }, { name: "excel", years: 4 }, { name: "power bi", years: 2 }],
+    experience: [job("Safaricom", "Data analyst", "2022-04-01", null), job("KCB", "Reporting intern", "2021-01-01", "2022-03-01")],
+    education: [school("JKUAT", "BSc Statistics", "2016-09-01", "2020-12-01")],
+    has_cv: true, email: "lucy.n@mail.lily.test", phone: "254711100105",
+  },
+  {
+    candidate_id: uid(106), headline: "Hotel receptionist", summary: "Two years at a Diani beach hotel. Fluent English and Swahili.",
+    location: "Mombasa", expected_salary: 38000, availability: "now", years_experience: 2, completeness: 66,
+    skills: [{ name: "front desk", years: 2 }, { name: "customer service", years: 2 }, { name: "english", years: 5 }, { name: "swahili", years: 5 }],
+    experience: [job("Diani Sea Resort", "Receptionist", "2024-01-01", null)],
+    education: [school("Utalii College", "Diploma in Front Office", "2021-09-01", "2023-12-01")],
+    has_cv: false, email: "amina.s@mail.lily.test", phone: "254711100106",
+  },
+  {
+    candidate_id: uid(107), headline: "Electrician (grade II)", summary: "Seven years of house wiring and, lately, solar installs for small shops.",
+    location: "Nakuru", expected_salary: 55000, availability: "now", years_experience: 7, completeness: 70,
+    skills: [{ name: "electrical wiring", years: 7 }, { name: "solar installation", years: 3 }, { name: "safety", years: 5 }],
+    experience: [job("Rift Solar", "Installer", "2021-03-01", null), job("Self-employed", "Electrician", "2017-01-01", "2021-02-01")],
+    education: [school("Nakuru Technical Training Institute", "Craft certificate in Electrical", "2015-01-01", "2016-11-01")],
+    has_cv: false, email: "peter.m@mail.lily.test", phone: "254711100107",
+  },
+  {
+    candidate_id: uid(108), headline: "Primary school teacher", summary: "Eight years teaching upper primary in Kisumu County.",
+    location: "Kisumu", expected_salary: 50000, availability: "3_months", years_experience: 8, completeness: 78,
+    skills: [{ name: "teaching", years: 8 }, { name: "classroom management", years: 8 }, { name: "english", years: 8 }],
+    experience: [job("Lakeview Academy", "Class teacher", "2018-01-01", null)],
+    education: [school("Kenyatta University", "Diploma in Primary Education", "2014-01-01", "2016-11-01")],
+    has_cv: true, email: "dorcas.a@mail.lily.test", phone: "254711100108",
+  },
+  {
+    candidate_id: uid(109), headline: "Customer support agent", summary: "First role was a one-year contract with a telecom call centre. Quick to learn.",
+    location: "Nairobi", expected_salary: null, availability: "now", years_experience: 1, completeness: 61,
+    skills: [{ name: "customer service", years: 1 }, { name: "ms office", years: 2 }, { name: "english", years: 4 }],
+    experience: [job("Airtel", "Call centre agent", "2025-01-01", "2025-12-01")],
+    education: [school("Multimedia University", "Diploma in IT", "2021-09-01", "2024-06-01")],
+    has_cv: false, email: "brian.k@mail.lily.test", phone: "254711100109",
+  },
+  {
+    candidate_id: uid(110), headline: "Warehouse storekeeper", summary: "Five years in a distribution warehouse. Forklift licensed.",
+    location: "Nakuru", expected_salary: 42000, availability: "now", years_experience: 5, completeness: 74,
+    skills: [{ name: "inventory", years: 5 }, { name: "forklift", years: 3 }, { name: "excel", years: 2 }],
+    experience: [job("Bidco", "Storekeeper", "2021-01-01", null)],
+    education: [], has_cv: true, email: "samuel.t@mail.lily.test", phone: "254711100110",
+  },
+  {
+    candidate_id: uid(111), headline: "Full-stack developer", summary: "Six years shipping web products, from a payments dashboard to a school-fees app. Comfortable on both sides of the API.",
+    location: "Nairobi", expected_salary: 180000, availability: "3_months", years_experience: 6, completeness: 90,
+    skills: [{ name: "javascript", years: 6 }, { name: "react", years: 5 }, { name: "sql", years: 5 }, { name: "python", years: 4 }, { name: "aws", years: 2 }],
+    experience: [job("Cellulant", "Software engineer", "2022-01-01", null), job("Andela", "Developer", "2019-06-01", "2021-12-01")],
+    education: [school("University of Nairobi", "BSc Computer Science", "2015-09-01", "2019-06-01")],
+    has_cv: true, email: "nancy.w@mail.lily.test", phone: "254711100111",
+  },
+  {
+    candidate_id: uid(112), headline: "Graphic designer and brand illustrator for small businesses, events and community organisations across western Kenya", summary: "Three years designing logos, posters and social posts. ".repeat(6).trim(),
+    location: "Kisumu", expected_salary: 60000, availability: "1_month", years_experience: 3, completeness: 68,
+    skills: [{ name: "photoshop", years: 3 }, { name: "illustrator", years: 3 }, { name: "branding", years: 2 }],
+    experience: [job("Studio Ziwa", "Designer", "2023-01-01", null)],
+    education: [], has_cv: false, email: "otieno.d@mail.lily.test", phone: "254711100112",
+  },
+];
+
+const MIN_SEARCHABLE = 60;
+const STK_WINDOW_MS = 15 * 60 * 1000;
+const NEW_PAYMENTS_PER_10_MIN = 3;
+const SEARCHES_PER_MINUTE = 60;
+const MOCK_FEE_KES = 500;
+
+/**
+ * What the fake provider does, by the last digit of the phone. 0: the customer cancels. 4: not enough
+ * money. 5: slow, answers after 2.5 minutes (to see the app give up waiting and still unlock later). 8:
+ * the provider cannot be reached (502). 9: money arrives but the amount is wrong, so it goes to review.
+ * Anything else: succeeds after 3 seconds.
+ */
+function planFor(phone: string): { delay: number | null; outcome: MockPayment["outcome"] } {
+  switch (phone.slice(-1)) {
+    case "0": return { delay: 3000, outcome: "user_cancelled" };
+    case "4": return { delay: 3000, outcome: "insufficient_funds" };
+    case "5": return { delay: 150_000, outcome: "succeeded" };
+    case "9": return { delay: 3000, outcome: "needs_review" };
+    default: return { delay: 3000, outcome: "succeeded" };
+  }
+}
+
+const AVAILABILITY_RANK: Record<Availability, number> = { now: 0, "1_month": 1, "3_months": 2 };
+const WEIGHTS = { skills: 40, experience: 25, location: 15, salary: 10, quality: 10 } as const;
 
 function withDefaults(user: StoredUser): StoredUser {
   return {
@@ -680,6 +847,282 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
     return null;
   }
 
+  /** Candidates a search can find: the made-up ones, plus any saved seeker profile that is complete enough. */
+  function searchableCandidates(): MockCandidate[] {
+    const profiles = store.loadProfiles();
+    const real: MockCandidate[] = [];
+    for (const user of users()) {
+      const profile = profiles[user.id];
+      if (user.role !== "seeker" || !profile || profile.completeness < MIN_SEARCHABLE) continue;
+      const months = profile.experience.reduce((sum, row) => {
+        const from = Date.parse(row.start);
+        const to = row.end ? Date.parse(row.end) : now();
+        return Number.isNaN(from) || Number.isNaN(to) ? sum : sum + Math.max(0, (to - from) / (30.44 * 86_400_000));
+      }, 0);
+      real.push({
+        candidate_id: user.id,
+        headline: profile.headline,
+        summary: profile.summary,
+        location: profile.location,
+        expected_salary: profile.expected_salary,
+        availability: profile.availability,
+        years_experience: Math.round((months / 12) * 10) / 10,
+        completeness: profile.completeness,
+        skills: profile.skills,
+        experience: profile.experience,
+        education: profile.education.map((row) => ({ ...row, start: row.start ?? null, end: row.end ?? null })),
+        has_cv: profile.cv !== null,
+        email: user.email,
+        phone: user.phone,
+      });
+    }
+    return [...MOCK_CANDIDATES, ...real];
+  }
+
+  /** The gate every employer-only route has: approved employers pass, pending and rejected get not_approved. */
+  function employerOnly(user: StoredUser): Response | null {
+    if (user.role !== "employer") return fail(403, "forbidden", "Only employers can use this.");
+    if (user.approval_status !== "approved") return fail(403, "not_approved", "Your account has not been approved yet.");
+    return null;
+  }
+
+  function tooMany(message: string, seconds: number): Response {
+    return new Response(JSON.stringify({ error: { code: "rate_limited", message } } satisfies ErrorBody), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": String(seconds) },
+    });
+  }
+
+
+  /** The provider answers when its time comes, whoever is looking: so a late success still unlocks. */
+  function settle(payment: MockPayment): MockPayment {
+    if (payment.status !== "pending") return payment;
+    const time = now();
+    let next = payment;
+    if (payment.settle_at !== null && time >= payment.settle_at) {
+      const outcome = payment.outcome;
+      if (outcome === "succeeded") next = { ...payment, status: "succeeded" };
+      else if (outcome === "needs_review") next = { ...payment, status: "needs_review" };
+      else if (outcome) next = { ...payment, status: "failed", failure_code: outcome };
+    } else if (time >= payment.expires_at) next = { ...payment, status: "expired" };
+    if (next !== payment) {
+      store.savePayments({ ...store.loadPayments(), [next.id]: next });
+      if (next.status === "succeeded") {
+        const unlocks = store.loadUnlocks();
+        const have = unlocks[next.employer_id] ?? [];
+        if (!have.includes(next.candidate_id)) store.saveUnlocks({ ...unlocks, [next.employer_id]: [...have, next.candidate_id] });
+      }
+    }
+    return next;
+  }
+
+  function myPayments(employerId: string): MockPayment[] {
+    return Object.values(store.loadPayments())
+      .filter((payment) => payment.employer_id === employerId)
+      .map(settle);
+  }
+
+  /** Who is unlocked, after letting any payment whose time has come settle first. */
+  function unlockedBy(employerId: string): string[] {
+    myPayments(employerId);
+    return store.loadUnlocks()[employerId] ?? [];
+  }
+
+  function statusBody(payment: MockPayment) {
+    return {
+      payment_id: payment.id,
+      status: payment.status,
+      failure_code: payment.status === "failed" ? payment.failure_code : null,
+      unlocked: unlockedBy(payment.employer_id).includes(payment.candidate_id),
+      expires_at: new Date(payment.expires_at).toISOString(),
+    };
+  }
+
+  const searchAsks = new Map<string, number[]>();
+
+  function search(user: StoredUser, query: URLSearchParams): Response {
+    const recent = (searchAsks.get(user.id) ?? []).filter((time) => now() - time < 60_000);
+    if (recent.length >= SEARCHES_PER_MINUTE) return tooMany("Too many searches. Try again in a minute.", 60);
+    searchAsks.set(user.id, [...recent, now()]);
+
+    const fields: Record<string, string> = {};
+    const known = ["skills", "location", "availability", "min_experience_years", "max_salary", "limit", "cursor", "job_id"];
+    for (const key of query.keys()) if (!known.includes(key)) fields[key] = "This field is not allowed.";
+
+    const skills = [...new Set(query.getAll("skills").map((value) => value.trim().toLowerCase()).filter(Boolean))];
+    if (skills.length > SEARCH_LIMITS.skills) fields.skills = `Ask for up to ${SEARCH_LIMITS.skills} skills.`;
+    const location = (query.get("location") ?? "").trim();
+    if (location.length > SEARCH_LIMITS.location) fields.location = `Use ${SEARCH_LIMITS.location} characters or fewer.`;
+    const availability = query.get("availability");
+    if (availability !== null && !(availability in AVAILABILITY_RANK)) fields.availability = "Choose now, 1_month or 3_months.";
+    const number = (key: string, min: number, max: number, whole: boolean): number | undefined => {
+      const raw = query.get(key);
+      if (raw === null || raw === "") return undefined;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < min || value > max || (whole && !Number.isInteger(value))) {
+        fields[key] = "This number is not valid.";
+        return undefined;
+      }
+      return value;
+    };
+    const minYears = number("min_experience_years", 0, SEARCH_LIMITS.years, false);
+    const maxSalary = number("max_salary", 0, Number.MAX_SAFE_INTEGER, true);
+    const limit = number("limit", 1, 50, true) ?? 20;
+    const skip = number("cursor", 0, Number.MAX_SAFE_INTEGER, true) ?? 0;
+    if (query.has("job_id")) fields.job_id = "Matching to a job is not available in the mock.";
+    if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
+
+    const rows: SearchResult[] = [];
+    for (const c of searchableCandidates()) {
+      if (c.completeness < MIN_SEARCHABLE) continue;
+      if (availability && AVAILABILITY_RANK[c.availability] > AVAILABILITY_RANK[availability as Availability]) continue;
+      if (location && c.location.trim().toLowerCase() !== location.toLowerCase()) continue;
+      if (maxSalary !== undefined && c.expected_salary !== null && c.expected_salary > maxSalary) continue;
+      const have = new Map(c.skills.map((skill) => [skill.name.toLowerCase(), skill.years]));
+      const matched = skills.filter((name) => have.has(name));
+      if (skills.length > 0 && matched.length === 0) continue;
+
+      const f = {
+        skills: skills.length === 0 ? 1 : matched.length / skills.length, // required years are 0, so a held skill counts fully
+        experience: !minYears ? 1 : Math.min(c.years_experience / minYears, 1),
+        location: 1,
+        salary: maxSalary === undefined ? 1 : c.expected_salary === null ? 0.5 : 1,
+        quality: c.completeness / 100,
+      };
+      const points = {
+        skills: f.skills * WEIGHTS.skills,
+        experience: f.experience * WEIGHTS.experience,
+        location: f.location * WEIGHTS.location,
+        salary: f.salary * WEIGHTS.salary,
+        quality: f.quality * WEIGHTS.quality,
+      };
+      const round1 = (n: number) => Math.round(n * 10) / 10;
+      rows.push({
+        candidate_id: c.candidate_id,
+        headline: c.headline,
+        location: c.location,
+        years_experience: c.years_experience,
+        availability: c.availability,
+        expected_salary: c.expected_salary,
+        completeness: c.completeness,
+        skills: [...c.skills].sort((a, b) => b.years - a.years || a.name.localeCompare(b.name)),
+        match: {
+          score: Math.round(Object.values(points).reduce((a, b) => a + b, 0)),
+          skills: round1(points.skills),
+          experience: round1(points.experience),
+          location: round1(points.location),
+          salary: round1(points.salary),
+          quality: round1(points.quality),
+          matched_skills: matched,
+        },
+      });
+    }
+    rows.sort((a, b) => b.match.score - a.match.score || a.candidate_id.localeCompare(b.candidate_id));
+    const items = rows.slice(skip, skip + limit);
+    return json(200, { items, next_cursor: skip + limit < rows.length ? String(skip + limit) : null });
+  }
+
+  function candidateOf(user: StoredUser, id: string): MockCandidate | null {
+    void user;
+    return searchableCandidates().find((c) => c.candidate_id === id && c.completeness >= MIN_SEARCHABLE) ?? null;
+  }
+
+  function startUnlock(user: StoredUser, body: Record<string, unknown>): Response {
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(body)) if (!["candidate_id", "phone"].includes(key)) fields[key] = "This field is not allowed.";
+    const phone = normalisePhone(String(body.phone ?? ""));
+    if (!phone) fields.phone = "Enter a valid Kenyan phone number.";
+    if (typeof body.candidate_id !== "string") fields.candidate_id = "This is required.";
+    if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
+
+    const candidateId = body.candidate_id as string;
+    if (!candidateOf(user, candidateId)) return fail(404, "not_found", "We couldn't find that candidate.");
+    if (unlockedBy(user.id).includes(candidateId)) {
+      return fail(409, "conflict", "You have already unlocked this candidate.");
+    }
+    const mine = myPayments(user.id).filter((payment) => payment.candidate_id === candidateId);
+    if (mine.some((payment) => payment.status === "needs_review")) {
+      return fail(409, "conflict", "A payment for this candidate is being checked.");
+    }
+    const running = mine.find((payment) => payment.status === "pending" && now() < payment.expires_at);
+    if (running) {
+      return json(200, { payment_id: running.id, status: "pending", amount_kes: MOCK_FEE_KES, expires_at: new Date(running.expires_at).toISOString() });
+    }
+    const recent = myPayments(user.id).filter((payment) => now() - payment.created_at < 10 * 60_000);
+    if (recent.length >= NEW_PAYMENTS_PER_10_MIN) return tooMany("Too many payments started. Try again in a few minutes.", 300);
+
+    const plan = planFor(phone!);
+    const created = now();
+    const payment: MockPayment = {
+      id: crypto.randomUUID(),
+      employer_id: user.id,
+      candidate_id: candidateId,
+      phone: phone!,
+      created_at: created,
+      expires_at: created + STK_WINDOW_MS,
+      settle_at: plan.delay === null ? null : created + plan.delay,
+      outcome: plan.outcome,
+      status: "pending",
+      failure_code: null,
+    };
+    if (phone!.endsWith("8")) {
+      // The provider could not be reached: the payment is marked failed and the employer may try again at once.
+      store.savePayments({ ...store.loadPayments(), [payment.id]: { ...payment, status: "failed", failure_code: "provider_error" } });
+      return fail(502, "provider_unavailable", "We could not reach M-Pesa. Please try again.");
+    }
+    store.savePayments({ ...store.loadPayments(), [payment.id]: payment });
+    return json(201, { payment_id: payment.id, status: "pending", amount_kes: MOCK_FEE_KES, expires_at: new Date(payment.expires_at).toISOString() });
+  }
+
+  function employerRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    const isSearchRoute = path === "/search/candidates" || path.startsWith("/candidates/") || path.startsWith("/payments/");
+    if (!isSearchRoute) return null;
+    const blocked = employerOnly(user);
+    if (blocked) return blocked;
+
+    if (method === "GET" && path === "/search/candidates") return search(user, query);
+
+    const one = path.match(/^\/candidates\/([^/]+)(\/contact)?$/);
+    if (method === "GET" && one) {
+      const id = decodeURIComponent(one[1]);
+      const c = candidateOf(user, id);
+      const unlocked = unlockedBy(user.id).includes(id);
+      if (one[2]) {
+        // Unknown and locked look the same, so nothing is revealed.
+        if (!c || !unlocked) return fail(403, "not_unlocked", "Unlock this candidate to see their contact details.");
+        return json(200, { email: c.email, phone: c.phone });
+      }
+      if (!c) return fail(404, "not_found", "We couldn't find that candidate.");
+      // Built field by field: the profile never carries the contact details.
+      const profile: Candidate = {
+        candidate_id: c.candidate_id,
+        headline: c.headline,
+        summary: c.summary,
+        location: c.location,
+        expected_salary: c.expected_salary,
+        availability: c.availability,
+        years_experience: c.years_experience,
+        completeness: c.completeness,
+        skills: c.skills,
+        experience: [...c.experience].sort((a, b) => b.start.localeCompare(a.start)),
+        education: [...c.education].sort((a, b) => (b.start ?? "").localeCompare(a.start ?? "")),
+        has_cv: c.has_cv,
+        unlocked,
+      };
+      return json(200, profile);
+    }
+
+    if (method === "GET" && path === "/payments/unlock-price") return json(200, { amount_kes: MOCK_FEE_KES });
+    if (method === "POST" && path === "/payments/stk") return startUnlock(user, body);
+    const status = path.match(/^\/payments\/([^/]+)\/status$/);
+    if (method === "GET" && status) {
+      const payment = store.loadPayments()[decodeURIComponent(status[1])];
+      if (!payment || payment.employer_id !== user.id) return fail(404, "not_found", "We couldn't find that payment.");
+      return json(200, statusBody(settle(payment)));
+    }
+    return null;
+  }
+
   return async (input, init = {}) => {
     const method = (init.method ?? "GET").toUpperCase();
     const [path, queryString = ""] = input.replace(/^\/api/, "").split("?");
@@ -711,6 +1154,9 @@ export function createMockFetch(store: MockStore, now: () => number = Date.now):
       const answer = admin(method, path, query, body);
       if (answer) return answer;
     }
+
+    const talent = employerRoutes(user, method, path, query, body);
+    if (talent) return talent;
 
     if (method === "POST" && path === "/auth/resend-verification") {
       // 3 per hour per user. The answer never says whether the email was already verified.
@@ -825,7 +1271,17 @@ export function createMemoryStore(): MockStore {
   let session: string | null = null;
   let profiles: Record<string, SeekerProfile> = {};
   let companies: Record<string, CompanyProfile> = {};
+  let payments: Record<string, MockPayment> = {};
+  let unlocks: Record<string, string[]> = {};
   return {
+    loadPayments: () => payments,
+    savePayments: (next) => {
+      payments = next;
+    },
+    loadUnlocks: () => unlocks,
+    saveUnlocks: (next) => {
+      unlocks = next;
+    },
     loadCompanies: () => companies,
     saveCompanies: (next) => {
       companies = next;
@@ -849,11 +1305,33 @@ const COOKIE = "lily_mock_session";
 const USERS_KEY = "lily_mock_users";
 const PROFILES_KEY = "lily_mock_profiles";
 const COMPANIES_KEY = "lily_mock_companies";
+const PAYMENTS_KEY = "lily_mock_payments";
+const UNLOCKS_KEY = "lily_mock_unlocks";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
   assertMockMode();
+  const read = <T,>(key: string, empty: T): T => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as T) : empty;
+    } catch {
+      return empty;
+    }
+  };
+  const write = (key: string, value: unknown) => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* Storage blocked: it only lasts for this page. */
+    }
+  };
   return {
+    // The pretend payment table and unlocks: they survive a reload, so a late success still unlocks.
+    loadPayments: () => read<Record<string, MockPayment>>(PAYMENTS_KEY, {}),
+    savePayments: (next) => write(PAYMENTS_KEY, next),
+    loadUnlocks: () => read<Record<string, string[]>>(UNLOCKS_KEY, {}),
+    saveUnlocks: (next) => write(UNLOCKS_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.
     loadCompanies() {
       try {
