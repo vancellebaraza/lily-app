@@ -10,13 +10,14 @@ async function login(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 }
 
-test("the home shows the welcome card, the profile, the CV and three Soon cards", async ({ page }) => {
+test("the home shows the welcome card, the profile, the CV, real Jobs and Applications cards, and one Soon card", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("region", { name: "Your profile" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your CV" })).toBeVisible();
-  for (const title of ["Jobs for you", "Applications", "Short courses"]) {
-    await expect(page.getByRole("region", { name: title }).getByText("Soon", { exact: true })).toBeVisible();
+  for (const title of ["Jobs for you", "Applications"]) {
+    await expect(page.getByRole("region", { name: title }).getByText("Soon", { exact: true })).toHaveCount(0);
   }
+  await expect(page.getByRole("region", { name: "Short courses" }).getByText("Soon", { exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

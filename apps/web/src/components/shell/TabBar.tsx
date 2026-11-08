@@ -28,7 +28,7 @@ export function TabBar({ role }: { role: Role }) {
               <Link
                 href={item.href!}
                 aria-current={active ? "page" : undefined}
-                className={`press flex h-full min-h-touch flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium ${
+                className={`press flex h-full min-h-touch min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 ${items.length > 4 ? "text-[0.75rem]" : "text-[0.8125rem]"} font-medium ${
                   active ? "text-accent" : "text-ink-soft"
                 }`}
               >

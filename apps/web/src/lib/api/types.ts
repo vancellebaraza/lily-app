@@ -365,3 +365,31 @@ export type AiJobDraft = {
   placeholders: ("title" | "description" | "location")[];
   usage: AiUsage;
 };
+
+/* ---------- Seeker: browse jobs and apply (contract: Public job board, POST /jobs/{id}/apply, GET /seekers/me/applications) ---------- */
+
+/** A job as the public board shows it: no status, no applicant count, no employer contact. */
+export type PublicJob = {
+  id: string;
+  title: string;
+  location: string;
+  salary_max: number | null;
+  min_experience_years: number;
+  skills: JobSkill[];
+  created_at: string;
+  /** From the employer's profile. Empty when they have not filled it in. */
+  company_name: string;
+};
+/** `GET /jobs/{id}`: the same plus the description. */
+export type PublicJobDetail = PublicJob & { description: string };
+export type PublicJobPage = { items: PublicJob[]; next_cursor: string | null };
+
+/** The filters `GET /jobs` allows. All optional and combined with AND. */
+export type JobBrowseParams = { q?: string; location?: string; skill?: string };
+export const JOB_BROWSE_LIMITS = { q: 100, location: 100, skill: 80, pageSize: 20 } as const;
+
+export type ApplicationStatus = "submitted" | "reviewed" | "rejected";
+export type Application = { id: string; job_id: string; status: ApplicationStatus; created_at: string };
+/** A row of `GET /seekers/me/applications`. A job closed since then still shows, with `job_status: "closed"`. */
+export type MyApplication = Application & { job_title: string; company_name: string; job_status: JobStatus };
+export type MyApplicationPage = { items: MyApplication[]; next_cursor: string | null };

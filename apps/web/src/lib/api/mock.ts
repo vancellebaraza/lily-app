@@ -1,4 +1,4 @@
-import { COMPANY_LIMITS, CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
+import { COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
   AiJobDraft,
   Approval,
@@ -21,6 +21,8 @@ import { SEARCH_LIMITS } from "./types";
 import { normalisePhone } from "../format";
 import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildJobDraft, buildReview, buildRewrite, findContact } from "./mockAi";
 import { checkDraftNotes, checkJob, normaliseJob } from "./mockJobs";
+import { matchesBrowse, newestFirst, SEED_BOARD_JOBS, toPublic } from "./mockBoard";
+import type { BoardJob, MockApplication } from "./mockBoard";
 import type { AiFeature } from "./mockAi";
 import type { FetchLike } from "./client";
 
@@ -61,6 +63,9 @@ export type MockStore = {
   /** The fake jobs table: employer id to that employer's jobs, oldest first. */
   loadJobs(): Record<string, Job[]>;
   saveJobs(jobs: Record<string, Job[]>): void;
+  /** The fake applications table, oldest first. Seekers and employers read the same one. */
+  loadApplications(): MockApplication[];
+  saveApplications(applications: MockApplication[]): void;
 };
 
 export type AiState = {
@@ -1196,6 +1201,114 @@ export function createMockFetch(
     return null;
   }
 
+  // ----- Seeker: the public job board, apply, my applications -----
+  const boardAsks: number[] = [];
+  const BOARD_LIMIT_PER_MINUTE = 60;
+  const applicationSerial = { n: 0 };
+
+  /** Every job on the pretend server with its employer: the ones employers wrote, then the made-up open ones. */
+  function everyJob(): BoardJob[] {
+    const people = users();
+    const real: BoardJob[] = Object.entries(store.loadJobs()).flatMap(([employerId, rows]) => {
+      const owner = people.find((person) => person.id === employerId);
+      // An employer who is not approved (any more) has no jobs on the board.
+      if (!owner || owner.approval_status !== "approved") return [];
+      return rows.map((job) => ({ job, employer_id: employerId, company_name: companyOf(employerId).company_name, seeded: false }));
+    });
+    return [...real, ...SEED_BOARD_JOBS];
+  }
+  const openJobs = () => everyJob().filter((entry) => entry.job.status === "open");
+
+  /** The contract's 60 a minute for the two public routes, across all callers. */
+  function boardBusy(): Response | null {
+    const time = now();
+    while (boardAsks.length > 0 && time - boardAsks[0] >= 60_000) boardAsks.shift();
+    if (boardAsks.length >= BOARD_LIMIT_PER_MINUTE) {
+      return tooMany("Too many requests. Please wait a moment and try again.", Math.max(1, Math.ceil((60_000 - (time - boardAsks[0])) / 1000)));
+    }
+    boardAsks.push(time);
+    return null;
+  }
+
+  /** GET /jobs and GET /jobs/{id}: public, so no login. */
+  function publicBoard(path: string, query: URLSearchParams): Response | null {
+    const match = path.match(/^\/jobs(?:\/([^/]+))?$/);
+    if (!match) return null;
+    const busy = boardBusy();
+    if (busy) return busy;
+    if (match[1]) {
+      const id = decodeURIComponent(match[1]);
+      const entry = openJobs().find((row) => row.job.id === id);
+      if (!entry) return fail(404, "not_found", "We couldn't find that job.");
+      return json(200, { ...toPublic(entry), description: entry.job.description });
+    }
+    const fields: Record<string, string> = {};
+    const q = (query.get("q") ?? "").trim();
+    if (q.length > JOB_BROWSE_LIMITS.q) fields.q = `Use ${JOB_BROWSE_LIMITS.q} characters or fewer.`;
+    const limit = Number(query.get("limit") ?? 20);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) fields.limit = "Use a number from 1 to 100.";
+    if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
+    const params = { q, location: (query.get("location") ?? "").trim(), skill: (query.get("skill") ?? "").trim() };
+    const rows = openJobs()
+      .filter((entry) => matchesBrowse(entry.job, params))
+      .map(toPublic)
+      .sort(newestFirst);
+    const skip = Number(query.get("cursor") ?? 0) || 0;
+    return json(200, { items: rows.slice(skip, skip + limit), next_cursor: skip + limit < rows.length ? String(skip + limit) : null });
+  }
+
+  /** POST /jobs/{id}/apply and GET /seekers/me/applications. Seekers only. */
+  function seekerRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams): Response | null {
+    const apply = path.match(/^\/jobs\/([^/]+)\/apply$/);
+    const mine = path === "/seekers/me/applications";
+    if (!apply && !mine) return null;
+    if (user.role !== "seeker") return fail(403, "forbidden", "Only job seekers can use this.");
+    const all = store.loadApplications();
+
+    if (apply && method === "POST") {
+      const id = decodeURIComponent(apply[1]);
+      // A draft, a closed job and an unknown one all look the same: 404.
+      const entry = openJobs().find((row) => row.job.id === id);
+      if (!entry) return fail(404, "not_found", "We couldn't find that job.");
+      if (all.some((row) => row.seeker_id === user.id && row.job_id === id)) return fail(409, "conflict", "You have already applied for this job.");
+      const created_at = new Date(now()).toISOString();
+      const row: MockApplication = {
+        id: `00000000-0000-4000-9a00-${String(now() % 1_000_000_000).padStart(9, "0")}${String(applicationSerial.n++ % 1000).padStart(3, "0")}`,
+        seeker_id: user.id,
+        job_id: id,
+        status: "submitted",
+        created_at,
+      };
+      store.saveApplications([...all, row]);
+      // The employer's count goes up with it. (A made-up job has no employer to show it to.)
+      if (!entry.seeded) {
+        const jobs = store.loadJobs();
+        store.saveJobs({
+          ...jobs,
+          [entry.employer_id]: (jobs[entry.employer_id] ?? []).map((job) => (job.id === id ? { ...job, applicant_count: job.applicant_count + 1 } : job)),
+        });
+      }
+      return json(201, { id: row.id, job_id: row.job_id, status: row.status, created_at: row.created_at });
+    }
+
+    if (mine && method === "GET") {
+      const limit = Number(query.get("limit") ?? 20);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, "validation_error", "Some fields are invalid.", { limit: "Use a number from 1 to 100." });
+      const jobs = new Map(everyJob().map((entry) => [entry.job.id, entry]));
+      const rows = all
+        .filter((row) => row.seeker_id === user.id)
+        .sort(newestFirst)
+        .flatMap((row) => {
+          const entry = jobs.get(row.job_id);
+          if (!entry) return [];
+          return [{ id: row.id, job_id: row.job_id, status: row.status, created_at: row.created_at, job_title: entry.job.title, company_name: entry.company_name ?? "", job_status: entry.job.status }];
+        });
+      const skip = Number(query.get("cursor") ?? 0) || 0;
+      return json(200, { items: rows.slice(skip, skip + limit), next_cursor: skip + limit < rows.length ? String(skip + limit) : null });
+    }
+    return null;
+  }
+
   function employerRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
     const jobs = jobRoutes(user, method, path, query, body);
     if (jobs) return jobs;
@@ -1418,6 +1531,12 @@ export function createMockFetch(
     if (method === "POST" && path === "/auth/reset-request") return resetRequest(body);
     if (method === "POST" && path === "/auth/reset") return resetPassword(body);
 
+    // The public job board needs no login.
+    if (method === "GET") {
+      const board = publicBoard(path, query);
+      if (board) return board;
+    }
+
     const user = currentUser();
     if (!user) return fail(401, "unauthenticated", "Please log in to continue.");
 
@@ -1430,6 +1549,9 @@ export function createMockFetch(
       const answer = admin(method, path, query, body);
       if (answer) return answer;
     }
+
+    const applying = seekerRoutes(user, method, path, query);
+    if (applying) return applying;
 
     const talent = employerRoutes(user, method, path, query, body);
     if (talent) return talent;
@@ -1565,7 +1687,12 @@ export function createMemoryStore(): MockStore {
   let unlocks: Record<string, string[]> = {};
   let ai: AiState = EMPTY_AI;
   let jobs: Record<string, Job[]> = {};
+  let applications: MockApplication[] = [];
   return {
+    loadApplications: () => applications,
+    saveApplications: (next) => {
+      applications = next;
+    },
     loadJobs: () => jobs,
     saveJobs: (next) => {
       jobs = next;
@@ -1609,6 +1736,7 @@ const PAYMENTS_KEY = "lily_mock_payments";
 const UNLOCKS_KEY = "lily_mock_unlocks";
 const AI_KEY = "lily_mock_ai";
 const JOBS_KEY = "lily_mock_jobs";
+const APPLICATIONS_KEY = "lily_mock_applications";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
@@ -1637,6 +1765,8 @@ export function createBrowserStore(): MockStore {
     // The pretend jobs table survives a reload too.
     loadJobs: () => read<Record<string, Job[]>>(JOBS_KEY, {}),
     saveJobs: (next) => write(JOBS_KEY, next),
+    loadApplications: () => read<MockApplication[]>(APPLICATIONS_KEY, []),
+    saveApplications: (next) => write(APPLICATIONS_KEY, next),
     loadAi: () => ({ ...EMPTY_AI, ...read<Partial<AiState>>(AI_KEY, {}) }),
     saveAi: (next) => write(AI_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.

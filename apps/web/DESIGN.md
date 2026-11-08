@@ -576,3 +576,15 @@ Same room as the employer home: warm cards, blue accent, and the amber "needs yo
 - **Job picker (Find talent):** a normal select above the skills field with one line of help. Its failure and "no published jobs" states are plain text, not alerts, so the page keeps its one alert for the results.
 
 Where the animation skills changed things: emil-design-eng's frequency rule removed any entrance on the list and any motion when the draft fills in; press feedback on buttons is the existing `press` class (scale on `:active`); `rise-in` is only on the confirm step; the wait bar moves with transform only and reduced motion shows it still.
+
+## Seeker jobs and applications (slice 9)
+
+Same room as the employer jobs and Find talent: warm cards, blue accent, no new tokens.
+
+- **Jobs:** the Find talent layout. A filter card (sticky beside the list from 1024px, stacked above it on a phone) with three plain fields and one big "Search jobs" button, then a single column of cards: title (the link), company, one line of place, pay and date, up to six skill pills, and one secondary "View job" button (44px). "Applied" is a green pill with a tick and the word. No entrance animation on the list: people open it often (emil-design-eng's frequency rule), and a changing list should not move under their eyes.
+- **Detail:** one column, 48rem. The **Apply card comes first**, directly under the title, so the action is on the first screen at 360px; facts, description and skills follow. The confirm step replaces the button inside the card (no dialog, nothing traps focus or dims the page) with the existing 180ms `rise-in`, once, entering only; "Yes, apply" takes focus, Escape or Cancel returns it to Apply. On success the card swaps to a green "Applied" panel with the date: the swap is instant, no spring or celebration, because the feedback is the change itself. A refusal sits in a red-edged alert inside the card with the Apply button still there, except 404 where the whole card is replaced.
+- **Applications:** a column of cards with the status as a word in a pill (blue Sent, green Reviewed, grey Not selected: never colour alone), a plain sentence under it, and a grey note when the job has closed.
+- **Home cards:** the employer home "Your jobs" pattern: glossy tile and title, one big serif numeral, one line, one dark pill. Each card loads and fails on its own with a retry.
+- **Phone tab bar:** five places at 360px, so labels are 12px with 2px side padding; each is still 44px or more and nothing scrolls sideways.
+
+Where the animation skills changed things: the list has no entrance, nothing animates when "Applied" appears, and the only motion added is the existing `rise-in` on the confirm step and the existing `press` squeeze on the primary buttons.

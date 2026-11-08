@@ -7,9 +7,10 @@ import { firstNameOf } from "@/components/shell/initials";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { GlossTile, type TileTone } from "@/components/ui/GlossTile";
-import { BriefcaseIcon, CapIcon, ClipboardIcon, FileIcon, UserIcon } from "@/components/ui/icons";
+import { CapIcon, FileIcon, UserIcon } from "@/components/ui/icons";
 import { useSession } from "@/features/auth/session";
 import { formatSize } from "@/features/profile/cv";
+import { ApplicationsCard, JobsForYouCard } from "@/features/seekerjobs/HomeCards";
 import { useProfile } from "@/features/profile/useProfile";
 import type { SeekerProfile, User } from "@/lib/api/types";
 import { doneCount, missingItems, PROFILE_ITEMS } from "./missing";
@@ -273,7 +274,7 @@ function HomeSkeleton() {
   );
 }
 
-/** The seeker's home: welcome card with three numbers, the profile ring, the CV, and three cards that are coming. */
+/** The seeker's home: welcome card with three numbers, the profile ring, the CV, the jobs and applications cards, and one card that is coming. */
 export function SeekerHome() {
   const { user } = useSession();
   const profile = useProfile();
@@ -304,20 +305,8 @@ export function SeekerHome() {
         <ProfileCard profile={data} animate={intro} />
         <CvStatusCard profile={data} />
       </div>
-      <SoonCard
-        i={3}
-        tone="amber"
-        icon={<BriefcaseIcon width={22} height={22} strokeWidth={2} />}
-        title="Jobs for you"
-        text="Open jobs will show here once employers post them."
-      />
-      <SoonCard
-        i={4}
-        tone="green"
-        icon={<ClipboardIcon width={22} height={22} strokeWidth={2} />}
-        title="Applications"
-        text="The jobs you apply for will show here."
-      />
+      <JobsForYouCard />
+      <ApplicationsCard />
       <SoonCard
         i={5}
         tone="violet"

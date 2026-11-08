@@ -15,6 +15,11 @@ import type {
   JobDraftInput,
   JobInput,
   JobPage,
+  Application,
+  JobBrowseParams,
+  MyApplicationPage,
+  PublicJobDetail,
+  PublicJobPage,
   Decision,
   CvDownload,
   CvUploadRequest,
@@ -33,7 +38,7 @@ import type {
   SignupInput,
   StatusResponse,
 } from "./types";
-import { SEARCH_LIMITS } from "./types";
+import { JOB_BROWSE_LIMITS, SEARCH_LIMITS } from "./types";
 
 /** Anything shaped like the browser's fetch. Mock mode swaps in its own. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -272,6 +277,35 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     /** Every one of the employer's jobs (for the job picker), read in pages of 100. */
     async listAllJobs(): Promise<{ items: JobPage["items"]; capped: boolean }> {
       return readPages<JobPage["items"][number]>("/employers/me/jobs", {});
+    },
+    /**
+     * Seeker: the public board, newest first. Filters are optional and combined. The cursor is the API's
+     * own. `limit` is only for counting (the home card asks for 100).
+     */
+    browseJobs: (params: JobBrowseParams, cursor?: string | null, limit: number = JOB_BROWSE_LIMITS.pageSize) => {
+      const query = new URLSearchParams();
+      if (params.q) query.set("q", params.q);
+      if (params.location) query.set("location", params.location);
+      if (params.skill) query.set("skill", params.skill);
+      query.set("limit", String(limit));
+      if (cursor) query.set("cursor", cursor);
+      return request<PublicJobPage>("GET", `/jobs?${query}`);
+    },
+    /** A draft, closed or unknown job is 404. */
+    getPublicJob: (id: string) => request<PublicJobDetail>("GET", `/jobs/${encodeURIComponent(id)}`),
+    /** 201 a new application. 409 already applied. 404 the job is not open. */
+    applyToJob: (id: string) => request<Application>("POST", `/jobs/${encodeURIComponent(id)}/apply`),
+    listMyApplications: (cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "20" });
+      if (cursor) query.set("cursor", cursor);
+      return request<MyApplicationPage>("GET", `/seekers/me/applications?${query}`);
+    },
+    /** Every application (pages of 100), to know which jobs were applied for and to count them. */
+    listAllMyApplications: () => readPages<MyApplicationPage["items"][number]>("/seekers/me/applications", {}),
+    /** How many open jobs there are, from one page of 100. `capped` means there are more. */
+    async countOpenJobs(): Promise<Counted> {
+      const page = await request<PublicJobPage>("GET", "/jobs?limit=100");
+      return { count: page.items.length, capped: page.next_cursor !== null };
     },
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>

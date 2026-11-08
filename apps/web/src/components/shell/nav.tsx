@@ -30,8 +30,8 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     { id: "home", label: "Home", Icon: HomeIcon, href: "/seeker" },
     { id: "profile", label: "My profile", Icon: UserIcon, href: "/seeker/profile" },
     { id: "cv", label: "CV helper", Icon: FileIcon, href: "/seeker/cv-helper" },
-    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon },
-    { id: "applications", label: "Applications", Icon: ClipboardIcon },
+    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon, href: "/seeker/jobs" },
+    { id: "applications", label: "Applications", Icon: ClipboardIcon, href: "/seeker/applications" },
     { id: "courses", label: "Courses", Icon: CapIcon },
   ],
   employer: [

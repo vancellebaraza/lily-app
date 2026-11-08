@@ -20,6 +20,11 @@ vi.mock("next/image", () => ({
 }));
 vi.mock("@/features/auth/session", () => ({ useSession: () => ({ user: session.user }) }));
 vi.mock("@/features/profile/useProfile", () => ({ useProfile: () => query.current }));
+// The two job cards load their own data and are tested in seekerjobs.test.tsx.
+vi.mock("@/features/seekerjobs/HomeCards", () => ({
+  JobsForYouCard: () => <section aria-label="Jobs for you" />,
+  ApplicationsCard: () => <section aria-label="Applications" />,
+}));
 
 import { SeekerHome } from "./SeekerHome";
 
@@ -153,19 +158,16 @@ describe("home cards", () => {
     expect(within(card).getByRole("link", { name: "Add your CV" })).toBeInTheDocument();
   });
 
-  it("three coming-soon cards with plain text, a Soon chip, no links or buttons", () => {
+  it("only Short courses is still a coming-soon card; Jobs for you and Applications are real and have no Soon chip", () => {
     show(blank);
-    for (const [title, text] of [
-      ["Jobs for you", "Open jobs will show here once employers post them."],
-      ["Applications", "The jobs you apply for will show here."],
-      ["Short courses", "Short courses are coming soon."],
-    ]) {
-      const card = screen.getByRole("region", { name: title });
-      expect(within(card).getByText(text)).toBeInTheDocument();
-      expect(within(card).getByText("Soon")).toBeInTheDocument();
-      expect(within(card).queryByRole("link")).not.toBeInTheDocument();
-      expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    const courses = screen.getByRole("region", { name: "Short courses" });
+    expect(within(courses).getByText("Short courses are coming soon.")).toBeInTheDocument();
+    expect(within(courses).getByText("Soon")).toBeInTheDocument();
+    expect(within(courses).queryByRole("link")).not.toBeInTheDocument();
+    for (const title of ["Jobs for you", "Applications"]) {
+      expect(within(screen.getByRole("region", { name: title })).queryByText("Soon")).not.toBeInTheDocument();
     }
+    expect(screen.getAllByText("Soon")).toHaveLength(1);
   });
 });
 

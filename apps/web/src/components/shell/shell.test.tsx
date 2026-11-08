@@ -25,11 +25,11 @@ beforeEach(() => {
 });
 
 describe("nav config", () => {
-  it("gives each role the destinations from the brief, and only Home plus the profile are real for a seeker", () => {
+  it("gives each role the destinations from the brief, and Home, profile, CV helper, Jobs and Applications are real for a seeker", () => {
     expect(NAV.seeker.map((i) => i.label)).toEqual(["Home", "My profile", "CV helper", "Jobs", "Applications", "Courses"]);
     expect(NAV.employer.map((i) => i.label)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
-    expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper"]);
+    expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper", "/seeker/jobs", "/seeker/applications"]);
     expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/jobs", "/employer/talent"]);
     expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals"]);
   });
@@ -48,6 +48,9 @@ describe("nav config", () => {
   it("takes the page title from the active item", () => {
     expect(titleFor("seeker", "/seeker")).toBe("Home");
     expect(titleFor("seeker", "/seeker/profile")).toBe("My profile");
+    expect(titleFor("seeker", "/seeker/jobs")).toBe("Jobs");
+    expect(titleFor("seeker", "/seeker/jobs/abc")).toBe("Jobs");
+    expect(titleFor("seeker", "/seeker/applications")).toBe("Applications");
     expect(titleFor("admin", "/admin")).toBe("Home");
     expect(titleFor("admin", "/admin/approvals")).toBe("Approvals");
     expect(titleFor("employer", "/pending-approval")).toBe("Home");
@@ -83,8 +86,10 @@ describe("Sidebar", () => {
     render(<Sidebar {...base} />);
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/seeker");
     expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("link", { name: /Jobs|Applications|Courses/ })).not.toBeInTheDocument();
-    for (const label of ["Jobs", "Applications", "Courses"]) {
+    expect(screen.getByRole("link", { name: "Jobs" })).toHaveAttribute("href", "/seeker/jobs");
+    expect(screen.getByRole("link", { name: "Applications" })).toHaveAttribute("href", "/seeker/applications");
+    expect(screen.queryByRole("link", { name: /Courses/ })).not.toBeInTheDocument();
+    for (const label of ["Courses"]) {
       expect(screen.getByText(label).closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
     }
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
@@ -143,14 +148,14 @@ describe("Sidebar", () => {
     expect(screen.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute("data-collapsed", "true");
     // Every item keeps its name in the rail, and has a tooltip.
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
-    expect(screen.getByText("Jobs · Soon")).toBeInTheDocument();
+    expect(screen.getByText("Courses · Soon")).toBeInTheDocument();
   });
 });
 
 describe("TabBar", () => {
   it("lists only the real places of a seeker, an employer and an admin", () => {
     const { container, rerender } = render(<TabBar role="seeker" />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile", "CV helper"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile", "CV helper", "Jobs", "Applications"]);
     rerender(<TabBar role="employer" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     rerender(<TabBar role="admin" />);

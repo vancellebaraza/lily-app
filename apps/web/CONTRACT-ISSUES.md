@@ -153,3 +153,17 @@ The six `/employers/me/jobs` routes and `POST /ai/jobs/draft` are **built** in t
 10. **Typed `skills` replace the job's skills (and their years become 0).** The mock does the same, and the reasons then name the typed skills. The score maths for skills with required years follows the contract's table; it was only checked against the mock.
 11. **One demo switch for both roles.** It is a mock-only store setting shared with the seeker's CV helper. The employer draft has no consent step, so the "403 consent" choice is not meaningful there.
 12. **Draft allowance is 20 a month (default).** The mock uses it; the real number comes from the environment, and the app only shows what `usage` says.
+
+## Slice 9: seeker jobs and applications, checked against `docs/api-contract.md`
+
+Nothing was called against the real backend. What did not fit, and what was assumed:
+
+1. **No "already applied" on the job (open).** `GET /jobs/{id}` and `GET /jobs` say nothing about the caller, so the app reads all of the seeker's applications (pages of 100, at most 1,000) to know which jobs show "Applied", and a 409 on apply settles the rest. An `applied: true` (or `application_id`) on the job for a signed-in seeker would remove that call.
+2. **A closed job has no page (open).** `GET /jobs/{id}` is 404 for closed jobs, so a seeker who applied cannot open the job again once it closes; the applications list only has its title, company and `job_status`. The app shows those and does not link it. If the closed job should stay readable for people who applied, say so.
+3. **No profile-readiness rule on apply (question).** The contract lists only 404 and 409 for apply. The brief mentioned a "profile too thin" refusal "if the contract says so": it does not, so none is built. If the backend later refuses thin profiles, it needs a code and a message; the app shows a 403 or 422 message as sent.
+4. **What the employer sees (assumed).** The confirm step says the employer sees the headline, place, skills and years of experience and not the contact details, taken from the `applicant` shape. Say if a CV link or the profile summary is also shared.
+5. **No total for the home counts (open).** Open jobs are counted from one page of 100 ("100+" past it); applications from up to 1,000 rows. A `total` on both lists would make these one cheap call.
+6. **Apply has no stated rate limit.** Only the public board's 60 a minute is written. The app handles any 429 (reading `Retry-After`) the same way.
+7. **`q` is full-text on the title only (as written).** A word in the description does not match; the form is labelled "Job title" for that reason. The mock approximates word stems.
+8. **`skill` is a single whole name.** There is no list of skill names to pick from, so the field is free text with the hint "One skill, spelled in full".
+9. **Status `reviewed` and `rejected` wording (assumed).** Shown as "Reviewed" ("the employer has looked at your application") and "Not selected". Nothing in the contract says what moves an application to `reviewed`.
