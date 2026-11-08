@@ -31,8 +31,9 @@ def next_month_start(now: datetime | None = None) -> datetime:
 
 @dataclass(frozen=True)
 class Consent:
-    at: datetime
-    version: str
+    at: datetime | None  # None after a withdrawal
+    version: str | None
+    withdrawn_at: datetime | None = None
 
 
 class AiRepository:
@@ -49,15 +50,15 @@ class AiRepository:
         row = (
             await self.db.execute(
                 text(
-                    "SELECT ai_consent_at, ai_consent_version FROM seeker_profiles "
-                    "WHERE user_id = :u"
+                    "SELECT ai_consent_at, ai_consent_version, ai_consent_withdrawn_at "
+                    "FROM seeker_profiles WHERE user_id = :u"
                 ),
                 {"u": actor.user_id},
             )
         ).first()
-        if row is None or row[0] is None:
+        if row is None or (row[0] is None and row[2] is None):
             return None
-        return Consent(row[0], row[1])
+        return Consent(row[0], row[1], row[2])
 
     async def set_consent(self, actor: Principal, version: str) -> Consent:
         """Record agreement to `version`. Agreeing again to it keeps the first time."""
@@ -67,7 +68,7 @@ class AiRepository:
                 text(
                     "UPDATE seeker_profiles SET "
                     "ai_consent_at = CASE WHEN ai_consent_version = :v THEN ai_consent_at "
-                    "ELSE now() END, ai_consent_version = :v "
+                    "ELSE now() END, ai_consent_version = :v, ai_consent_withdrawn_at = NULL "
                     "WHERE user_id = :u RETURNING ai_consent_at, ai_consent_version"
                 ),
                 {"u": actor.user_id, "v": version},
@@ -76,6 +77,26 @@ class AiRepository:
         if row is None:  # signup creates the profile; an account without one cannot consent
             raise forbidden()
         return Consent(row[0], row[1])
+
+    async def withdraw_consent(self, actor: Principal) -> int:
+        """Forget the agreement, record when, and delete every employer summary of this seeker.
+        Returns how many cached summaries were deleted. The caller commits."""
+        self._require_seeker(actor)
+        row = (
+            await self.db.execute(
+                text(
+                    "UPDATE seeker_profiles SET ai_consent_at = NULL, ai_consent_version = NULL, "
+                    "ai_consent_withdrawn_at = now() WHERE user_id = :u RETURNING user_id"
+                ),
+                {"u": actor.user_id},
+            )
+        ).first()
+        if row is None:
+            raise forbidden()
+        deleted = await self.db.execute(
+            text("DELETE FROM ai_summary_cache WHERE seeker_id = :u"), {"u": actor.user_id}
+        )
+        return int(getattr(deleted, "rowcount", 0) or 0)
 
     async def spend_this_month(self) -> Decimal:
         """Estimated US dollars spent by everyone this month."""
@@ -181,9 +202,10 @@ class AiRepository:
     ) -> None:
         if not actor.is_approved_employer:
             raise forbidden()
-        statement = text(
+        statement = text(  # FOR SHARE: a withdrawal waits for this write, then deletes it
             "INSERT INTO ai_summary_cache (employer_id, seeker_id, job_id, input_hash, "
-            "prompt_version, summary) VALUES (:e, :s, :j, :h, :p, :d) "
+            "prompt_version, summary) SELECT :e, :s, :j, :h, :p, :d FROM seeker_profiles "
+            "WHERE user_id = :s AND ai_consent_version IS NOT NULL FOR SHARE "
             "ON CONFLICT (employer_id, seeker_id, job_id) DO UPDATE SET input_hash = :h, "
             "prompt_version = :p, summary = :d, created_at = now()"
         ).bindparams(bindparam("d", type_=JSONB))

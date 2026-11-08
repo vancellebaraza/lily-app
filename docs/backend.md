@@ -270,6 +270,19 @@ prompt file, token cap, which `AI_LIMIT_*` setting and the noun used in the 429 
   the model.
 - `python -m scripts.ai_smoke` now covers all five model-backed features.
 
+### Where AI data is stored (and what is not)
+| Place | What it holds | Text? |
+|---|---|---|
+| `ai_usage` (Postgres) | one row per request: user, role, feature, model, token counts, cost, prompt version, ok/failed, attempts, error code, time | no |
+| `ai_summary_cache` (Postgres) | the last AI summary of a candidate for one employer and job (the model's output) and a hash of the input | **yes, output only**: deleted when the seeker withdraws consent |
+| `seeker_profiles.ai_consent_*` | when and to which wording version the seeker agreed, and when they withdrew | no |
+| Redis `ai:inflight:<user>` | a lock while a request runs (a few minutes at most) | no |
+| Application logs | event names, error types and the kind of rejection (for example "it contained facts not in the input", without the facts); never CV text, prompts or model output | no |
+| The uploaded CV file in storage | the seeker's own file, as before; the AI features only read it | not AI data |
+CV text read for a review, rewrite or create, the prompts and the model answers for CV features, job
+drafts and admin summaries exist only in memory during the request and are returned to the caller.
+Nothing is kept by the AI provider layer (the mock keeps requests in memory in tests only).
+
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.
 

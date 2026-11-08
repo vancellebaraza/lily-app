@@ -38,6 +38,13 @@ async def post_consent(data: ConsentIn, me: Me, db: DB) -> ConsentOut:
     return await AiCvService(db).agree(me)
 
 
+@router.post("/consent/withdraw", response_model=ConsentOut)
+async def withdraw_consent(me: Me, db: DB) -> ConsentOut:
+    """Withdraw agreement: AI routes are refused again, employers get no AI summary of this
+    profile, and the stored summaries about it are deleted."""
+    return await AiCvService(db).withdraw(me)
+
+
 @router.post("/cv/review", response_model=ReviewOut)
 async def cv_review(me: Me, db: DB) -> ReviewOut:
     return await AiCvService(db).review(me)

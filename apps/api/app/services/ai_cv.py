@@ -95,6 +95,7 @@ class AiCvService:
             consented=version in CV_CONSENT_VERSIONS,
             summaries_consented=version in SUMMARY_CONSENT_VERSIONS,
             consented_at=consent.at if consent else None,
+            withdrawn_at=consent.withdrawn_at if consent else None,
             version=version,
             current_version=AI_CONSENT_VERSION,
             text=AI_CONSENT_TEXT,
@@ -103,6 +104,11 @@ class AiCvService:
 
     async def agree(self, actor: Principal) -> ConsentOut:
         await self.repo.set_consent(actor, AI_CONSENT_VERSION)
+        await self.db.commit()
+        return await self.consent_state(actor)
+
+    async def withdraw(self, actor: Principal) -> ConsentOut:
+        await self.repo.withdraw_consent(actor)
         await self.db.commit()
         return await self.consent_state(actor)
 

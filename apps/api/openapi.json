@@ -907,12 +907,25 @@
               }
             ],
             "title": "Version"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
           }
         },
         "required": [
           "consented",
           "summaries_consented",
           "consented_at",
+          "withdrawn_at",
           "version",
           "current_version",
           "text",
@@ -3373,6 +3386,32 @@
           }
         },
         "summary": "Post Consent",
+        "tags": [
+          "ai"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "seeker"
+        ]
+      }
+    },
+    "/api/ai/consent/withdraw": {
+      "post": {
+        "description": "Withdraw agreement: AI routes are refused again, employers get no AI summary of this\nprofile, and the stored summaries about it are deleted.",
+        "operationId": "withdraw_consent_api_ai_consent_withdraw_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw Consent",
         "tags": [
           "ai"
         ],

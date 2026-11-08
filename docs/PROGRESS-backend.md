@@ -413,8 +413,17 @@ about 10,000.
   a cached summary is served free and does not count against the limit; the switch also blocks cached
   views; the kill switch is checked before the "candidate has not agreed" answer; the job id goes in
   the body of the summary route, not the path; admin flags are mostly rule-based because the model
-  cannot be given the email or website; there is still no way for a seeker to withdraw consent.
+  cannot be given the email or website. (Withdrawing consent was added afterwards: see below.)
 - Not done, on purpose: nothing beyond the three routes. Still untried against the real API.
+
+## Seeker can withdraw AI consent: done
+- `POST /api/ai/consent/withdraw` (chosen over DELETE: it is an action with a visible result, and
+  the consent route already has POST). Clears the agreement, records `withdrawn_at`
+  (migration `0009_ai_consent_withdrawal`), deletes the cached employer summaries about the seeker.
+  `GET /api/ai/consent` shows `withdrawn_at`; agreeing again clears it.
+- A cache write racing with a withdrawal is refused by the database (the insert only happens if the
+  seeker still has a consent version, and holds a share lock on the profile row until commit).
+- Where AI data is kept: see "Where AI data is stored" in backend.md.
 
 ## Not yet verified
 

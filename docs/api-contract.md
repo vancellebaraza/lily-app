@@ -286,6 +286,7 @@ against the seeker's allowance. Limits and the budget run on the UTC calendar mo
 
 ```
 {"consented": bool, "summaries_consented": bool, "consented_at": null | "ISO time",
+ "withdrawn_at": null | "ISO time",
  "version": null | "2026-11-v2", "current_version": "2026-11-v2",
  "text": "the wording to show next to the button", "available": bool}
 ```
@@ -300,7 +301,22 @@ should show `text` and call `POST` when `summaries_consented` is false. `availab
 helper is switched off or the monthly budget is used up, so the page can hide the buttons. `POST`
 takes `{"agree": true}` (anything else is **422**), stores the time and version on the seeker's
 profile and returns the same shape. Agreeing again to the same version keeps the first time. It works
-even while the helper is off. There is no route to withdraw consent yet.
+even while the helper is off.
+
+### POST /api/ai/consent/withdraw: built
+Role `seeker`. No body; needs `X-CSRF-Token`. Works at any time, also while the helper is off, also
+if the seeker never agreed, and repeating it is harmless. Returns **200** with the same shape as
+`GET /api/ai/consent`. In one step it:
+- clears the agreement (`consented: false`, `summaries_consented: false`, `consented_at: null`,
+  `version: null`) and records the time in `withdrawn_at`. Every seeker AI route is **403**
+  `ai_consent_required` again until the seeker agrees anew;
+- makes `ai_summary_available` **false** for this seeker's profile straight away
+  (`unavailable_reason: "candidate_has_not_agreed"`; employers still get the rule-based `why`, and
+  nothing is sent to the AI);
+- **deletes** every stored AI summary about this seeker, for all employers.
+Agreeing again (`POST /api/ai/consent`) clears `withdrawn_at` and records a new time. A summary that
+is still being written when the seeker withdraws is not stored. Usage rows in `ai_usage` hold no
+text and are kept.
 
 ### POST /api/ai/cv/review: built
 No body. Reads the CV the seeker uploaded (PDF or .docx, up to 10 pages / 30,000 characters;

@@ -94,6 +94,7 @@ class SeekerProfile(Base):
     cv_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     ai_consent_at: Mapped[datetime | None]
     ai_consent_version: Mapped[str | None]
+    ai_consent_withdrawn_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

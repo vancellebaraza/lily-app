@@ -360,7 +360,8 @@ class AiRunner:
         if result is None and failure is None:
             error_code = "bad_output"
             failure = AppError(502, "ai_bad_output", MSG_BAD_OUTPUT)
-            log.warning("ai output rejected", extra={"ctx": {"reason": problem[:80]}})
+            # the part before ":" only: the details can quote the model's output
+            log.warning("ai output rejected", extra={"ctx": {"reason": problem.split(":")[0][:80]}})
         await self.repo.record(
             actor,
             feature=request.feature,

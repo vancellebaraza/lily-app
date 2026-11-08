@@ -63,6 +63,8 @@ class ConsentOut(BaseModel):
     # also agreed to the wording that lets employers see AI summaries of the profile
     summaries_consented: bool
     consented_at: datetime | None
+    # when the seeker withdrew; null if they never did or have agreed again since
+    withdrawn_at: datetime | None
     version: str | None
     current_version: str
     text: str
