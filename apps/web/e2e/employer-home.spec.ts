@@ -44,16 +44,16 @@ async function expectNoAxeViolations(page: Page) {
   expect(result.violations).toEqual([]);
 }
 
-test("the demo employer lands on the new home with the welcome card, two cards, a real Find talent card and two Soon cards", async ({ page }) => {
+test("the demo employer lands on the new home with the welcome card, two cards, a real Your jobs card, a real Find talent card and one Soon card", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome,");
   await expect(page.getByRole("link", { name: "Set up your company" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your company" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Next step" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Find talent" }).getByRole("link", { name: "Search candidates" })).toBeVisible();
-  for (const title of ["Your jobs", "Unlocked contacts"]) {
-    await expect(page.getByRole("region", { name: title }).getByText("Soon", { exact: true })).toBeVisible();
-  }
+  await expect(page.getByRole("region", { name: "Unlocked contacts" }).getByText("Soon", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your jobs" }).getByRole("link", { name: "Post your first job" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your jobs" }).getByText("Soon", { exact: true })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -224,6 +224,8 @@ export type SearchPage = { items: SearchResult[]; next_cursor: string | null };
 
 /** What we can send to GET /search/candidates. Every part is optional. */
 export type SearchParams = {
+  /** One of the employer's own published jobs. The API then matches against it (skills, years, place, pay). */
+  job_id?: string;
   skills?: string[];
   location?: string;
   availability?: Availability;
@@ -309,3 +311,57 @@ export const AI_PLACEHOLDER = "[add detail]";
 
 export type CreateCvInput = { name: string; history: string; education?: string; skills: string[] };
 export const CREATE_CV_LIMITS = { name: 100, history: 6000, education: 3000, skills: 40, skill: 80 } as const;
+
+/* ---------- Employer jobs and the AI job draft (contract: Employer jobs, POST /ai/jobs/draft) ---------- */
+
+/** The API says `open`; the screens say "Published". */
+export type JobStatus = "draft" | "open" | "closed";
+
+export type JobSkill = { name: string; min_years: number };
+
+/** What the create and replace calls take. Unknown fields (`status`, `employer_id`) are refused. */
+export type JobInput = {
+  title: string;
+  description?: string;
+  location?: string;
+  min_experience_years?: number;
+  /** Whole KES from 0 to 10,000,000, or null. */
+  salary_max?: number | null;
+  skills?: JobSkill[];
+};
+
+export type Job = {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  min_experience_years: number;
+  salary_max: number | null;
+  status: JobStatus;
+  skills: JobSkill[];
+  applicant_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A row of the list: no description, skills or updated_at. */
+export type JobSummary = Omit<Job, "description" | "skills" | "updated_at">;
+export type JobPage = { items: JobSummary[]; next_cursor: string | null };
+
+export const JOB_LIMITS = { title: 200, description: 5000, location: 100, years: 60, salary: 10_000_000, skills: 20, skillName: 80 } as const;
+
+/** The notes the employer types for the AI. Unknown fields are refused. */
+export type JobDraftInput = { role: string; location?: string; duties: string; must_haves?: string; pay?: string };
+export const JOB_DRAFT_LIMITS = { role: 200, location: 100, duties: 2500, must_haves: 1500, pay: 200 } as const;
+
+/** The AI's draft: the job fields, plus which of title, description and location still need filling in. Not saved. */
+export type AiJobDraft = {
+  title: string;
+  description: string;
+  location: string;
+  min_experience_years: number;
+  salary_max: number | null;
+  skills: JobSkill[];
+  placeholders: ("title" | "description" | "location")[];
+  usage: AiUsage;
+};

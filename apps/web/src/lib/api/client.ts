@@ -10,6 +10,11 @@ import type {
   Candidate,
   CandidateContact,
   Counted,
+  AiJobDraft,
+  Job,
+  JobDraftInput,
+  JobInput,
+  JobPage,
   Decision,
   CvDownload,
   CvUploadRequest,
@@ -210,6 +215,7 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
      */
     searchCandidates: (params: SearchParams, cursor?: string | null) => {
       const query = new URLSearchParams();
+      if (params.job_id) query.set("job_id", params.job_id);
       for (const skill of params.skills ?? []) query.append("skills", skill);
       if (params.location) query.set("location", params.location);
       if (params.availability) query.set("availability", params.availability);
@@ -246,6 +252,27 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     reviewCv: () => request<CvReview>("POST", "/ai/cv/review"),
     rewriteCv: () => request<AiCv>("POST", "/ai/cv/rewrite"),
     createCv: (input: CreateCvInput) => request<AiCv>("POST", "/ai/cv/create", input),
+    /** Employer jobs: approved employers only. Newest first. `capped` is true when there were more than we read. */
+    listJobs: (cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "20" });
+      if (cursor) query.set("cursor", cursor);
+      return request<JobPage>("GET", `/employers/me/jobs?${query}`);
+    },
+    getJob: (id: string) => request<Job>("GET", `/employers/me/jobs/${encodeURIComponent(id)}`),
+    /** 201: a new job, always a draft. */
+    createJob: (input: JobInput) => request<Job>("POST", "/employers/me/jobs", input),
+    /** Replaces the whole job, skills included. A closed job is 409. */
+    updateJob: (id: string, input: JobInput) => request<Job>("PUT", `/employers/me/jobs/${encodeURIComponent(id)}`, input),
+    /** Draft to open. 422 with `fields` when title or description is missing; 409 from any other state. */
+    publishJob: (id: string) => request<Job>("POST", `/employers/me/jobs/${encodeURIComponent(id)}/publish`),
+    /** Open to closed. 409 from any other state. */
+    closeJob: (id: string) => request<Job>("POST", `/employers/me/jobs/${encodeURIComponent(id)}/close`),
+    /** Takes seconds. Nothing is saved: the employer reviews the draft and saves it as a job. */
+    draftJob: (input: JobDraftInput) => request<AiJobDraft>("POST", "/ai/jobs/draft", input),
+    /** Every one of the employer's jobs (for the job picker), read in pages of 100. */
+    async listAllJobs(): Promise<{ items: JobPage["items"]; capped: boolean }> {
+      return readPages<JobPage["items"][number]>("/employers/me/jobs", {});
+    },
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

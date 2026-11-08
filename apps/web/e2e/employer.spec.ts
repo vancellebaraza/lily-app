@@ -49,7 +49,7 @@ test.describe("company profile (desktop)", () => {
   test("the demo employer fills the company profile, the progress updates, and a reload keeps it", async ({ page }) => {
     await login(page, "employer@lily.test", /\/employer$/);
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link")).toHaveText(["Home", "Company profile", "Find talent"]);
+    await expect(nav.getByRole("link")).toHaveText(["Home", "Company profile", "Jobs", "Find talent"]);
     await nav.getByRole("link", { name: "Company profile" }).click();
     await expect(page).toHaveURL(/\/employer\/company$/);
     await expect(page.getByRole("heading", { level: 1, name: "Company profile" })).toBeVisible();
@@ -112,7 +112,7 @@ test.describe("company profile (phone)", () => {
   test("a newly signed-up employer sees the pending page and can open and save the company profile", async ({ page }) => {
     await signupEmployer(page);
     const tabs = page.getByRole("navigation", { name: "Main" });
-    await expect(tabs.getByRole("link")).toHaveText(["Home", "Company profile", "Find talent"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Home", "Company profile", "Jobs", "Find talent"]);
     await tabs.getByRole("link", { name: "Company profile" }).click();
     await expect(page).toHaveURL(/\/employer\/company$/);
     await expect(page.getByLabel("Company name")).toHaveValue("");

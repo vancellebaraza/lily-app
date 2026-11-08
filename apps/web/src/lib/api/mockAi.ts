@@ -1,5 +1,5 @@
 import { AI_PLACEHOLDER } from "./types";
-import type { AiCv, CreateCvInput, CvSuggestion, SeekerProfile } from "./types";
+import type { AiCv, AiJobDraft, CreateCvInput, CvSuggestion, JobDraftInput, SeekerProfile } from "./types";
 
 /**
  * Pretend AI output for the mock backend. Nothing here calls a model: it builds believable text from
@@ -14,7 +14,7 @@ export const AI_TEXT =
   "it is not saved and not shared with employers by this step. From this version, your profile may also be used to write " +
   "short summaries that employers see. You can stop using the helper at any time.";
 
-export const AI_LIMITS = { review: 10, rewrite: 5, create: 5 } as const;
+export const AI_LIMITS = { review: 10, rewrite: 5, create: 5, jobdraft: 20 } as const;
 export type AiFeature = keyof typeof AI_LIMITS;
 
 const PHONE = /(?:\+?\d[\s().-]?){9,}/;
@@ -173,5 +173,51 @@ export function buildCreate(input: CreateCvInput, email: string, phone: string):
     experience,
     education,
     skills,
+  };
+}
+
+/** The biggest figure of pay written as "KES 40,000 to 60,000" or "40k". Null when the notes have no pay. */
+function payFigure(pay: string): number | null {
+  const figures = [...pay.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k)?/gi)]
+    .map((m) => Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (figures.length === 0) return null;
+  return Math.min(10_000_000, Math.round(Math.max(...figures)));
+}
+
+/**
+ * The "draft with AI" result for the mock. It uses only what the notes say: no pay, benefits or
+ * requirements are added, `salary_max` is a figure from the pay note or null, and "[add detail]" stands
+ * wherever the notes give nothing (the place, the working hours).
+ */
+export function buildJobDraft(input: JobDraftInput): Omit<AiJobDraft, "usage"> {
+  const role = input.role.trim().replace(/\s+/g, " ");
+  const duties = pieces(input.duties).slice(0, 15).map(tidy);
+  const musts = (input.must_haves ?? "")
+    .split(/[,;\n]/)
+    .map((part) => part.replace(/^[-•*\s]+/, "").trim())
+    .filter(Boolean);
+  const years = /(\d+(?:\.\d)?)\s*\+?\s*years?/i.exec(input.must_haves ?? "");
+  const skills = musts
+    .filter((m) => !/year/i.test(m) && !/\d/.test(m) && m.split(/\s+/).length <= 4 && m.length <= 80)
+    .slice(0, 20)
+    .map((m) => ({ name: m.toLowerCase(), min_years: 0 }));
+  const hoursKnown = /\b(hours?|shifts?|full[- ]time|part[- ]time|weekends?|monday|days?)\b/i.test(`${input.duties} ${input.must_haves ?? ""}`);
+  const lines = [`We are looking for a ${role.charAt(0).toLowerCase()}${role.slice(1)}.`, "", "What you will do:", ...duties.map((d) => `- ${d}`)];
+  if (musts.length > 0) lines.push("", "What we are looking for:", ...musts.map((m) => `- ${tidy(m)}`));
+  if (!hoursKnown) lines.push("", `Working hours: ${AI_PLACEHOLDER}`);
+  const location = (input.location ?? "").trim();
+  const description = lines.join("\n");
+  const placeholders: AiJobDraft["placeholders"] = [];
+  if (!location) placeholders.push("location");
+  if (description.includes(AI_PLACEHOLDER)) placeholders.push("description");
+  return {
+    title: role.charAt(0).toUpperCase() + role.slice(1),
+    description,
+    location: location || AI_PLACEHOLDER,
+    min_experience_years: years ? Number(years[1]) : 0,
+    salary_max: input.pay ? payFigure(input.pay) : null,
+    skills,
+    placeholders,
   };
 }

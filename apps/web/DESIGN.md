@@ -563,3 +563,16 @@ The seeker's room again: warm cards, blue accent. A new token pair `--color-atte
 **Print:** `@media print` hides `aside`, `header`, `nav`, the toasts and everything marked `.ai-screen`, and shows only `.ai-printable`: black on white, name as the title, section rules, no page break inside a job.
 
 **Demo controls** are a dashed, collapsed `details` at the bottom of the helper page, rendered only in mock mode.
+
+## Employer jobs and the AI job draft (slice 8)
+
+Same room as the employer home: warm cards, blue accent, and the amber "needs your detail" pair from the CV helper reused for every `[add detail]`. No new tokens.
+
+- **List:** one column of cards (max 48rem), status as a word in a pill (grey Draft, green Published, red Closed: never colour alone). One quick action per card, 44px or taller. No staggered entrance: it is a tool opened often, so cards just appear.
+- **Confirm step (publish, close):** replaces the action row in place inside the card, or the sticky bar on the form. It uses the existing 180 ms `rise-in` (once, entering only, ease-out). Focus moves to the confirm button when it opens and back to the opener on Cancel or Escape. Close has a red confirm button because it cannot be undone; Publish stays blue. No dialog, so nothing traps focus and nothing dims the page.
+- **Form:** three cards (the job, what you ask for and offer, skills) and a sticky action bar above the phone tab bar (the company profile's pattern). One column at every width; the skill rows keep a 6.5rem Years box so a 360px screen holds a name and years side by side. A closed job is a `fieldset disabled`.
+- **Draft with AI:** a card above the form with one secondary button. Opening it shows the five notes fields in place (no motion). The wait is the CV helper's screen with an `h2` (the page keeps its one `h1`). When the draft arrives the form is filled at once with no animation: the employer is about to read and edit it, and nothing should move under their eyes. A calm blue line says it is filled and how many drafts are left.
+- **Gaps:** an amber ring on the title, description or place when it holds `[add detail]`, a note under it, and an amber panel at the top that lists them as buttons that move focus to the field. Publish is `aria-disabled` (still reachable by keyboard and screen reader); pressing it moves focus to the first gap and says why in one sentence. Saving a draft is allowed.
+- **Job picker (Find talent):** a normal select above the skills field with one line of help. Its failure and "no published jobs" states are plain text, not alerts, so the page keeps its one alert for the results.
+
+Where the animation skills changed things: emil-design-eng's frequency rule removed any entrance on the list and any motion when the draft fills in; press feedback on buttons is the existing `press` class (scale on `:active`); `rise-in` is only on the confirm step; the wait bar moves with transform only and reduced motion shows it still.

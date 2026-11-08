@@ -37,7 +37,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   employer: [
     { id: "home", label: "Home", Icon: HomeIcon, href: "/employer", alsoActiveOn: ["/pending-approval"] },
     { id: "company", label: "Company profile", Icon: BuildingIcon, href: "/employer/company" },
-    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon },
+    { id: "jobs", label: "Jobs", Icon: BriefcaseIcon, href: "/employer/jobs" },
     { id: "talent", label: "Find talent", Icon: SearchIcon, href: "/employer/talent" },
   ],
   admin: [

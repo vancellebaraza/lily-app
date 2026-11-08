@@ -115,7 +115,7 @@ Search, candidates and payments are **built** in the contract and the app is wri
 1. **409 means two things (open).** `POST /payments/stk` answers 409 both for "already unlocked" and for "a payment is under review". The app tells them apart by reading the candidate again (`unlocked`). A distinct code (`already_unlocked`, `payment_under_review`) would save the extra call.
 2. **No way to look up a payment or list payments for an employer (open).** If the employer closes the tab, the payment id is lost. The app does not store it; it relies on the candidate's `unlocked` flag turning true, and on a second start returning 200 for a payment still running. Fine for success; for `needs_review` there is no way to show the outcome except the same flag.
 3. **No list of unlocked contacts (open).** The employer home's "Unlocked contacts" card stays Soon. A `GET /api/employer/unlocks` (candidate id, headline, unlocked_at) would let it be built.
-4. **`job_id` on search is not used.** There is no jobs screen yet, so matching to a job is skipped.
+4. **`job_id` on search (done in slice 8).** The jobs screens now exist and the picker sends `job_id`.
 5. **Status word.** Payments use `succeeded` here but the admin payments list uses `paid`. The app handles each where it appears; worth one word.
 6. **The price is a placeholder (assumed).** The mock says KES 500. The app only shows what `GET /payments/unlock-price` returns and never sends an amount.
 7. **Rate limits.** The app reads `Retry-After` on 429 and turns it into words. If the header is missing it says "wait a moment".
@@ -135,4 +135,21 @@ Consent, review, rewrite and create are built against the contract on a mock pro
 7. **Usage is only learned after a call.** A `usage` object on `GET /ai/consent` would let the hub show what is left before pressing.
 8. **Review and rewrite read the uploaded file on the server; the mock has no file text.** The mock builds its output from the saved profile instead, so it is plausible rather than faithful.
 9. **The demo switch and `[demo:xxx]` phrases** exist only in mock mode (the switch is a store setting, not an API route); the live bundle contains neither, which `check:live-bundle` now checks.
-10. **Not built:** employer AI routes (job draft, candidate summary), admin summary, PDF/Word download (browser print only).
+10. **Not built:** employer candidate summary (the job draft is built in slice 8), admin summary, PDF/Word download (browser print only).
+
+## Slice 8: employer jobs and the AI job draft, checked against `docs/api-contract.md`
+
+The six `/employers/me/jobs` routes and `POST /ai/jobs/draft` are **built** in the contract and the app is written against them. Nothing was called against the real backend. What did not fit, and what was assumed:
+
+1. **The API says `open`; people say "Published" (open).** The app shows "Published" everywhere and sends and reads `open`. The seeker side (`job_status`) also uses `open`. One word in the docs would help.
+2. **The job summary has no description or skills (open).** The list cannot tell whether a draft is ready to publish, so the app reads the whole job (`GET /employers/me/jobs/{id}`) before publishing from the list. A `ready_to_publish` flag on the summary would save that call.
+3. **No count of jobs by status (open).** The home card reads every page (100 at a time, at most 10) and counts. A `?status=` filter or a `counts` object would make it one cheap call.
+4. **`placeholders` is advice, not a guard (open).** The draft says where "[add detail]" is, but `POST .../publish` will publish a job whose text still says it. The app blocks this itself (title, description, place). If the server should refuse it too, a 422 on `description` would fit.
+5. **Pay, years and skills from the AI are used only if the notes had them.** The contract promises the server never invents them; the app does not rely on that alone. With no pay line in the notes `salary_max` from the answer is ignored; with no must-have line `min_experience_years` and `skills` are ignored. If the real draft sometimes takes years or skills from the duties on purpose, this second check hides them.
+6. **Not said: PUT on a draft with an empty title.** Title is required, so the app never sends one.
+7. **Skill order after a save.** The API lower-cases skill names and returns them highest years first, so the form lists them in that order after saving, not the order typed.
+8. **Applications are not built.** `GET /employers/me/jobs/{id}/applications` exists; there is no screen yet. The list shows `applicant_count` only.
+9. **`job_id` on search accepts any of the employer's own jobs (draft, open or closed).** The picker offers published jobs only (the brief), and a closed or unknown job in the address is left out with a note.
+10. **Typed `skills` replace the job's skills (and their years become 0).** The mock does the same, and the reasons then name the typed skills. The score maths for skills with required years follows the contract's table; it was only checked against the mock.
+11. **One demo switch for both roles.** It is a mock-only store setting shared with the seeker's CV helper. The employer draft has no consent step, so the "403 consent" choice is not meaningful there.
+12. **Draft allowance is 20 a month (default).** The mock uses it; the real number comes from the environment, and the app only shows what `usage` says.

@@ -3,6 +3,8 @@ import { SEARCH_LIMITS } from "@/lib/api";
 
 /** What the search form holds: plain strings, so a half-typed number is not lost. */
 export type FilterForm = {
+  /** One of the employer's published jobs, or "". The search then matches against it. */
+  job: string;
   skills: string[];
   location: string;
   availability: "" | Availability;
@@ -10,7 +12,7 @@ export type FilterForm = {
   salary: string;
 };
 
-export const EMPTY_FORM: FilterForm = { skills: [], location: "", availability: "", years: "", salary: "" };
+export const EMPTY_FORM: FilterForm = { job: "", skills: [], location: "", availability: "", years: "", salary: "" };
 
 const AVAILABLE: readonly string[] = ["now", "1_month", "3_months"];
 
@@ -22,6 +24,7 @@ export function formFromQuery(query: URLSearchParams): FilterForm {
   const skills = [...new Set((query.get("skills") ?? "").split(",").map(cleanSkill).filter(Boolean))].slice(0, SEARCH_LIMITS.skills);
   const availability = query.get("availability") ?? "";
   return {
+    job: (query.get("job") ?? "").trim().slice(0, 64),
     skills,
     location: (query.get("location") ?? "").trim().slice(0, SEARCH_LIMITS.location),
     availability: AVAILABLE.includes(availability) ? (availability as Availability) : "",
@@ -33,6 +36,7 @@ export function formFromQuery(query: URLSearchParams): FilterForm {
 /** Writes the address bar, leaving out what is empty so the link stays short. */
 export function queryFromForm(form: FilterForm): string {
   const query = new URLSearchParams();
+  if (form.job) query.set("job", form.job);
   if (form.skills.length > 0) query.set("skills", form.skills.join(","));
   if (form.location.trim()) query.set("location", form.location.trim());
   if (form.availability) query.set("availability", form.availability);
@@ -63,6 +67,7 @@ export function checkForm(form: FilterForm): FilterErrors {
 /** The API's parameters for a form that passed `checkForm`. */
 export function paramsFromForm(form: FilterForm): SearchParams {
   const params: SearchParams = {};
+  if (form.job) params.job_id = form.job;
   if (form.skills.length > 0) params.skills = form.skills;
   if (form.location.trim()) params.location = form.location.trim();
   if (form.availability) params.availability = form.availability;
@@ -72,4 +77,4 @@ export function paramsFromForm(form: FilterForm): SearchParams {
 }
 
 export const hasFilters = (form: FilterForm) =>
-  form.skills.length > 0 || Boolean(form.location.trim() || form.availability || form.years.trim() || form.salary.trim());
+  Boolean(form.job) || form.skills.length > 0 || Boolean(form.location.trim() || form.availability || form.years.trim() || form.salary.trim());

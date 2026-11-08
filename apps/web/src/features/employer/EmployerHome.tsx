@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { BriefcaseIcon, BuildingIcon, FlagIcon, SearchIcon, UnlockIcon } from "@/components/ui/icons";
 import { useSession } from "@/features/auth/session";
+import { useAllJobs } from "@/features/jobs/useJobs";
 import { ProgressRing } from "@/features/seeker/ProgressRing";
 import type { CompanyProfile } from "@/lib/api/types";
 import { COMPANY_TOTAL, companyDoneCount, companyPercent, missingCompanyItems } from "./missing";
@@ -77,7 +78,62 @@ function NextStepCard() {
       <CardTitle id="next-step-title" tone="teal" icon={<FlagIcon {...icon} />}>
         Next step
       </CardTitle>
-      <p className="text-ink-soft">Search for candidates and unlock the ones you want to contact. Job posting is coming soon.</p>
+      <p className="text-ink-soft">Post a job, then search for candidates matched to it and unlock the ones you want to contact.</p>
+    </section>
+  );
+}
+
+/** "Your jobs": how many are published, in draft and closed, with a link to manage them. Loads and fails on its own. */
+function JobsCard() {
+  const jobs = useAllJobs();
+  const rows = jobs.data?.items ?? [];
+  const count = (status: string) => rows.filter((job) => job.status === status).length;
+  const more = jobs.data?.capped ? "+" : "";
+  return (
+    <section aria-labelledby="your-jobs-title" style={place(3)} className={`${homeCard} flex flex-col gap-4 lg:col-span-4`}>
+      <CardTitle id="your-jobs-title" tone="amber" icon={<BriefcaseIcon {...icon} />}>
+        Your jobs
+      </CardTitle>
+      {jobs.isPending ? (
+        <div role="status" aria-label="Loading your jobs" className="flex flex-col gap-2">
+          <span className="sr-only">Loading your jobs…</span>
+          <div aria-hidden="true" className="shell-skeleton h-5 w-40 rounded-control bg-hairline" />
+          <div aria-hidden="true" className="shell-skeleton h-5 w-28 rounded-control bg-hairline" />
+        </div>
+      ) : jobs.isError ? (
+        <>
+          <p role="alert" className="text-ink-soft">
+            We couldn’t load your jobs.
+          </p>
+          <button type="button" onClick={() => void jobs.refetch()} className="press inline-flex min-h-touch items-center self-start rounded-pill px-4 font-semibold text-accent hover:bg-accent-tint">
+            Try again
+          </button>
+        </>
+      ) : rows.length === 0 ? (
+        <>
+          <p className="text-ink-soft">You have not posted a job yet. Write one, or let the helper draft it from a few notes.</p>
+          <Link href="/employer/jobs/new" className={homePill}>
+            Post your first job
+          </Link>
+        </>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-1 text-ink-soft">
+            <li>
+              <strong className="text-ink">{count("open")}{more}</strong> published
+            </li>
+            <li>
+              <strong className="text-ink">{count("draft")}{more}</strong> {count("draft") === 1 ? "draft" : "drafts"}
+            </li>
+            <li>
+              <strong className="text-ink">{count("closed")}{more}</strong> closed
+            </li>
+          </ul>
+          <Link href="/employer/jobs" className={homePill}>
+            Manage jobs
+          </Link>
+        </>
+      )}
     </section>
   );
 }
@@ -113,7 +169,7 @@ function HomeSkeleton() {
   );
 }
 
-/** The approved employer's home: welcome card with three numbers, the company ring, a next step, a link to Find talent, and two cards that are coming. */
+/** The approved employer's home: welcome card with three numbers, the company ring, a next step, a link to Find talent, and a Soon card. */
 export function EmployerHome() {
   const { user } = useSession();
   const company = useCompany();
@@ -160,7 +216,7 @@ export function EmployerHome() {
         <CompanyCard company={data} animate={intro} />
         <NextStepCard />
       </div>
-      <SoonCard i={3} tone="amber" icon={<BriefcaseIcon {...icon} />} title="Your jobs" text="The jobs you post will show here once job posting opens." />
+      <JobsCard />
       <FindTalentCard />
       <SoonCard i={5} tone="violet" icon={<UnlockIcon {...icon} />} title="Unlocked contacts" text="Candidates whose contact details you unlock will show here." />
     </div>

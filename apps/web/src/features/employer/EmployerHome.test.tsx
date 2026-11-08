@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanyProfile } from "@/lib/api/types";
 
-const { session, query } = vi.hoisted(() => ({
+const { session, query, jobs } = vi.hoisted(() => ({
   session: { user: null as unknown },
   query: { current: {} as Record<string, unknown> },
+  jobs: { current: {} as Record<string, unknown> },
 }));
 
 vi.mock("next/link", () => ({
@@ -21,6 +22,7 @@ vi.mock("next/image", () => ({
 }));
 vi.mock("@/features/auth/session", () => ({ useSession: () => ({ user: session.user }) }));
 vi.mock("./useCompany", () => ({ useCompany: () => query.current }));
+vi.mock("@/features/jobs/useJobs", () => ({ useAllJobs: () => jobs.current }));
 
 import { EmployerHome } from "./EmployerHome";
 
@@ -44,8 +46,12 @@ const full: CompanyProfile = {
   description: "Hardware.",
 };
 
+const row = (id: string, status: string) => ({ id, title: `Job ${id}`, status });
+const noJobs = { isPending: false, isError: false, isSuccess: true, data: { items: [], capped: false }, refetch: vi.fn() };
+
 function show(data: CompanyProfile, who: Record<string, unknown> = {}) {
   session.user = { ...user, ...who };
+  jobs.current = noJobs;
   query.current = { isPending: false, isError: false, isSuccess: true, data, refetch: vi.fn() };
   return render(<EmployerHome />);
 }
@@ -120,7 +126,8 @@ describe("employer cards", () => {
   it("Next step is a plain line with no button or link, and no longer says search is coming", () => {
     show(demo);
     const card = screen.getByRole("region", { name: "Next step" });
-    expect(within(card).getByText(/Search for candidates and unlock the ones you want to contact/)).toBeInTheDocument();
+    expect(within(card).getByText(/Post a job, then search for candidates matched to it/)).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/coming soon/i);
     expect(card.textContent).not.toMatch(/candidate search are coming soon/);
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -133,21 +140,56 @@ describe("employer cards", () => {
     expect(within(card).getByRole("link", { name: "Search candidates" })).toHaveAttribute("href", "/employer/talent");
   });
 
-  it("two Soon cards (jobs, unlocked contacts) with a plain empty state, a chip, no buttons and no numbers", () => {
+  it("Unlocked contacts is still a Soon card with a chip, no buttons and no numbers", () => {
     show(demo);
-    for (const title of ["Your jobs", "Unlocked contacts"]) {
-      const card = screen.getByRole("region", { name: title });
-      expect(within(card).getByText("Soon")).toBeInTheDocument();
-      expect(within(card).queryByRole("link")).not.toBeInTheDocument();
-      expect(within(card).queryByRole("button")).not.toBeInTheDocument();
-      expect(card.textContent).not.toMatch(/\d/);
-    }
+    const card = screen.getByRole("region", { name: "Unlocked contacts" });
+    expect(within(card).getByText("Soon")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/\d/);
+  });
+
+  it("Your jobs is a real card, not a Soon card: a first-job prompt when there are none", () => {
+    show(demo);
+    const card = screen.getByRole("region", { name: "Your jobs" });
+    expect(within(card).queryByText("Soon")).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Post your first job" })).toHaveAttribute("href", "/employer/jobs/new");
+  });
+
+  it("Your jobs counts published, drafts and closed and links to the list", () => {
+    show(demo);
+    cleanup();
+    jobs.current = { ...noJobs, data: { items: [row("1", "open"), row("2", "open"), row("3", "draft"), row("4", "closed")], capped: false } };
+    render(<EmployerHome />);
+    const card = screen.getByRole("region", { name: "Your jobs" });
+    expect(card).toHaveTextContent("2 published");
+    expect(card).toHaveTextContent("1 draft");
+    expect(card).toHaveTextContent("1 closed");
+    expect(within(card).getByRole("link", { name: "Manage jobs" })).toHaveAttribute("href", "/employer/jobs");
+  });
+
+  it("Your jobs loads and fails on its own: the rest of Home still shows", async () => {
+    show(demo);
+    cleanup();
+    jobs.current = { isPending: true, isError: false, isSuccess: false };
+    render(<EmployerHome />);
+    expect(within(screen.getByRole("region", { name: "Your jobs" })).getByRole("status", { name: "Loading your jobs" })).toBeInTheDocument();
+    cleanup();
+    const refetch = vi.fn();
+    jobs.current = { isPending: false, isError: true, isSuccess: false, refetch };
+    render(<EmployerHome />);
+    const card = screen.getByRole("region", { name: "Your jobs" });
+    expect(card).toHaveTextContent("We couldn’t load your jobs.");
+    await userEvent.click(within(card).getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("region", { name: "Your company" })).toBeInTheDocument();
   });
 });
 
 describe("employer home states", () => {
   it("shows a skeleton while loading", () => {
     session.user = user;
+    jobs.current = noJobs;
     query.current = { isPending: true, isError: false, isSuccess: false };
     render(<EmployerHome />);
     expect(screen.getByRole("status", { name: "Loading your home" })).toBeInTheDocument();
@@ -157,6 +199,7 @@ describe("employer home states", () => {
   it("shows a plain message and Retry on an error", async () => {
     const refetch = vi.fn();
     session.user = user;
+    jobs.current = noJobs;
     query.current = { isPending: false, isError: true, isSuccess: false, refetch };
     render(<EmployerHome />);
     expect(screen.getByRole("alert")).toHaveTextContent("Check your connection, then try again.");

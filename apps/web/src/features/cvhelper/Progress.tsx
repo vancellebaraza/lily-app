@@ -8,7 +8,19 @@ import "./cvhelper.css";
  * that moves steadily toward the end and waits there (never a spinner that spins on its own), and after
  * a while says it is still working. Announced once, politely; the changing step line is not announced.
  */
-export function Progress({ title, steps }: { title: string; steps: readonly string[] }) {
+export function Progress({
+  title,
+  steps,
+  heading = "h1",
+  slowNote = "Still working. Longer CVs take a little more time.",
+}: {
+  title: string;
+  steps: readonly string[];
+  /** Which heading level the title is: h2 when the page already has its own h1. */
+  heading?: "h1" | "h2";
+  slowNote?: string;
+}) {
+  const Heading = heading;
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setElapsed((n) => n + 1), 1000);
@@ -17,9 +29,9 @@ export function Progress({ title, steps }: { title: string; steps: readonly stri
   const step = steps[Math.min(steps.length - 1, Math.floor(elapsed / 5))];
   return (
     <section aria-labelledby="ai-progress-title" className="rise-in flex flex-col gap-4 rounded-card-lg border border-card-edge bg-card-warm p-6 shadow-card-soft">
-      <h1 id="ai-progress-title" className="text-display font-semibold">
+      <Heading id="ai-progress-title" className={heading === "h1" ? "text-display font-semibold" : "text-headline font-bold"}>
         {title}
-      </h1>
+      </Heading>
       <p role="status" className="text-ink-soft">
         This usually takes up to a minute. Please stay on this page.
       </p>
@@ -29,7 +41,7 @@ export function Progress({ title, steps }: { title: string; steps: readonly stri
       <p aria-hidden="true" className="text-small font-semibold text-accent-strong">
         {step}
       </p>
-      {elapsed >= 20 ? <p className="text-small text-ink-soft">Still working. Longer CVs take a little more time.</p> : null}
+      {elapsed >= 20 ? <p className="text-small text-ink-soft">{slowNote}</p> : null}
     </section>
   );
 }

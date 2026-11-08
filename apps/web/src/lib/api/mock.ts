@@ -1,6 +1,9 @@
 import { COMPANY_LIMITS, CV_MAX_BYTES, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
+  AiJobDraft,
   Approval,
+  Job,
+  JobSummary,
   Availability,
   Candidate,
   CompanyProfile,
@@ -16,7 +19,8 @@ import type {
 } from "./types";
 import { SEARCH_LIMITS } from "./types";
 import { normalisePhone } from "../format";
-import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildReview, buildRewrite, findContact } from "./mockAi";
+import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildJobDraft, buildReview, buildRewrite, findContact } from "./mockAi";
+import { checkDraftNotes, checkJob, normaliseJob } from "./mockJobs";
 import type { AiFeature } from "./mockAi";
 import type { FetchLike } from "./client";
 
@@ -54,6 +58,9 @@ export type MockStore = {
   /** The fake AI helper's memory: who agreed to what, what each person has used this month, and the demo switch. */
   loadAi(): AiState;
   saveAi(state: AiState): void;
+  /** The fake jobs table: employer id to that employer's jobs, oldest first. */
+  loadJobs(): Record<string, Job[]>;
+  saveJobs(jobs: Record<string, Job[]>): void;
 };
 
 export type AiState = {
@@ -976,9 +983,19 @@ export function createMockFetch(
     const known = ["skills", "location", "availability", "min_experience_years", "max_salary", "limit", "cursor", "job_id"];
     for (const key of query.keys()) if (!known.includes(key)) fields[key] = "This field is not allowed.";
 
-    const skills = [...new Set(query.getAll("skills").map((value) => value.trim().toLowerCase()).filter(Boolean))];
-    if (skills.length > SEARCH_LIMITS.skills) fields.skills = `Ask for up to ${SEARCH_LIMITS.skills} skills.`;
-    const location = (query.get("location") ?? "").trim();
+    const jobId = query.get("job_id");
+    // A job of this employer supplies defaults (its skills with years, minimum years, place, pay ceiling);
+    // anything asked for explicitly wins. Another employer's job and an unknown one look the same.
+    let job: Job | undefined;
+    if (jobId !== null) {
+      job = (store.loadJobs()[user.id] ?? []).find((row) => row.id === jobId);
+      if (!job) return fail(404, "not_found", "We couldn't find that job.");
+    }
+    const asked = [...new Set(query.getAll("skills").map((value) => value.trim().toLowerCase()).filter(Boolean))];
+    const skills = query.has("skills") ? asked : (job?.skills.map((skill) => skill.name) ?? []);
+    const required = new Map(query.has("skills") ? [] : (job?.skills ?? []).map((skill) => [skill.name, skill.min_years] as const));
+    if (asked.length > SEARCH_LIMITS.skills) fields.skills = `Ask for up to ${SEARCH_LIMITS.skills} skills.`;
+    const location = (query.has("location") ? (query.get("location") ?? "") : (job?.location ?? "")).trim();
     if (location.length > SEARCH_LIMITS.location) fields.location = `Use ${SEARCH_LIMITS.location} characters or fewer.`;
     const availability = query.get("availability");
     if (availability !== null && !(availability in AVAILABILITY_RANK)) fields.availability = "Choose now, 1_month or 3_months.";
@@ -992,11 +1009,10 @@ export function createMockFetch(
       }
       return value;
     };
-    const minYears = number("min_experience_years", 0, SEARCH_LIMITS.years, false);
-    const maxSalary = number("max_salary", 0, Number.MAX_SAFE_INTEGER, true);
+    const minYears = number("min_experience_years", 0, SEARCH_LIMITS.years, false) ?? (job && job.min_experience_years > 0 ? job.min_experience_years : undefined);
+    const maxSalary = number("max_salary", 0, Number.MAX_SAFE_INTEGER, true) ?? job?.salary_max ?? undefined;
     const limit = number("limit", 1, 50, true) ?? 20;
     const skip = number("cursor", 0, Number.MAX_SAFE_INTEGER, true) ?? 0;
-    if (query.has("job_id")) fields.job_id = "Matching to a job is not available in the mock.";
     if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
 
     const rows: SearchResult[] = [];
@@ -1010,7 +1026,8 @@ export function createMockFetch(
       if (skills.length > 0 && matched.length === 0) continue;
 
       const f = {
-        skills: skills.length === 0 ? 1 : matched.length / skills.length, // required years are 0, so a held skill counts fully
+        // Each asked skill: years over required years, at most 1; 1 when no years are required; 0 when missing.
+        skills: skills.length === 0 ? 1 : skills.reduce((sum, name) => (have.has(name) ? sum + ((required.get(name) ?? 0) > 0 ? Math.min((have.get(name) ?? 0) / (required.get(name) ?? 1), 1) : 1) : sum), 0) / skills.length,
         experience: !minYears ? 1 : Math.min(c.years_experience / minYears, 1),
         location: 1,
         salary: maxSalary === undefined ? 1 : c.expected_salary === null ? 0.5 : 1,
@@ -1101,7 +1118,87 @@ export function createMockFetch(
     return json(201, { payment_id: payment.id, status: "pending", amount_kes: MOCK_FEE_KES, expires_at: new Date(payment.expires_at).toISOString() });
   }
 
+  // ----- Employer jobs -----
+  const jobSerial = { n: 0 };
+  const newJobId = () => `00000000-0000-4000-9000-${String(now() % 1_000_000_000).padStart(9, "0")}${String(jobSerial.n++ % 1000).padStart(3, "0")}`;
+
+  function jobRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    const match = path.match(/^\/employers\/me\/jobs(?:\/([^/]+?)(?:\/(publish|close|applications))?)?$/);
+    if (!match) return null;
+    const blocked = employerOnly(user);
+    if (blocked) return blocked;
+    const all = store.loadJobs();
+    const mine = all[user.id] ?? [];
+    const save = (rows: Job[]) => store.saveJobs({ ...all, [user.id]: rows });
+    const [, rawId, action] = match;
+
+    if (!rawId) {
+      if (method === "POST") {
+        const fields = checkJob(body);
+        if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+        const stamp = new Date(now()).toISOString();
+        const job: Job = { id: newJobId(), ...normaliseJob(body), status: "draft", applicant_count: 0, created_at: stamp, updated_at: stamp };
+        save([...mine, job]);
+        return json(201, job);
+      }
+      if (method === "GET") {
+        const limit = Number(query.get("limit") ?? 20);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, "validation_error", "Some fields are invalid.", { limit: "Use a number from 1 to 100." });
+        const skip = Number(query.get("cursor") ?? 0) || 0;
+        const newest = [...mine].reverse();
+        const items: JobSummary[] = newest.slice(skip, skip + limit).map((row) => ({
+          id: row.id,
+          title: row.title,
+          location: row.location,
+          min_experience_years: row.min_experience_years,
+          salary_max: row.salary_max,
+          status: row.status,
+          applicant_count: row.applicant_count,
+          created_at: row.created_at,
+        }));
+        return json(200, { items, next_cursor: skip + limit < newest.length ? String(skip + limit) : null });
+      }
+      return null;
+    }
+
+    const id = decodeURIComponent(rawId);
+    const job = mine.find((row) => row.id === id);
+    if (!job) return fail(404, "not_found", "We couldn't find that job.");
+    const replace = (next: Job) => {
+      save(mine.map((row) => (row.id === id ? next : row)));
+      return json(200, next);
+    };
+    const stamp = () => new Date(now()).toISOString();
+
+    if (!action && method === "GET") return json(200, job);
+    if (!action && method === "PUT") {
+      const fields = checkJob(body);
+      if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+      if (job.status === "closed") return fail(409, "conflict", "A closed job cannot be changed.");
+      if (job.status === "open" && (typeof body.description !== "string" || body.description.trim() === "")) {
+        return fail(422, "validation_error", "A published job needs a description.", { description: "A published job needs a description." });
+      }
+      return replace({ ...job, ...normaliseJob(body), updated_at: stamp() });
+    }
+    if (action === "publish" && method === "POST") {
+      if (job.status !== "draft") return fail(409, "conflict", job.status === "open" ? "This job is already published." : "A closed job cannot be published again.");
+      const fields: Record<string, string> = {};
+      if (!job.title.trim()) fields.title = "Add a job title before publishing.";
+      if (!job.description.trim()) fields.description = "Add a description before publishing.";
+      if (Object.keys(fields).length > 0) return fail(422, "validation_error", "This job is not ready to publish.", fields);
+      return replace({ ...job, status: "open", updated_at: stamp() });
+    }
+    if (action === "close" && method === "POST") {
+      if (job.status !== "open") return fail(409, "conflict", job.status === "draft" ? "Only a published job can be closed." : "This job is already closed.");
+      return replace({ ...job, status: "closed", updated_at: stamp() });
+    }
+    if (action === "applications" && method === "GET") return json(200, { items: [], next_cursor: null });
+    return null;
+  }
+
   function employerRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    const jobs = jobRoutes(user, method, path, query, body);
+    if (jobs) return jobs;
     const isSearchRoute = path === "/search/candidates" || path.startsWith("/candidates/") || path.startsWith("/payments/");
     if (!isSearchRoute) return null;
     const blocked = employerOnly(user);
@@ -1158,7 +1255,7 @@ export function createMockFetch(
     const d = new Date(now());
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
   };
-  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates" };
+  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates", jobdraft: "job drafts" };
 
   function consentBody(user: StoredUser) {
     const ai = store.loadAi();
@@ -1179,6 +1276,53 @@ export function createMockFetch(
     const used = store.loadAi().used[user.id]?.[`${monthKey()}:${feature}`] ?? 0;
     return { used_this_month: used, limit_per_month: AI_LIMITS[feature], remaining: Math.max(0, AI_LIMITS[feature] - used) };
   };
+
+  const limitReached = (feature: AiFeature) => {
+    const when = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(nextMonth());
+    return new Response(
+      JSON.stringify({ error: { code: "ai_limit_reached", message: `You have used all ${AI_LIMITS[feature]} of your ${FEATURE_WORDS[feature]} for this month. Your allowance starts again on ${when}.` } } satisfies ErrorBody),
+      { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(Math.max(1, Math.round((nextMonth() - now()) / 1000))) } },
+    );
+  };
+  const busyResponse = () =>
+    new Response(JSON.stringify({ error: { code: "ai_busy", message: "You already have an AI request running. Wait for it to finish, then try again." } } satisfies ErrorBody), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "10" },
+    });
+
+  /** POST /ai/jobs/draft: approved employers. Same switch and failure order as the seeker helper, but no consent step. */
+  async function jobDraft(user: StoredUser, method: string, path: string, body: Record<string, unknown>): Promise<Response | null> {
+    if (method !== "POST" || path !== "/ai/jobs/draft") return null;
+    if (user.role !== "employer") return fail(403, "forbidden", "Only employers can use this.");
+    const blocked = employerOnly(user);
+    if (blocked) return blocked;
+    const state = store.loadAi();
+    // A phrase such as [demo:error] in the duties forces one failure for this request.
+    const phrase = typeof body.duties === "string" ? /\[demo:(\w+)\]/.exec(body.duties)?.[1] : undefined;
+    const mode = phrase ?? state.mode;
+    if (mode === "disabled") return fail(503, "ai_disabled", "The AI helper is switched off at the moment. Please try again later.");
+    if (mode === "budget") return fail(503, "ai_budget_reached", "The AI helper has reached its limit for this month. It will be back next month.");
+    if (usageOf(user, "jobdraft").remaining === 0 || mode === "limit") return limitReached("jobdraft");
+    if (aiBusy.has(user.id) || mode === "busy") return busyResponse();
+    const fields = checkDraftNotes(body);
+    if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Some fields are invalid.", fields);
+
+    aiBusy.add(user.id);
+    try {
+      if (aiDelay > 0) await new Promise((resolve) => setTimeout(resolve, aiDelay));
+      if (mode === "unavailable") return fail(503, "ai_unavailable", "The AI helper is busy or not reachable right now. Please try again in a few minutes.");
+      if (mode === "error") return fail(502, "ai_error", "The AI helper could not finish this request. Please try again later.");
+      if (mode === "bad_output") return fail(502, "ai_bad_output", "The AI helper did not give a usable answer this time. Please try again.");
+      const key = `${monthKey()}:jobdraft`;
+      const fresh = store.loadAi();
+      store.saveAi({ ...fresh, used: { ...fresh.used, [user.id]: { ...fresh.used[user.id], [key]: (fresh.used[user.id]?.[key] ?? 0) + 1 } } });
+      const notes = { ...(body as { role: string; duties: string }), duties: String(body.duties).replace(/\[demo:\w+\]/g, "") } as Parameters<typeof buildJobDraft>[0];
+      const draft: AiJobDraft = { ...buildJobDraft(notes), usage: usageOf(user, "jobdraft") };
+      return json(200, draft);
+    } finally {
+      aiBusy.delete(user.id);
+    }
+  }
 
   async function ai(user: StoredUser, method: string, path: string, body: Record<string, unknown>): Promise<Response | null> {
     if (!path.startsWith("/ai/")) return null;
@@ -1209,19 +1353,8 @@ export function createMockFetch(
     }
     if (mode === "budget") return fail(503, "ai_budget_reached", "The AI helper has reached its limit for this month. It will be back next month.");
     const usage = usageOf(user, feature);
-    if (usage.remaining === 0 || mode === "limit") {
-      const when = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(nextMonth());
-      return new Response(
-        JSON.stringify({ error: { code: "ai_limit_reached", message: `You have used all ${AI_LIMITS[feature]} of your ${FEATURE_WORDS[feature]} for this month. Your allowance starts again on ${when}.` } } satisfies ErrorBody),
-        { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(Math.max(1, Math.round((nextMonth() - now()) / 1000))) } },
-      );
-    }
-    if (aiBusy.has(user.id) || mode === "busy") {
-      return new Response(
-        JSON.stringify({ error: { code: "ai_busy", message: "You already have an AI request running. Wait for it to finish, then try again." } } satisfies ErrorBody),
-        { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "10" } },
-      );
-    }
+    if (usage.remaining === 0 || mode === "limit") return limitReached(feature);
+    if (aiBusy.has(user.id) || mode === "busy") return busyResponse();
 
     // Input problems.
     const profile = store.loadProfiles()[user.id];
@@ -1300,6 +1433,9 @@ export function createMockFetch(
 
     const talent = employerRoutes(user, method, path, query, body);
     if (talent) return talent;
+
+    // Only this one path waits here, so other calls reach the helper in the same tick as before.
+    if (path === "/ai/jobs/draft") return (await jobDraft(user, method, path, body)) ?? fail(404, "not_found", "We couldn't find that.");
 
     const helper = await ai(user, method, path, body);
     if (helper) return helper;
@@ -1428,7 +1564,12 @@ export function createMemoryStore(): MockStore {
   let payments: Record<string, MockPayment> = {};
   let unlocks: Record<string, string[]> = {};
   let ai: AiState = EMPTY_AI;
+  let jobs: Record<string, Job[]> = {};
   return {
+    loadJobs: () => jobs,
+    saveJobs: (next) => {
+      jobs = next;
+    },
     loadAi: () => ai,
     saveAi: (next) => {
       ai = next;
@@ -1467,6 +1608,7 @@ const COMPANIES_KEY = "lily_mock_companies";
 const PAYMENTS_KEY = "lily_mock_payments";
 const UNLOCKS_KEY = "lily_mock_unlocks";
 const AI_KEY = "lily_mock_ai";
+const JOBS_KEY = "lily_mock_jobs";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
@@ -1492,6 +1634,9 @@ export function createBrowserStore(): MockStore {
     savePayments: (next) => write(PAYMENTS_KEY, next),
     loadUnlocks: () => read<Record<string, string[]>>(UNLOCKS_KEY, {}),
     saveUnlocks: (next) => write(UNLOCKS_KEY, next),
+    // The pretend jobs table survives a reload too.
+    loadJobs: () => read<Record<string, Job[]>>(JOBS_KEY, {}),
+    saveJobs: (next) => write(JOBS_KEY, next),
     loadAi: () => ({ ...EMPTY_AI, ...read<Partial<AiState>>(AI_KEY, {}) }),
     saveAi: (next) => write(AI_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.

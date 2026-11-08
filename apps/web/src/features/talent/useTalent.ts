@@ -9,8 +9,9 @@ export const candidateKey = (id: string) => ["talent", "candidate", id] as const
 export const contactKey = (id: string) => ["talent", "contact", id] as const;
 
 /** Ranked results, one page at a time. The cursor is the API's own and is never read. */
-export function useCandidateSearch(params: SearchParams) {
+export function useCandidateSearch(params: SearchParams, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: searchKey(params),
     queryFn: ({ pageParam }) => api.searchCandidates(params, pageParam),
     initialPageParam: null as string | null,

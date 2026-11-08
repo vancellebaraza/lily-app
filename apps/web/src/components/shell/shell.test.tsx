@@ -30,7 +30,7 @@ describe("nav config", () => {
     expect(NAV.employer.map((i) => i.label)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Content"]);
     expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper"]);
-    expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/talent"]);
+    expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/jobs", "/employer/talent"]);
     expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals"]);
   });
 
@@ -152,7 +152,7 @@ describe("TabBar", () => {
     const { container, rerender } = render(<TabBar role="seeker" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My profile", "CV helper"]);
     rerender(<TabBar role="employer" />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Find talent"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     rerender(<TabBar role="admin" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals"]);
     expect(container).not.toBeEmptyDOMElement();
