@@ -588,3 +588,12 @@ Same room as the employer jobs and Find talent: warm cards, blue accent, no new 
 - **Phone tab bar:** five places at 360px, so labels are 12px with 2px side padding; each is still 44px or more and nothing scrolls sideways.
 
 Where the animation skills changed things: the list has no entrance, nothing animates when "Applied" appears, and the only motion added is the existing `rise-in` on the confirm step and the existing `press` squeeze on the primary buttons.
+
+## Applicants and the AI match summary (slice 10)
+
+Same room as the employer jobs and Find talent: warm cards, blue accent, no new tokens, no new motion.
+
+- **Applicants:** one column of cards like Find talent's results, minus the score. Title (the link) is the headline, then place and years, a status pill with a word (New blue, Reviewed green, Not selected grey: never colour alone), the applied date, up to six skills and one secondary "View profile" button (44px). No entrance animation (a list people reopen; frequency rule). Nothing is editable, so no buttons other than navigation, Show more and Try again.
+- **Links in:** a secondary "Applicants (N)" button beside Edit/View on the job card, and under the title on the job page.
+- **Explain this match:** a card on the candidate page between the unlock or contact block and the profile. It starts as a title and one secondary button; asking is a press, never on load. While it waits, one calm status line. The answer swaps in with no animation and focus moves to its heading ("Why they fit this job"). Reasons are two short lists ("In their favour", "To check"), labelled "Not written by AI". The AI part is a separate outlined box with an "AI" tag, the heading "AI-written summary", and a line that it does not change the match score or order. When it is unavailable there is only one quiet grey line. Failures are an amber alert inside the card with the server's own sentence, the wait in words, and a Try again button only when trying again can work.
+- **Phone:** everything is one column at 360px, with wrapping text and no sideways scroll.

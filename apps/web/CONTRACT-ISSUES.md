@@ -167,3 +167,17 @@ Nothing was called against the real backend. What did not fit, and what was assu
 7. **`q` is full-text on the title only (as written).** A word in the description does not match; the form is labelled "Job title" for that reason. The mock approximates word stems.
 8. **`skill` is a single whole name.** There is no list of skill names to pick from, so the field is free text with the hint "One skill, spelled in full".
 9. **Status `reviewed` and `rejected` wording (assumed).** Shown as "Reviewed" ("the employer has looked at your application") and "Not selected". Nothing in the contract says what moves an application to `reviewed`.
+
+## Slice 10: applicants and the AI match summary, checked against `docs/api-contract.md`
+
+Nothing was called against the real backend. What did not fit, and what was assumed:
+
+1. **No way to change an application's status (open).** The contract has only `GET .../applications` for an employer. Nothing sets `reviewed` or `rejected`, and nothing says what does. The list is read only. If employers should do this, it needs a route (for example `PATCH` on the application) and the allowed moves.
+2. **No match score on an applicant (open).** `applicant` has no `match`. Search results have one, but only for searchable profiles and in pages, so joining them would be a guess. If applicants should show a score, add `match` for the job to the applicant, computed the same way as search.
+3. **No name (as written).** The applicant has only a headline, so the headline is the title of each row.
+4. **An applicant's profile may not open (question).** The candidate page is 404 unless the profile is `approved` (searchable). An applicant who applied and later fell below the threshold, or hid the profile, is listed but their page says "This candidate isn't available". Should an employer be able to read the profile of someone who applied to their job?
+5. **Employer-side wording (assumed).** `submitted` is shown as "New", `reviewed` as "Reviewed", `rejected` as "Not selected".
+6. **`ai_summary_available: false` has two reasons (as written).** Both show the same quiet line, so the screen does not reveal that a person has not agreed. If the employer should be told, say so.
+7. **429 on the summary names "candidate summaries" (as written).** Shown as sent, with the wait from `Retry-After` in words.
+8. **The 503 and 502 answers carry no `why` (observed from the contract).** The rule-based reasons are only in the 200 answer, so when the AI is off or over budget the employer gets no reasons at all, although they need no AI. A reasons-only answer when the switch is off would let the screen still explain the match.
+9. **No "is it cached" check (open).** The only way to know an answer is cached is to call. The page therefore never calls on load and keeps the answer it got for the session.

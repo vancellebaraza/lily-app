@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { FieldPath } from "react-hook-form";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { TextAreaField } from "@/components/ui/TextAreaField";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
@@ -221,6 +221,11 @@ export function JobForm({ job }: { job: Job | null }) {
         ) : (
           <p className="text-ink-soft">Write the job yourself, or let the helper draft it from a few notes. Nothing is visible to job seekers until you publish.</p>
         )}
+        {current && status !== "draft" ? (
+          <Link href={`/employer/jobs/${encodeURIComponent(current.id)}/applicants`} className={buttonClass("secondary", "min-h-touch self-start")}>
+            Applicants ({current.applicant_count})
+          </Link>
+        ) : null}
       </div>
 
       {closed ? (

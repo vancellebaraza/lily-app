@@ -21,6 +21,7 @@ import { SEARCH_LIMITS } from "./types";
 import { normalisePhone } from "../format";
 import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildJobDraft, buildReview, buildRewrite, findContact } from "./mockAi";
 import { checkDraftNotes, checkJob, normaliseJob } from "./mockJobs";
+import { buildAiSummary, buildWhy, fingerprint, SEED_NOT_AGREED } from "./mockMatch";
 import { matchesBrowse, newestFirst, SEED_BOARD_JOBS, toPublic } from "./mockBoard";
 import type { BoardJob, MockApplication } from "./mockBoard";
 import type { AiFeature } from "./mockAi";
@@ -74,6 +75,8 @@ export type AiState = {
   used: Record<string, Record<string, number>>;
   /** Forces one failure on every AI call (see AI_MODES), or "" for normal behaviour. */
   mode: string;
+  /** Pretend cache of candidate summaries: "employer:candidate:job" to what the AI was sent. */
+  summarised?: Record<string, string>;
 };
 export const EMPTY_AI: AiState = { consent: {}, used: {}, mode: "" };
 export const AI_MODES = ["", "consent", "limit", "busy", "disabled", "budget", "unavailable", "error", "bad_output"] as const;
@@ -563,7 +566,7 @@ export function createMockFetch(
   store: MockStore,
   now: () => number = Date.now,
   /** How long the pretend AI "thinks", in ms. The real one takes several seconds; tests pass 0. */
-  options: { aiDelay?: number } = {},
+  options: { aiDelay?: number; seedApplicants?: boolean } = {},
 ): FetchLike {
   assertMockMode();
   // Saved accounts first. Seeded accounts the browser has not saved yet are added, so a browser that
@@ -893,29 +896,72 @@ export function createMockFetch(
     for (const user of users()) {
       const profile = profiles[user.id];
       if (user.role !== "seeker" || !profile || profile.completeness < MIN_SEARCHABLE) continue;
-      const months = profile.experience.reduce((sum, row) => {
-        const from = Date.parse(row.start);
-        const to = row.end ? Date.parse(row.end) : now();
-        return Number.isNaN(from) || Number.isNaN(to) ? sum : sum + Math.max(0, (to - from) / (30.44 * 86_400_000));
-      }, 0);
-      real.push({
-        candidate_id: user.id,
-        headline: profile.headline,
-        summary: profile.summary,
-        location: profile.location,
-        expected_salary: profile.expected_salary,
-        availability: profile.availability,
-        years_experience: Math.round((months / 12) * 10) / 10,
-        completeness: profile.completeness,
-        skills: profile.skills,
-        experience: profile.experience,
-        education: profile.education.map((row) => ({ ...row, start: row.start ?? null, end: row.end ?? null })),
-        has_cv: profile.cv !== null,
-        email: user.email,
-        phone: user.phone,
-      });
+      real.push(candidateFromProfile(user, profile));
     }
     return [...MOCK_CANDIDATES, ...real];
+  }
+
+  /** A saved seeker profile as a candidate. */
+  function candidateFromProfile(user: StoredUser, profile: ReturnType<MockStore["loadProfiles"]>[string]): MockCandidate {
+    const months = profile.experience.reduce((sum, row) => {
+      const from = Date.parse(row.start);
+      const to = row.end ? Date.parse(row.end) : now();
+      return Number.isNaN(from) || Number.isNaN(to) ? sum : sum + Math.max(0, (to - from) / (30.44 * 86_400_000));
+    }, 0);
+    return {
+      candidate_id: user.id,
+      headline: profile.headline,
+      summary: profile.summary,
+      location: profile.location,
+      expected_salary: profile.expected_salary,
+      availability: profile.availability,
+      years_experience: Math.round((months / 12) * 10) / 10,
+      completeness: profile.completeness,
+      skills: profile.skills,
+      experience: profile.experience,
+      education: profile.education.map((row) => ({ ...row, start: row.start ?? null, end: row.end ?? null })),
+      has_cv: profile.cv !== null,
+      email: user.email,
+      phone: user.phone,
+    };
+  }
+
+  /** GET /employers/me/jobs/{id}/applications: who applied, newest first. Read only; there is no contact field. */
+  function applicantsOf(job: Job, query: URLSearchParams): Response {
+    const limit = Number(query.get("limit") ?? 20);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, "validation_error", "Some fields are invalid.", { limit: "Use a number from 1 to 100." });
+    const people = users();
+    const profiles = store.loadProfiles();
+    const rows = store
+      .loadApplications()
+      .filter((row) => row.job_id === job.id)
+      .sort(newestFirst)
+      .map((row) => {
+        const made = MOCK_CANDIDATES.find((c) => c.candidate_id === row.seeker_id);
+        const owner = people.find((person) => person.id === row.seeker_id);
+        const profile = profiles[row.seeker_id];
+        const c = made ?? (owner && profile ? candidateFromProfile(owner, profile) : null);
+        // Built field by field: the email and phone never go into this answer.
+        const candidate = c
+          ? { seeker_id: c.candidate_id, headline: c.headline, location: c.location, years_experience: c.years_experience, skills: c.skills, completeness: c.completeness }
+          : { seeker_id: row.seeker_id, headline: "", location: "", years_experience: 0, skills: [], completeness: 0 };
+        return { id: row.id, status: row.status, created_at: row.created_at, candidate };
+      });
+    const skip = Number(query.get("cursor") ?? 0) || 0;
+    return json(200, { items: rows.slice(skip, skip + limit), next_cursor: skip + limit < rows.length ? String(skip + limit) : null });
+  }
+
+  /** Mock mode only: a newly published job gets two made-up applicants, so the employer's first look is not empty. */
+  function seedApplicants(job: Job): MockApplication[] {
+    const at = [...job.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    return [0, 1].map((n) => ({
+      id: `00000000-0000-4000-9a00-${String(now() % 1_000_000_000).padStart(9, "0")}${String(applicationSerial.n++ % 1000).padStart(3, "0")}`,
+      seeker_id: MOCK_CANDIDATES[(at + n * 3) % MOCK_CANDIDATES.length].candidate_id,
+      job_id: job.id,
+      // The older one has been looked at. Nothing in the API lets an employer do this; it only shows the word.
+      status: n === 0 ? "reviewed" : "submitted",
+      created_at: new Date(now() - (2 - n) * 60_000).toISOString(),
+    }));
   }
 
   /** The gate every employer-only route has: approved employers pass, pending and rejected get not_approved. */
@@ -1191,13 +1237,15 @@ export function createMockFetch(
       if (!job.title.trim()) fields.title = "Add a job title before publishing.";
       if (!job.description.trim()) fields.description = "Add a description before publishing.";
       if (Object.keys(fields).length > 0) return fail(422, "validation_error", "This job is not ready to publish.", fields);
-      return replace({ ...job, status: "open", updated_at: stamp() });
+      const seeds = options.seedApplicants ? seedApplicants(job) : [];
+      if (seeds.length > 0) store.saveApplications([...store.loadApplications(), ...seeds]);
+      return replace({ ...job, status: "open", applicant_count: job.applicant_count + seeds.length, updated_at: stamp() });
     }
     if (action === "close" && method === "POST") {
       if (job.status !== "open") return fail(409, "conflict", job.status === "draft" ? "Only a published job can be closed." : "This job is already closed.");
       return replace({ ...job, status: "closed", updated_at: stamp() });
     }
-    if (action === "applications" && method === "GET") return json(200, { items: [], next_cursor: null });
+    if (action === "applications" && method === "GET") return applicantsOf(job, query);
     return null;
   }
 
@@ -1368,7 +1416,7 @@ export function createMockFetch(
     const d = new Date(now());
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
   };
-  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates", jobdraft: "job drafts" };
+  const FEATURE_WORDS: Record<AiFeature, string> = { review: "CV reviews", rewrite: "CV rewrites", create: "CV creates", jobdraft: "job drafts", summary: "candidate summaries" };
 
   function consentBody(user: StoredUser) {
     const ai = store.loadAi();
@@ -1432,6 +1480,64 @@ export function createMockFetch(
       const notes = { ...(body as { role: string; duties: string }), duties: String(body.duties).replace(/\[demo:\w+\]/g, "") } as Parameters<typeof buildJobDraft>[0];
       const draft: AiJobDraft = { ...buildJobDraft(notes), usage: usageOf(user, "jobdraft") };
       return json(200, draft);
+    } finally {
+      aiBusy.delete(user.id);
+    }
+  }
+
+  /**
+   * POST /ai/candidates/{id}/summary: approved employers. The rule-based reasons are always built; the AI
+   * summary only when the candidate agreed. An answer is kept per employer, candidate and job, and served again
+   * free and at once until the profile or the job changes. The demo switch forces the same failures as the
+   * other helpers.
+   */
+  async function candidateSummary(user: StoredUser, method: string, candidateId: string, body: Record<string, unknown>): Promise<Response | null> {
+    if (method !== "POST") return null;
+    const blocked = employerOnly(user);
+    if (blocked) return blocked;
+    const state = store.loadAi();
+    const mode = state.mode;
+    if (mode === "disabled") return fail(503, "ai_disabled", "The AI helper is switched off at the moment. Please try again later.");
+    if (mode === "budget") return fail(503, "ai_budget_reached", "The AI helper has reached its limit for this month. It will be back next month.");
+
+    const jobId = typeof body.job_id === "string" ? body.job_id : "";
+    const job = (store.loadJobs()[user.id] ?? []).find((row) => row.id === jobId);
+    const candidate = candidateOf(user, candidateId);
+    const key = `${user.id}:${candidateId}:${jobId}`;
+    const seen = Boolean(job && candidate && state.summarised?.[key] === fingerprint(candidate, job));
+
+    if (mode === "limit" || (!seen && usageOf(user, "summary").remaining === 0)) return limitReached("summary");
+    if (mode === "busy" || (!seen && aiBusy.has(user.id))) return busyResponse();
+
+    if (!jobId) return fail(422, "validation_error", "Some fields are invalid.", { job_id: "Choose one of your jobs." });
+    if (!job) return fail(404, "not_found", "We couldn't find that job.");
+    if (!candidate) return fail(404, "not_found", "We couldn't find that candidate.");
+
+    const why = buildWhy(candidate, job);
+    const agreed = !SEED_NOT_AGREED.has(candidateId) && (MOCK_CANDIDATES.some((c) => c.candidate_id === candidateId) || state.consent[candidateId]?.version === AI_VERSION);
+    const answer = { candidate_id: candidateId, job_id: jobId, why };
+    if (!agreed) {
+      // Nothing goes to the AI and nothing is counted.
+      return json(200, { ...answer, ai_summary_available: false, unavailable_reason: "candidate_has_not_agreed", summary: null, cached: false, usage: null });
+    }
+    if (seen) {
+      return json(200, { ...answer, ai_summary_available: true, unavailable_reason: null, summary: buildAiSummary(candidate, job, why), cached: true, usage: null });
+    }
+
+    aiBusy.add(user.id);
+    try {
+      if (aiDelay > 0) await new Promise((resolve) => setTimeout(resolve, aiDelay));
+      if (mode === "unavailable") return fail(503, "ai_unavailable", "The AI helper is busy or not reachable right now. Please try again in a few minutes.");
+      if (mode === "error") return fail(502, "ai_error", "The AI helper could not finish this request. Please try again later.");
+      if (mode === "bad_output") return fail(502, "ai_bad_output", "The AI helper did not give a usable answer this time. Please try again.");
+      const usedKey = `${monthKey()}:summary`;
+      const fresh = store.loadAi();
+      store.saveAi({
+        ...fresh,
+        used: { ...fresh.used, [user.id]: { ...fresh.used[user.id], [usedKey]: (fresh.used[user.id]?.[usedKey] ?? 0) + 1 } },
+        summarised: { ...fresh.summarised, [key]: fingerprint(candidate, job) },
+      });
+      return json(200, { ...answer, ai_summary_available: true, unavailable_reason: null, summary: buildAiSummary(candidate, job, why), cached: false, usage: usageOf(user, "summary") });
     } finally {
       aiBusy.delete(user.id);
     }
@@ -1558,6 +1664,9 @@ export function createMockFetch(
 
     // Only this one path waits here, so other calls reach the helper in the same tick as before.
     if (path === "/ai/jobs/draft") return (await jobDraft(user, method, path, body)) ?? fail(404, "not_found", "We couldn't find that.");
+
+    const summarise = path.match(/^\/ai\/candidates\/([^/]+)\/summary$/);
+    if (summarise) return (await candidateSummary(user, method, decodeURIComponent(summarise[1]), body)) ?? fail(404, "not_found", "We couldn't find that.");
 
     const helper = await ai(user, method, path, body);
     if (helper) return helper;

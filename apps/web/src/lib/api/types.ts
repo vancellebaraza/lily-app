@@ -393,3 +393,43 @@ export type Application = { id: string; job_id: string; status: ApplicationStatu
 /** A row of `GET /seekers/me/applications`. A job closed since then still shows, with `job_status: "closed"`. */
 export type MyApplication = Application & { job_title: string; company_name: string; job_status: JobStatus };
 export type MyApplicationPage = { items: MyApplication[]; next_cursor: string | null };
+
+/* ---------- Employer: applicants and the AI match summary (contract: GET /employers/me/jobs/{id}/applications, POST /ai/candidates/{id}/summary) ---------- */
+
+/**
+ * One person who applied. The API gives no name, email, phone or CV link, and no match score: the
+ * headline is the nearest thing to a name. The status can only be read; no route changes it.
+ */
+export type Applicant = {
+  id: string;
+  status: ApplicationStatus;
+  created_at: string;
+  candidate: {
+    seeker_id: string;
+    headline: string;
+    location: string;
+    years_experience: number;
+    skills: CandidateSkill[];
+    completeness: number;
+  };
+};
+export type ApplicantPage = { items: Applicant[]; next_cursor: string | null };
+
+/** What the AI wrote. Plain text; the server rejects any with contact details, scores or advice. */
+export type AiMatchSummary = { text: string; strongest_points: string[]; gaps: string[] };
+
+/**
+ * `POST /ai/candidates/{id}/summary`. `why` is always there and is made without AI. The AI part is only
+ * there when `ai_summary_available` is true. It never changes the match score or the order of results.
+ */
+export type MatchExplanation = {
+  candidate_id: string;
+  job_id: string;
+  why: { strengths: string[]; gaps: string[] };
+  ai_summary_available: boolean;
+  unavailable_reason: null | "candidate_has_not_agreed" | "not_available";
+  summary: AiMatchSummary | null;
+  /** True when this is an earlier answer served again: quick, and it used none of the allowance. */
+  cached: boolean;
+  usage: AiUsage | null;
+};

@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import type { Candidate } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { ContactCard } from "./ContactCard";
+import { MatchExplain } from "./MatchExplain";
 import { availabilityLabel, salaryLabel, yearsLabel } from "./labels";
 import { UnlockFlow } from "./UnlockFlow";
 import { readFailure, useCandidate, useContact } from "./useTalent";
@@ -104,8 +105,12 @@ function PageSkeleton() {
 }
 
 export function CandidatePage({ id }: { id: string }) {
-  const from = useSearchParams().get("from") ?? "";
-  const back = `/employer/talent${from ? `?${from}` : ""}`;
+  const params = useSearchParams();
+  const from = params.get("from") ?? "";
+  // The job this person is seen for: chosen on Find talent (it is inside `from`), or the job they applied to.
+  const jobId = (params.get("job") ?? new URLSearchParams(from).get("job") ?? "").trim().slice(0, 64);
+  const fromApplicants = params.get("ctx") === "applicants" && jobId !== "";
+  const back = fromApplicants ? `/employer/jobs/${encodeURIComponent(jobId)}/applicants` : `/employer/talent${from ? `?${from}` : ""}`;
   const candidate = useCandidate(id);
   const unlocked = candidate.data?.unlocked === true;
   const contact = useContact(id, unlocked);
@@ -113,7 +118,7 @@ export function CandidatePage({ id }: { id: string }) {
 
   const backLink = (
     <Link href={back} className="press -ml-3 inline-flex min-h-touch items-center self-start rounded-pill px-3 font-semibold text-accent hover:bg-accent-tint">
-      ← Back to results
+      {fromApplicants ? "← Back to applicants" : "← Back to results"}
     </Link>
   );
 
@@ -167,6 +172,8 @@ export function CandidatePage({ id }: { id: string }) {
       ) : (
         <UnlockFlow candidate={data} onUnlocked={() => setJustUnlocked(true)} />
       )}
+
+      {jobId ? <MatchExplain candidateId={data.candidate_id} jobId={jobId} /> : null}
 
       <Profile candidate={data} />
     </div>

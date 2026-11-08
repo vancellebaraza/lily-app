@@ -147,6 +147,11 @@ function JobRow({ job, asking, onAsk, note, onNote }: { job: JobSummary; asking:
                 View<span className="sr-only">: {job.title}</span>
               </Link>
             )}
+            {job.status !== "draft" ? (
+              <Link href={`/employer/jobs/${encodeURIComponent(job.id)}/applicants`} className={buttonClass("secondary", "min-h-touch")}>
+                Applicants ({job.applicant_count})<span className="sr-only">: {job.title}</span>
+              </Link>
+            ) : null}
             {job.status === "draft" ? (
               <Button
                 ref={opener}

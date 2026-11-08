@@ -155,7 +155,7 @@ for (const [name, size] of [
 
       await asEmployer(page);
       await page.goto("/employer/jobs");
-      await expect(page.getByRole("article").filter({ hasText: "Stock counter" })).toContainText("1 applicant");
+      await expect(page.getByRole("article").filter({ hasText: "Stock counter" })).toContainText("3 applicants");
       await page.getByRole("button", { name: "Close Stock counter" }).click();
       await page.getByRole("button", { name: "Yes, close it" }).click();
       await expect(page.getByRole("article").filter({ hasText: "Stock counter" })).toContainText("Closed");

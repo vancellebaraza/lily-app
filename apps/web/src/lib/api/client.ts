@@ -16,6 +16,8 @@ import type {
   JobInput,
   JobPage,
   Application,
+  ApplicantPage,
+  MatchExplanation,
   JobBrowseParams,
   MyApplicationPage,
   PublicJobDetail,
@@ -293,6 +295,18 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     },
     /** A draft, closed or unknown job is 404. */
     getPublicJob: (id: string) => request<PublicJobDetail>("GET", `/jobs/${encodeURIComponent(id)}`),
+    /** Employer: who applied for one of their jobs, newest first. Read only: the API has no way to change a status. */
+    listApplicants: (jobId: string, cursor?: string | null, limit = 20) => {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor) query.set("cursor", cursor);
+      return request<ApplicantPage>("GET", `/employers/me/jobs/${encodeURIComponent(jobId)}/applications?${query}`);
+    },
+    /**
+     * Employer: why this candidate fits this job. Always has the rule-based reasons; the AI summary only
+     * when `ai_summary_available`. Takes seconds when the AI is asked, no wait when it is cached.
+     */
+    explainMatch: (candidateId: string, jobId: string) =>
+      request<MatchExplanation>("POST", `/ai/candidates/${encodeURIComponent(candidateId)}/summary`, { job_id: jobId }),
     /** 201 a new application. 409 already applied. 404 the job is not open. */
     applyToJob: (id: string) => request<Application>("POST", `/jobs/${encodeURIComponent(id)}/apply`),
     listMyApplications: (cursor?: string | null) => {
