@@ -35,6 +35,8 @@ The HTTP status plus:
 | 403 | `not_unlocked` (candidate contact not unlocked) |
 | 404 | `not_found` |
 | 409 | `conflict` |
+| 409 | `already_unlocked` (starting a payment for a candidate this employer already unlocked) |
+| 409 | `payment_under_review` (starting a payment while an earlier payment for that candidate is being checked) |
 | 422 | `validation_error` |
 | 429 | `rate_limited` (has a `Retry-After` header in seconds) |
 | 403 | `ai_consent_required` (AI helper: the seeker has not agreed yet) |
@@ -47,11 +49,15 @@ The HTTP status plus:
 
 ```
 user = {id, email, full_name, phone, role: "seeker"|"employer"|"admin", email_verified,
-        approval_status: null|"pending"|"approved"|"rejected"}
+        approval_status: null|"pending"|"approved"|"rejected", approval_reason: null|string}
 session = {user, csrf_token}
 ```
 
 Employers start with `approval_status: "pending"`. Seekers and admins have `null`.
+`approval_reason` is the plain-text reason an admin gave when rejecting an employer. It is set only
+for an employer whose `approval_status` is `"rejected"` and the admin gave a reason; it is `null`
+for everyone else (always present in the object). It comes with every response that returns `user`
+(`/auth/me`, login, signup), and only ever for the account itself.
 
 ## Auth
 
@@ -585,12 +591,18 @@ Returns **200** `{"items": [result], "next_cursor": null | "string"}`:
 ```
 result = {candidate_id, headline, location, years_experience, availability, expected_salary,
           completeness, skills: [{name, years}],
-          match: {score, skills, experience, location, salary, quality, matched_skills: [string]}}
+          match: {score, skills, experience, location, salary, quality,
+                  max: {skills, experience, location, salary, quality}, matched_skills: [string]},
+          unlock_status: "locked"|"pending"|"under_review"|"unlocked"}
 ```
 
 `candidate_id` is the seeker's user id (use it with the candidate routes). `match.skills` to
-`match.quality` are the points each factor gave (out of its weight, one decimal); `score` is their
-sum rounded to an integer. **There is no name, email, phone or other contact field**, and the
+`match.quality` are the points each factor gave (one decimal); `score` is their
+sum rounded to an integer. `match.max` is the most each factor can give, read from the scoring
+weights (`settings.scoring_weights`, defaults skills 40, experience 25, location 15, salary 10,
+quality 10), so a bar can be drawn as `skills / max.skills` and the weights can change without a
+frontend release. `unlock_status` is for the calling employer (see `GET /api/candidates/{id}`); it
+costs one extra query per page, not per row. **There is no name, email, phone or other contact field**, and the
 response type does not have one.
 
 ### GET /api/candidates/{id}: built
@@ -603,12 +615,19 @@ candidate = {candidate_id, headline, summary, location, expected_salary: integer
              skills: [{name, years}],
              experience: [{company, title, start, end, description}],
              education: [{school, qualification, start, end}],
-             has_cv: boolean, unlocked: boolean}
+             has_cv: boolean, unlocked: boolean,
+             unlock_status: "locked"|"pending"|"under_review"|"unlocked"}
 ```
 
 Only a searchable (`approved`) profile can be viewed; a draft, hidden or unknown profile gives
-**404** `not_found`. `unlocked` is true when this employer has an unlock for this candidate; other
-employers' unlocks never count. `has_cv` says whether a CV exists and nothing more: employers
+**404** `not_found`. `unlock_status` is for the calling employer only (other employers' payments and
+unlocks never count):
+- `unlocked`: this employer has an unlock; fetch the contact. (`unlocked: true` is the same fact,
+  kept for older code.)
+- `under_review`: a payment for this candidate is held for a person to check; do not offer to pay.
+- `pending`: a payment is running (the M-Pesa prompt was sent and has not timed out).
+- `locked`: nothing paid and nothing running (also after a payment failed or expired).
+When several apply the first in this list wins. `has_cv` says whether a CV exists and nothing more: employers
 cannot download the file. **There is no name, email, phone or other contact field.** Experience
 and education are newest first.
 
@@ -652,7 +671,8 @@ with **200** and no second prompt is sent (the phone in the body is then ignored
 | Status | Meaning |
 | --- | --- |
 | 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) |
-| 409 `conflict` | this employer has already unlocked the candidate, or a payment for this candidate is under review (`needs_review`) |
+| 409 `already_unlocked` | this employer has already unlocked the candidate |
+| 409 `payment_under_review` | an earlier payment for this candidate is under review (`needs_review`); do not pay again |
 | 422 `validation_error` | bad phone or an extra field (`fields` names it) |
 | 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
 | 502 `provider_unavailable` | the provider could not be reached; the payment is marked failed and the employer may try again at once |
@@ -680,7 +700,8 @@ expected (wrong amount, no receipt, a malformed receipt, or a receipt already us
 payment). Nothing is unlocked automatically and the server stops asking the provider; a person
 resolves it (there is no route for that yet). Show the employer "We received your payment and are
 checking it" and do not offer a second payment: `POST /api/payments/stk` for that candidate gives
-**409** `conflict` while one payment is under review.
+**409** `payment_under_review` while one payment is under review (`already_unlocked` wins if the
+candidate is unlocked too).
 
 ### POST /api/payments/callback/{secret}: built, provider only
 Public (no cookie, no CSRF). `{secret}` is `PAYMENT_CALLBACK_SECRET`, compared in constant time;
@@ -746,15 +767,15 @@ Rules for both decisions:
 
 ### GET /api/admin/payments: built
 Role `admin` only (others **403**, signed-out **401**). Every payment, newest first (`created_at`
-descending, `id` descending), keyset paged. Query: `status=pending|paid|failed|expired|needs_review`
-(none = all), `limit` 1 to 100 (default 20), `cursor`. A bad `status`, `limit` or `cursor` gives
+descending, `id` descending), keyset paged. Query: `status=pending|succeeded|failed|expired|needs_review`
+(none = all; the old word `paid` is no longer accepted and gives **422**), `limit` 1 to 100 (default 20), `cursor`. A bad `status`, `limit` or `cursor` gives
 **422**. Returns **200**:
 
 ```
 {"items": [payment], "next_cursor": null | "string", "needs_review_count": 0}
 
 payment = {id, employer_id, employer_name, target_type: "unlock"|"course", target_id,
-           amount_kes, phone: "*********678", status, mpesa_receipt | null, failure_reason | null,
+           amount_kes, phone: "*********678", status: same words as above, mpesa_receipt | null, failure_reason | null,
            review_reason | null, reported_amount_kes | null, reported_receipt | null,
            created_at, expires_at, paid_at | null, last_queried_at | null}
 ```

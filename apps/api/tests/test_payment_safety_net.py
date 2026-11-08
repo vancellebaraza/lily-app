@@ -310,7 +310,9 @@ async def test_the_employer_cannot_pay_again_while_a_payment_is_under_review(
     answer_with(monkeypatch, ProviderStatus("succeeded", receipt="MOCKSHORT1", amount_kes=1))
     await recheck_payment_job(uuid.UUID(pid))
     again = await start(client, boss, cand)
-    assert again.status_code == 409 and "reviewed" in again.json()["error"]["message"]
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "payment_under_review"
+    assert "reviewed" in again.json()["error"]["message"]
     assert await count(owner_engine, "SELECT count(*) FROM payments") == 1
     other = await start(client, await employer(owner_engine), cand)  # others are not affected
     assert other.status_code == 201

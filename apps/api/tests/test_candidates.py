@@ -98,7 +98,7 @@ async def test_detail_shows_the_full_profile_without_contact_data(
     assert set(body) == {
         "candidate_id", "headline", "summary", "location", "expected_salary", "availability",
         "years_experience", "completeness", "skills", "experience", "education", "has_cv",
-        "unlocked",
+        "unlocked", "unlock_status",
     }  # fmt: skip
     assert body["candidate_id"] == str(who.user_id) and body["headline"] == "Backend dev"
     assert body["summary"] == "Builds APIs." and body["location"] == "Nairobi"
@@ -114,6 +114,7 @@ async def test_detail_shows_the_full_profile_without_contact_data(
         {"school": "UoN", "qualification": "BSc", "start": "2014-09-01", "end": "2018-06-30"}
     ]
     assert body["has_cv"] is False and body["unlocked"] is False
+    assert body["unlock_status"] == "locked"
     assert keys_in(body) & CONTACT_KEYS == set()
     blob = json.dumps(body).lower()
     assert email.lower() not in blob and phone not in blob and "@" not in blob

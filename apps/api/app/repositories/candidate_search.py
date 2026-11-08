@@ -18,19 +18,31 @@ from app.errors import forbidden
 from app.models import SeekerSkill, Skill
 from app.pagination import decode_score_cursor, encode_score_cursor
 from app.principal import Principal
+from app.repositories.unlock_status import unlock_statuses
 from app.schemas.jobs import SkillLevel
-from app.schemas.search import Availability, CandidatePage, CandidateResult, MatchOut
+from app.schemas.search import (
+    Availability,
+    CandidatePage,
+    CandidateResult,
+    MatchMax,
+    MatchOut,
+)
 
 # How far ahead each availability promise reaches: "1_month" also returns people available now.
 AVAILABILITY_RANK = {"now": 0, "1_month": 1, "3_months": 2}
 
+# Used only when the settings table has no `scoring_weights` row (or lacks a key). The weights are
+# the maximum points of each part, they are read from the settings table by the query below and
+# returned with every result, so this is the only place the numbers appear in code.
+DEFAULT_WEIGHTS = {"skills": 40, "experience": 25, "location": 15, "salary": 10, "quality": 10}
+
 SEARCH_SQL = """
 WITH w AS MATERIALIZED (
-    SELECT coalesce((v->>'skills')::numeric, 40)     AS ws,
-           coalesce((v->>'experience')::numeric, 25) AS we,
-           coalesce((v->>'location')::numeric, 15)   AS wl,
-           coalesce((v->>'salary')::numeric, 10)     AS wsal,
-           coalesce((v->>'quality')::numeric, 10)    AS wq
+    SELECT coalesce((v->>'skills')::numeric, CAST(:d_skills AS numeric))         AS ws,
+           coalesce((v->>'experience')::numeric, CAST(:d_experience AS numeric)) AS we,
+           coalesce((v->>'location')::numeric, CAST(:d_location AS numeric))     AS wl,
+           coalesce((v->>'salary')::numeric, CAST(:d_salary AS numeric))         AS wsal,
+           coalesce((v->>'quality')::numeric, CAST(:d_quality AS numeric))       AS wq
     FROM (SELECT coalesce((SELECT value FROM settings WHERE key = 'scoring_weights'),
                           '{}'::jsonb) AS v) x
 ),
@@ -87,7 +99,9 @@ SELECT user_id, headline, location, years_experience, availability, expected_sal
        completeness, score, matched,
        round(p_skills, 1) AS p_skills, round(p_experience, 1) AS p_experience,
        round(p_location, 1) AS p_location, round(p_salary, 1) AS p_salary,
-       round(p_quality, 1) AS p_quality
+       round(p_quality, 1) AS p_quality,
+       (SELECT ws FROM w) AS ws, (SELECT we FROM w) AS we, (SELECT wl FROM w) AS wl,
+       (SELECT wsal FROM w) AS wsal, (SELECT wq FROM w) AS wq
 FROM final
 WHERE CAST(:cscore AS int) IS NULL
    OR score < CAST(:cscore AS int)
@@ -141,6 +155,7 @@ class CandidateSearchRepository:
                         "min_exp": Decimal(str(criteria.min_experience_years))
                         if criteria.min_experience_years is not None
                         else None,
+                        **{f"d_{k}": v for k, v in DEFAULT_WEIGHTS.items()},
                         "cscore": cscore,
                         "cid": cid,
                         "lim": limit + 1,
@@ -152,6 +167,7 @@ class CandidateSearchRepository:
         )
         page = rows[:limit]
         skills = await self._skills_for([r["user_id"] for r in page])
+        statuses = await unlock_statuses(self.db, actor, [r["user_id"] for r in page])
         items = [
             CandidateResult(
                 candidate_id=r["user_id"],
@@ -169,8 +185,16 @@ class CandidateSearchRepository:
                     location=float(r["p_location"]),
                     salary=float(r["p_salary"]),
                     quality=float(r["p_quality"]),
+                    max=MatchMax(
+                        skills=float(r["ws"]),
+                        experience=float(r["we"]),
+                        location=float(r["wl"]),
+                        salary=float(r["wsal"]),
+                        quality=float(r["wq"]),
+                    ),
                     matched_skills=list(r["matched"]),
                 ),
+                unlock_status=statuses[r["user_id"]],
             )
             for r in page
         ]

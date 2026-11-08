@@ -24,6 +24,10 @@ FROM payments p JOIN users u ON u.id = p.user_id
 """
 
 
+_STORED = {"succeeded": "paid"}  # the database says "paid"; the API says "succeeded"
+_SHOWN = {"paid": "succeeded"}
+
+
 def mask_phone_tail(last3: str) -> str:
     """Show only the last 3 digits of a (12 digit) phone number."""
     return "*" * 9 + last3
@@ -47,7 +51,7 @@ class AdminPaymentRepository:
         params: dict[str, Any] = {"n": limit + 1}
         if status is not None:
             where.append("p.status = :status")
-            params["status"] = status
+            params["status"] = _STORED.get(status, status)
         if cursor is not None:
             when, last_id = decode_cursor(cursor)
             where.append("(p.created_at, p.id) < (:when, :last_id)")
@@ -84,7 +88,7 @@ class AdminPaymentRepository:
                     target_id=r["target_id"],
                     amount_kes=r["amount_kes"],
                     phone=mask_phone_tail(r["phone_last3"]),
-                    status=cast(AdminPaymentStatus, r["status"]),
+                    status=cast(AdminPaymentStatus, _SHOWN.get(r["status"], r["status"])),
                     mpesa_receipt=r["mpesa_receipt"],
                     failure_reason=r["failure_reason"],
                     review_reason=r["review_reason"],

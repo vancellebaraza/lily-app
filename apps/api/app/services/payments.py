@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ratelimit
 from app.config import get_settings
 from app.db import get_sessionmaker
-from app.errors import AppError, conflict, not_found
+from app.errors import AppError, not_found
 from app.integrations.payments.base import (
     FAILURE_CODES,
     PaymentProvider,
@@ -82,11 +82,13 @@ class PaymentService:
         # One employer + candidate at a time: a second request waits here, then sees the first.
         await repo.lock_start(actor, candidate_id)
         if await repo.is_unlocked(actor, candidate_id):
-            raise conflict("You have already unlocked this candidate.")
+            raise AppError(409, "already_unlocked", "You have already unlocked this candidate.")
         if await repo.has_needs_review(actor, candidate_id):
-            raise conflict(
+            raise AppError(
+                409,
+                "payment_under_review",
                 "A payment for this candidate is being reviewed. Please contact support "
-                "instead of paying again."
+                "instead of paying again.",
             )
         await repo.expire_stale_pending(actor, candidate_id)
         existing = await repo.find_pending(actor, candidate_id)

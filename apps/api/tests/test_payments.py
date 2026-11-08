@@ -173,14 +173,14 @@ async def test_unknown_and_non_searchable_candidates_are_404(
     assert provider().pushes == []
 
 
-async def test_already_unlocked_is_a_409_conflict_and_nothing_is_started(
+async def test_already_unlocked_is_a_409_and_nothing_is_started(
     client: httpx.AsyncClient, owner_engine: AsyncEngine
 ) -> None:
     boss, cand = await employer(owner_engine), await candidate(owner_engine)
     await make_unlock(owner_engine, boss, cand)
     before = await count(owner_engine, "SELECT count(*) FROM payments")
     r = await start(client, boss, cand)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
+    assert r.status_code == 409 and r.json()["error"]["code"] == "already_unlocked"
     assert await count(owner_engine, "SELECT count(*) FROM payments") == before
     assert provider().pushes == []
 

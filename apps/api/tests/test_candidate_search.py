@@ -126,10 +126,10 @@ async def test_results_never_contain_contact_or_name_data(
     assert {i["candidate_id"] for i in r.json()["items"]} == {str(p.user_id) for p in people}
     assert set(r.json()["items"][0]) == {
         "candidate_id", "headline", "location", "years_experience", "availability",
-        "expected_salary", "completeness", "skills", "match",
+        "expected_salary", "completeness", "skills", "match", "unlock_status",
     }  # fmt: skip
     assert set(r.json()["items"][0]["match"]) == {
-        "score", "skills", "experience", "location", "salary", "quality", "matched_skills",
+        "score", "skills", "experience", "location", "salary", "quality", "max", "matched_skills",
     }  # fmt: skip
 
 
@@ -271,6 +271,8 @@ async def test_skill_factor_full_ratio_or_zero_per_requested_skill(
     assert got[str(a.user_id)]["match"] == {
         "score": 88, "skills": 30.0, "experience": 25.0, "location": 15.0, "salary": 10.0,
         "quality": 8.0, "matched_skills": ["python", "sql"],
+        "max": {"skills": 40.0, "experience": 25.0, "location": 15.0, "salary": 10.0,
+                "quality": 10.0},
     }  # fmt: skip
     assert got[str(b.user_id)]["match"]["skills"] == 20.0  # python full, sql missing: 0.5
     assert got[str(b.user_id)]["match"]["score"] == 78

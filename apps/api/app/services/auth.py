@@ -71,6 +71,9 @@ class AuthService:
             role=user.role,
             email_verified=user.email_verified,
             approval_status=user.approval_status,
+            approval_reason=user.approval_reason
+            if user.role == "employer" and user.approval_status == "rejected"
+            else None,
         )
 
     async def _open_session(self, user: User, user_agent: str | None) -> str:

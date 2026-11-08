@@ -8,12 +8,13 @@ come from app/repositories/contacts.py after an unlock.
 import uuid
 from typing import Literal, cast
 
-from sqlalchemy import exists, select, text
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden, not_found
 from app.models import Education, Experience, SeekerProfile, SeekerSkill, Skill, StoredFile
 from app.principal import Principal
+from app.repositories.unlock_status import unlock_statuses
 from app.schemas.jobs import SkillLevel
 from app.schemas.search import CandidateDetail, CandidateEducation, CandidateExperience
 
@@ -70,15 +71,7 @@ class CandidateRepository:
                 )
             ).scalar_one()
         )
-        unlocked = (
-            await self.db.execute(
-                text(
-                    "SELECT EXISTS (SELECT 1 FROM unlocks "
-                    "WHERE employer_id = :e AND seeker_id = :s)"
-                ),
-                {"e": actor.user_id, "s": seeker_id},
-            )
-        ).scalar_one()
+        unlock_status = (await unlock_statuses(self.db, actor, [seeker_id]))[seeker_id]
         return CandidateDetail(
             candidate_id=seeker_id,
             headline=profile.headline,
@@ -109,5 +102,6 @@ class CandidateRepository:
                 for e in education
             ],
             has_cv=has_cv,
-            unlocked=bool(unlocked),
+            unlocked=unlock_status == "unlocked",
+            unlock_status=unlock_status,
         )

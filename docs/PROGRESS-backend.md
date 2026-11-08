@@ -425,6 +425,19 @@ about 10,000.
   seeker still has a consent version, and holds a share lock on the profile row until commit).
 - Where AI data is kept: see "Where AI data is stored" in backend.md.
 
+## Contract fixes for the frontend: done
+- (a) `unlock_status` (`locked|pending|under_review|unlocked`) on candidate detail and on every search
+  result; one batched query per page (`repositories/unlock_status.py`). `unlocked` is kept.
+- (b) 409 from `POST /api/payments/stk`: `already_unlocked` and `payment_under_review` (was `conflict`).
+- (c) Payment status words: the API says `succeeded` everywhere, including `GET /api/admin/payments`
+  and its `status` filter. Stored value stays `paid`; mapped at the edge in
+  `repositories/admin_payments.py`. The filter value `paid` is now a 422.
+- (d) `match.max` on every search result, from `settings.scoring_weights`; the defaults used when the
+  row is missing live in one place (`DEFAULT_WEIGHTS` in `candidate_search.py`) and are passed to the SQL.
+- (e) `user.approval_reason` for a rejected employer (null otherwise), on every response with `user`.
+- Breaking for an existing frontend: the two 409 codes (was `conflict`), the admin payments word
+  `paid` (response and filter). Additive: `unlock_status`, `match.max`, `approval_reason`.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

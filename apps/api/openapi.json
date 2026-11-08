@@ -117,7 +117,7 @@
           "status": {
             "enum": [
               "pending",
-              "paid",
+              "succeeded",
               "failed",
               "expired",
               "needs_review"
@@ -509,6 +509,16 @@
             "title": "Summary",
             "type": "string"
           },
+          "unlock_status": {
+            "enum": [
+              "locked",
+              "pending",
+              "under_review",
+              "unlocked"
+            ],
+            "title": "Unlock Status",
+            "type": "string"
+          },
           "unlocked": {
             "title": "Unlocked",
             "type": "boolean"
@@ -531,7 +541,8 @@
           "experience",
           "education",
           "has_cv",
-          "unlocked"
+          "unlocked",
+          "unlock_status"
         ],
         "title": "CandidateDetail",
         "type": "object"
@@ -699,6 +710,16 @@
             "title": "Skills",
             "type": "array"
           },
+          "unlock_status": {
+            "enum": [
+              "locked",
+              "pending",
+              "under_review",
+              "unlocked"
+            ],
+            "title": "Unlock Status",
+            "type": "string"
+          },
           "years_experience": {
             "title": "Years Experience",
             "type": "number"
@@ -713,7 +734,8 @@
           "expected_salary",
           "completeness",
           "skills",
-          "match"
+          "match",
+          "unlock_status"
         ],
         "title": "CandidateResult",
         "type": "object"
@@ -1601,8 +1623,42 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "MatchMax": {
+        "description": "The most each part can add, from the scoring weights (so they sum to 100 by default).",
+        "properties": {
+          "experience": {
+            "title": "Experience",
+            "type": "number"
+          },
+          "location": {
+            "title": "Location",
+            "type": "number"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "number"
+          },
+          "salary": {
+            "title": "Salary",
+            "type": "number"
+          },
+          "skills": {
+            "title": "Skills",
+            "type": "number"
+          }
+        },
+        "required": [
+          "skills",
+          "experience",
+          "location",
+          "salary",
+          "quality"
+        ],
+        "title": "MatchMax",
+        "type": "object"
+      },
       "MatchOut": {
-        "description": "Points each factor contributed (out of its weight), the integer total, and skills hit.",
+        "description": "Points each factor contributed (out of its maximum), the integer total, and skills hit.",
         "properties": {
           "experience": {
             "title": "Experience",
@@ -1618,6 +1674,9 @@
             },
             "title": "Matched Skills",
             "type": "array"
+          },
+          "max": {
+            "$ref": "#/components/schemas/MatchMax"
           },
           "quality": {
             "title": "Quality",
@@ -1643,6 +1702,7 @@
           "location",
           "salary",
           "quality",
+          "max",
           "matched_skills"
         ],
         "title": "MatchOut",
@@ -2562,6 +2622,17 @@
       },
       "UserOut": {
         "properties": {
+          "approval_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Reason"
+          },
           "approval_status": {
             "anyOf": [
               {
@@ -2616,7 +2687,8 @@
           "phone",
           "role",
           "email_verified",
-          "approval_status"
+          "approval_status",
+          "approval_reason"
         ],
         "title": "UserOut",
         "type": "object"
@@ -3194,7 +3266,7 @@
                 {
                   "enum": [
                     "pending",
-                    "paid",
+                    "succeeded",
                     "failed",
                     "expired",
                     "needs_review"

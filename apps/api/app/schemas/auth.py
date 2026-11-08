@@ -26,6 +26,8 @@ class UserOut(BaseModel):
     role: Literal["seeker", "employer", "admin"]
     email_verified: bool
     approval_status: Literal["pending", "approved", "rejected"] | None
+    # Why the account was rejected: set only for a rejected employer, null for everyone else.
+    approval_reason: str | None
 
 
 class SessionOut(BaseModel):

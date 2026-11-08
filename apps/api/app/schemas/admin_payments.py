@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-AdminPaymentStatus = Literal["pending", "paid", "failed", "expired", "needs_review"]
+# The same words as the employer payment status. Stored value "paid" is shown as "succeeded".
+AdminPaymentStatus = Literal["pending", "succeeded", "failed", "expired", "needs_review"]
 
 
 class AdminPaymentItem(BaseModel):

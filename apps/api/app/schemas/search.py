@@ -12,10 +12,23 @@ from pydantic import BaseModel
 from app.schemas.jobs import SkillLevel
 
 Availability = Literal["now", "1_month", "3_months"]
+# For the calling employer: locked (nothing paid), pending (a payment is running), under_review
+# (a payment is held for a person to check), unlocked (contact details can be fetched).
+UnlockStatus = Literal["locked", "pending", "under_review", "unlocked"]
+
+
+class MatchMax(BaseModel):
+    """The most each part can add, from the scoring weights (so they sum to 100 by default)."""
+
+    skills: float
+    experience: float
+    location: float
+    salary: float
+    quality: float
 
 
 class MatchOut(BaseModel):
-    """Points each factor contributed (out of its weight), the integer total, and skills hit."""
+    """Points each factor contributed (out of its maximum), the integer total, and skills hit."""
 
     score: int
     skills: float
@@ -23,6 +36,7 @@ class MatchOut(BaseModel):
     location: float
     salary: float
     quality: float
+    max: MatchMax
     matched_skills: list[str]
 
 
@@ -36,6 +50,7 @@ class CandidateResult(BaseModel):
     completeness: int
     skills: list[SkillLevel]
     match: MatchOut
+    unlock_status: UnlockStatus
 
 
 class CandidatePage(BaseModel):
@@ -71,7 +86,8 @@ class CandidateDetail(BaseModel):
     experience: list[CandidateExperience]
     education: list[CandidateEducation]
     has_cv: bool
-    unlocked: bool
+    unlocked: bool  # same as unlock_status == "unlocked"
+    unlock_status: UnlockStatus
 
 
 class ContactOut(BaseModel):
