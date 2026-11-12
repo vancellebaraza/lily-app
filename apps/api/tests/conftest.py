@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 # Set before the app is imported: tests use their own database (lily_test), the in-memory
@@ -114,6 +115,19 @@ def queued_rechecks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr("app.jobs.schedule.enqueue_recheck", record)
     return queued
+
+
+@pytest.fixture(autouse=True)
+def queued_reconciles(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUID]:
+    """The callback only queues a job. Record those instead of putting them on the real queue;
+    tests run them with tests.payment_helpers.run_queued_jobs(), which calls the real job."""
+    from tests import payment_helpers
+
+    payment_helpers.QUEUED_RECONCILES.clear()
+    monkeypatch.setattr(
+        "app.jobs.schedule.enqueue_reconcile", payment_helpers.QUEUED_RECONCILES.append
+    )
+    return payment_helpers.QUEUED_RECONCILES
 
 
 @pytest.fixture

@@ -178,9 +178,9 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
   source and fails if it names any table other than `payments` and `payment_callbacks`, builds SQL
   from anything but the fixed column list, or uses the ORM models.
 
-### The Daraja callback: acknowledge fast, work in a job
-The real M-Pesa (Daraja) integration is not built (`PAYMENTS_PROVIDER=mpesa` raises "not built"). When
-it is, the callback route must follow these rules:
+### The Daraja callback: acknowledge fast, work in a job (built)
+The real M-Pesa (Daraja) integration is not built (`PAYMENTS_PROVIDER=mpesa` raises "not built"), but
+the callback route already follows these rules, for the mock provider and for Daraja when it arrives:
 
 1. **Answer 200 at once.** Safaricom expects a reply within seconds and retries or gives up on a
    slow endpoint. The request does only what is cheap and local: check the secret in the path (404 if
@@ -196,9 +196,23 @@ it is, the callback route must follow these rules:
    the sweep finds the payment within a minute and for 24 hours. Jobs are idempotent, so a callback
    that arrives twice, or races the sweep, unlocks once.
 
-Today's mock provider does not follow rule 2 yet: `PaymentService.receive_callback` calls `reconcile()`
-inside the request, because the mock answers instantly and the tests rely on the unlock being done
-when the callback returns. Switch the route to queue the job when Daraja is added.
+**How it is built.** `PaymentService.receive_callback` checks the secret, finds the payment by the
+checkout request id in the body, stores the body, commits, then calls `schedule_reconcile()`
+(`app/jobs/schedule.py`). That sends the Celery task `payments.reconcile` (no delay) and gives up after
+2 seconds, so a dead or slow queue cannot hold the reply; it logs a warning and returns. The task runs
+`recheck_payment_job`, which is `PaymentService.reconcile()`, the same code as the 30-second re-check
+and the sweep. A body that names no known payment is stored and nothing is queued (the sweep covers
+the case where the callback came before we saved the checkout id). Every callback is stored and
+queues a job; the jobs are idempotent, so duplicates and races unlock once.
+
+Running the development stack therefore needs the worker (`scripts/run-worker`) for a callback to
+settle a payment quickly; without it the status poll and the sweep (beat) still settle it later.
+
+**In the tests.** The `queued_reconciles` fixture replaces only the broker call, so nothing goes to
+Redis. `tests/payment_helpers.py` gives `send_callback()` (the request alone), `run_queued_jobs()` (runs
+the real job function for each queued payment) and `post_callback()` (both, one after the other), so the
+real path is tested: request, queue, job. `tests/test_payment_callback.py` covers the fast reply,
+duplicates, a wrong secret, a down or hanging queue, and the sweep picking up a lost job.
 
 ### Contact details in profile text (built)
 `PUT /api/seekers/me` scans every free-text field with `app/services/contact_scan.py` and returns 422

@@ -169,9 +169,10 @@ class PaymentService:
     async def receive_callback(self, secret: str, raw_body: bytes) -> None:
         """The provider posted to our callback address.
 
-        Wrong secret: 404, nothing stored. Right secret: store the body exactly, then go and ask
-        the provider what really happened. Nothing in the body decides anything. Never raises
-        after the secret check, so the provider always gets a quick 200 and can retry freely.
+        Wrong secret: 404, nothing stored. Right secret: store the body exactly and queue a job that
+        asks the provider what really happened; nothing slow runs here, so the provider gets its
+        200 at once. Nothing in the body decides anything. If the job cannot be queued the sweep
+        finds the payment, so the answer is still 200. Repeats are harmless: the job is idempotent.
         """
         expected = get_settings().payment_callback_secret
         if not hmac.compare_digest(secret.encode(), expected.encode()):
@@ -185,13 +186,9 @@ class PaymentService:
         if payment is None:
             log.warning("callback for an unknown payment request")  # the sweep will find it
             return
-        try:
-            await self.reconcile(payment.id)
-        except Exception as exc:
-            log.error(
-                "callback reconcile failed",
-                extra={"ctx": {"payment_id": str(payment.id), "type": type(exc).__name__}},
-            )
+        from app.jobs.schedule import schedule_reconcile
+
+        await schedule_reconcile(payment.id)
 
     # --- shared by the callback, the status poll and the background jobs ---------------------
 

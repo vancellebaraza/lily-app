@@ -14,6 +14,9 @@ from app.integrations.payments.mock import MockPaymentProvider
 from tests.actors import Actor, make_actor
 from tests.search_helpers import make_candidate
 
+# Payment ids the callback has queued a reconcile job for (filled by the queued_reconciles fixture).
+QUEUED_RECONCILES: list[uuid.UUID] = []
+
 PHONE = "0712345678"
 FAIL_PHONE = "0712345670"  # ends in 0: the mock fails it
 
@@ -73,9 +76,28 @@ async def count(engine: AsyncEngine, sql: str, **params: Any) -> int:
         return int((await conn.execute(text(sql), params)).scalar_one())
 
 
-async def post_callback(client: httpx.AsyncClient, request_id: str, **extra: Any) -> httpx.Response:
+async def run_queued_jobs() -> list[str]:
+    """Run the reconcile jobs the callback queued, using the real job function (what a worker
+    would run). Returns what each one did."""
+    from app.jobs.payments import recheck_payment_job
+
+    done: list[str] = []
+    while QUEUED_RECONCILES:
+        done.append(await recheck_payment_job(QUEUED_RECONCILES.pop(0)))
+    return done
+
+
+async def send_callback(client: httpx.AsyncClient, request_id: str, **extra: Any) -> httpx.Response:
+    """Only the request: nothing is reconciled until run_queued_jobs() runs the queued job."""
     body = {"checkout_request_id": request_id, "result_code": 0, **extra}
     return await client.post(callback_url(), content=json.dumps(body))
+
+
+async def post_callback(client: httpx.AsyncClient, request_id: str, **extra: Any) -> httpx.Response:
+    """A callback, then the worker running the job it queued (the real path, one after the other)."""
+    response = await send_callback(client, request_id, **extra)
+    await run_queued_jobs()
+    return response
 
 
 async def pay_and_confirm(

@@ -22,6 +22,7 @@ from app.jobs.payments import (
 )
 from tests.payment_helpers import (
     FAIL_PHONE,
+    QUEUED_RECONCILES,
     backdate,
     candidate,
     count,
@@ -31,6 +32,7 @@ from tests.payment_helpers import (
     post_callback,
     provider,
     request_id_of,
+    run_queued_jobs,
     start,
     status,
 )
@@ -284,7 +286,8 @@ async def test_end_to_end_unlock_and_contact(
 async def test_the_mock_provider_settles_through_the_real_callback_handler(
     client: httpx.AsyncClient, owner_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With the delayed task switched on, a payment finishes without any help from the test."""
+    """With the delayed task switched on, the mock posts its own callback to the real handler; the
+    handler only queues the job, so the test then runs that job as a worker would."""
     monkeypatch.setenv("MOCK_PAYMENT_AUTO_CALLBACK", "true")
     monkeypatch.setenv("MOCK_PAYMENT_DELAY_SECONDS", "0.05")
     get_settings.cache_clear()
@@ -293,8 +296,13 @@ async def test_the_mock_provider_settles_through_the_real_callback_handler(
         pid = (await start(client, boss, cand)).json()["payment_id"]
         for _ in range(100):
             await asyncio.sleep(0.05)
-            if (await status(client, boss, pid)).json()["status"] == "succeeded":
+            if QUEUED_RECONCILES:
                 break
+        assert QUEUED_RECONCILES == [uuid.UUID(pid)]
+        assert (await status(client, boss, pid)).json()[
+            "status"
+        ] == "pending"  # not done in the request
+        assert await run_queued_jobs() == ["fulfilled"]
         assert (await status(client, boss, pid)).json()["unlocked"] is True
         assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 1
     finally:

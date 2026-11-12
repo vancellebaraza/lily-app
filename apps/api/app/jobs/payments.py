@@ -40,7 +40,7 @@ def run_async[T](coro: Coroutine[Any, Any, T]) -> T:
 
 
 async def recheck_payment_job(payment_id: uuid.UUID) -> str:
-    """Ask the provider about one payment (queued 30 seconds after it starts)."""
+    """Ask the provider about one payment (queued 30 seconds after it starts, and by a callback)."""
     async with get_sessionmaker()() as db:
         return await PaymentService(db, get_payment_provider()).reconcile(payment_id)
 
@@ -94,6 +94,12 @@ async def expire_stale_job() -> int:
 
 @celery_app.task(name="payments.recheck")
 def recheck_payment(payment_id: str) -> str:
+    return run_async(recheck_payment_job(uuid.UUID(payment_id)))
+
+
+@celery_app.task(name="payments.reconcile")
+def reconcile_payment(payment_id: str) -> str:
+    """Queued by the provider callback; the same work as the 30-second re-check."""
     return run_async(recheck_payment_job(uuid.UUID(payment_id)))
 
 

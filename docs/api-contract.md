@@ -851,6 +851,13 @@ and the answer is always **200** `{"status": "ok"}`, even for bodies that make n
 decides nothing: the server asks the provider for the real status and amount, and only a
 confirmed, matching success unlocks. Replays are harmless. The secret is never logged.
 
+**The answer is fast.** The request only checks the secret, stores the raw body, queues a background
+job (`payments.reconcile`) and returns. The provider is asked, and the unlock happens, in that job,
+usually within a second or two of the callback; a client that watches `GET /api/payments/{id}/status`
+should keep polling as before and may see `pending` for a moment after the provider's callback. If
+the job cannot be queued the answer is still **200** and the once-a-minute sweep finishes the work
+(for 24 hours). Several callbacks for one payment are all stored and cause no second unlock.
+
 ## Courses: planned
 
 - `GET /api/courses`

@@ -537,6 +537,13 @@ about 10,000.
   `payment_already_resolved`, `payment_receipt_unusable`. Same action again is a 200 no-op; two admins
   and double clicks are serialised by a row lock. Audit rows `payment.confirm` / `payment.reject`.
 
+## Money safety, task 2: fast M-Pesa callback: done
+- `POST /api/payments/callback/{secret}` checks the secret, stores the body, queues the Celery task
+  `payments.reconcile` and returns 200 at once; the provider query and the unlock now happen in the
+  job (same `recheck_payment_job` / `PaymentService.reconcile` as the re-check and the sweep). A
+  failed or slow queue (2 second limit) still gives 200; the sweep picks the payment up. Wrong secret:
+  same 404, nothing stored or queued. Tests run the queued job with the real job function.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).
