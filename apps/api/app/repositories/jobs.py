@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import conflict, forbidden, not_found, validation_error
+from app.integrations.ai.mock import PLACEHOLDER
 from app.models import Application, EmployerProfile, Job, JobSkill, Skill, User
 from app.pagination import decode_cursor, encode_cursor
 from app.principal import Principal
@@ -170,6 +171,20 @@ class EmployerJobRepository:
             for name in ("title", "description")
             if not getattr(job, name).strip()
         }
+        # A draft may keep the AI helper's "[add detail]"; an open job may not.
+        skills = await _skills_by_job(self.db, [job.id])
+        texts = {
+            "title": job.title,
+            "description": job.description,
+            "location": job.location,
+            "skills": " ".join(s.name for s in skills[job.id]),
+        }
+        for name, value in texts.items():
+            if name not in missing and PLACEHOLDER.lower() in value.lower():
+                missing[name] = (
+                    f'The {name} still says "{PLACEHOLDER}". Replace it with the real '
+                    "detail, then publish."
+                )
         if missing:
             raise validation_error("Some fields are invalid.", missing)
         job.status = "open"

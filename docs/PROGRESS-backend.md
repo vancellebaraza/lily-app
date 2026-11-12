@@ -523,6 +523,11 @@ about 10,000.
 - New: `headline_suggestion` (same no-invention check), `start`/`end`/`current`/`description` per job.
   `dates` is kept as display text. The mock reads month names, `03/2019`, ranges and "present".
 
+## AI tweaks, task 3: no publishing with a leftover placeholder: done
+- `POST /api/employers/me/jobs/{id}/publish` gives 422 `fields` for every one of title, description,
+  location and skills that still contains `[add detail]` (any case). Drafts may keep it; close and edit
+  are unchanged. Check lives in `EmployerJobRepository.publish`.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

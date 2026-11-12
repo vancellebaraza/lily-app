@@ -251,6 +251,56 @@ async def test_publish_needs_title_and_description(
     assert (await client.post(f"{MINE}/{job_id}/publish", headers=me.headers())).status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("title", "[add detail]"),
+        ("title", "Cook at [Add Detail] Hotel"),
+        ("description", "Duties:\n- Cook\n\nRequirements:\n[add detail]"),
+        ("location", "[add detail]"),
+        ("skills", [{"name": "[add detail]", "min_years": 0}]),
+    ],
+)
+async def test_a_draft_with_a_leftover_placeholder_cannot_be_published(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, field: str, value: Any
+) -> None:
+    me = await employer(owner_engine)
+    job_id = await new_job(client, me, **{field: value})  # saving a draft is still allowed
+    r = await client.post(f"{MINE}/{job_id}/publish", headers=me.headers())
+    assert r.status_code == 422, r.text
+    error = r.json()["error"]
+    assert set(error["fields"]) == {field}
+    assert field in error["fields"][field] and "[add detail]" in error["fields"][field]
+    assert (await client.get(f"{MINE}/{job_id}", headers=me.headers())).json()["status"] == "draft"
+    assert (await client.get(BOARD)).json()["items"] == []  # nothing reached the board
+    fixed = {**JOB, field: JOB[field]}
+    assert (
+        await client.put(f"{MINE}/{job_id}", json=fixed, headers=me.headers())
+    ).status_code == 200
+    assert (await client.post(f"{MINE}/{job_id}/publish", headers=me.headers())).status_code == 200
+
+
+async def test_every_leftover_placeholder_is_named_at_once(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    me = await employer(owner_engine)
+    job_id = await new_job(client, me, title="[add detail]", location="[add detail]")
+    r = await client.post(f"{MINE}/{job_id}/publish", headers=me.headers())
+    assert r.status_code == 422 and set(r.json()["error"]["fields"]) == {"title", "location"}
+
+
+async def test_placeholders_do_not_block_closing_or_editing(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    me = await employer(owner_engine)
+    job_id = await new_job(client, me, publish=True)
+    edited = {**JOB, "description": "Build APIs. [add detail]"}  # editing an open job: as before
+    assert (
+        await client.put(f"{MINE}/{job_id}", json=edited, headers=me.headers())
+    ).status_code == 200
+    assert (await client.post(f"{MINE}/{job_id}/close", headers=me.headers())).status_code == 200
+
+
 async def test_put_replaces_everything_including_skills(
     client: httpx.AsyncClient, owner_engine: AsyncEngine
 ) -> None:

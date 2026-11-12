@@ -557,7 +557,12 @@ first, then by name.
   included, in one transaction. Works on a draft or an open job; an open job cannot be saved with
   an empty description (**422**). A closed job is read-only: **409** `conflict`.
 - **POST /api/employers/me/jobs/{id}/publish**: draft to open. A job with no title or no
-  description gives **422** with `fields`. Any other state gives **409**. Returns **200** `job`.
+  description gives **422** with `fields`. So does a job whose `title`, `description`, `location` or
+  `skills` still contains the AI helper's placeholder `[add detail]` (any letter case): `fields`
+  names each such field with a plain message, e.g. `location: The location still says "[add detail]".
+  Replace it with the real detail, then publish.` Saving a draft with the placeholder (POST/PUT) is
+  still allowed, and so are closing and editing; only publishing is blocked. Any other state gives
+  **409**. Returns **200** `job`.
 - **POST /api/employers/me/jobs/{id}/close**: open to closed. Any other state gives **409**.
   Returns **200** `job`.
 
