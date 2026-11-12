@@ -414,7 +414,8 @@ Returns **200**:
 {"candidate_id", "job_id",
  "why": {"strengths": ["Has python (3 years)."], "gaps": ["No sql on the profile."]},
  "ai_summary_available": bool,
- "unavailable_reason": null | "candidate_has_not_agreed" | "not_available",
+ "ai_unavailable_reason": null | "no_consent" | "off" | "budget" | "error",
+ "unavailable_reason": null | "candidate_has_not_agreed" | "not_available",   // older field, kept
  "summary": null | {"text": "up to 800 characters", "strongest_points": [up to 5], "gaps": [up to 5]},
  "cached": bool,
  "usage": null | {used_this_month, limit_per_month, remaining}}
@@ -422,11 +423,32 @@ Returns **200**:
 
 - `why` is the rule-based explanation (skills with years, experience, location, salary, availability)
   and is **always** returned. It is plain sentences from the profile and the job, built without AI.
-- The AI summary is made **only if the candidate's seeker has agreed to the current wording** (see
-  `summaries_consented`). Otherwise `ai_summary_available` is `false`, `unavailable_reason` is
-  `candidate_has_not_agreed`, `summary` and `usage` are `null`, **nothing is sent to the AI** and
-  nothing is counted. (`not_available` means the profile could not be safely cleaned of contact
-  details, so nothing was sent either.)
+- **The plain reasons never depend on the AI.** This route answers **200** with `why` whenever the
+  candidate and job are found and the caller is an approved employer, even when the AI helper is
+  switched off, over its budget or failing. It no longer returns **503** or **502**. When there is no
+  AI summary, `ai_summary_available` is `false`, `summary` and `usage` are `null`, and
+  `ai_unavailable_reason` says why, so the screen can word each case:
+
+  | `ai_unavailable_reason` | Meaning | Counted against the allowance |
+  | --- | --- | --- |
+  | `null` | there is an AI summary (`summary`) | yes, unless `cached: true` |
+  | `no_consent` | the candidate has not agreed to AI summaries (see `summaries_consented`); nothing was sent | no |
+  | `off` | the AI helper is switched off | no |
+  | `budget` | the AI helper has used its monthly budget | no |
+  | `error` | the provider failed, timed out, or gave no usable answer (or the profile could not be cleaned of contact details); nothing is stored | **no**: a failed attempt is logged but never counted |
+
+  Checks run in this order and the first that applies wins: 404 (candidate or job) -> `off` ->
+  `no_consent` -> a stored summary is served (`cached: true`) -> `budget` -> **429** `ai_limit_reached`
+  (the employer's own monthly allowance, unchanged) -> **429** `ai_busy` (unchanged) -> the call
+  (`error` if it fails). 404, 403 and 401 are unchanged.
+- **Older field.** `unavailable_reason` is kept for existing code: `candidate_has_not_agreed` is the
+  same fact as `no_consent`, and `not_available` stands for `off`, `budget` and `error`. New code should
+  read `ai_unavailable_reason`.
+- **What changed for existing code.** The two 503 codes (`ai_disabled`, `ai_budget_reached`) and the
+  502/503 codes for a failed provider (`ai_error`, `ai_bad_output`, `ai_unavailable`) are no longer
+  returned by this route; they come back as 200 with `ai_unavailable_reason`. Other AI routes keep
+  their 503/502 answers. An unknown candidate or someone else's job is now **404** while the switch is
+  off (it used to be **503**).
 - The AI sees only what an employer may see before unlocking: headline, summary, location,
   availability, years, expected salary, skills, experience and education, and the job. It never sees
   a name, phone, email, link or handle (any left in old free text are removed), and a summary that
@@ -437,7 +459,7 @@ Returns **200**:
   using the employer's allowance (`cached: true`), until the text sent would change (the candidate's
   profile, the job, or the prompt version), then it is rebuilt. Another employer, or another job,
   has its own entry. The switch (`ai_disabled`) still applies to cached views.
-- Errors as in the table above; the 429 message names "candidate summaries".
+- The 429 message names "candidate summaries".
 
 ## Employer
 

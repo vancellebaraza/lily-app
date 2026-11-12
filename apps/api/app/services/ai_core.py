@@ -201,8 +201,12 @@ class AiRunner:
 
     # -- gates
     @staticmethod
-    def check_enabled() -> None:
-        if not get_settings().ai_enabled:
+    def is_enabled() -> bool:
+        return bool(get_settings().ai_enabled)
+
+    @classmethod
+    def check_enabled(cls) -> None:
+        if not cls.is_enabled():
             raise AppError(503, "ai_disabled", MSG_DISABLED)
 
     async def available(self) -> bool:

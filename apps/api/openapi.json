@@ -950,6 +950,23 @@
             "title": "Ai Summary Available",
             "type": "boolean"
           },
+          "ai_unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_consent",
+                  "off",
+                  "budget",
+                  "error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Unavailable Reason"
+          },
           "cached": {
             "title": "Cached",
             "type": "boolean"
@@ -1008,6 +1025,7 @@
           "job_id",
           "why",
           "ai_summary_available",
+          "ai_unavailable_reason",
           "unavailable_reason",
           "summary",
           "cached",

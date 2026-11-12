@@ -505,6 +505,15 @@ about 10,000.
 - Needs an infra setting that code cannot make: Cloudflare ignores `Vary: Cookie`, so the cache rule
   must bypass the cache when `lily_session` is present (written in api-contract.md).
 
+## AI tweaks, task 1: match reasons even when AI is off: done
+- `POST /api/ai/candidates/{id}/summary` answers 200 with the rule-based `why` when AI is off, over
+  budget, refused by the candidate, or failing. New `ai_unavailable_reason`: `no_consent | off | budget
+  | error`; the older `unavailable_reason` is kept (`candidate_has_not_agreed` = `no_consent`,
+  `not_available` = the other three). A failed attempt is logged as `failed` and never counted. The
+  employer's own 429 `ai_limit_reached` and `ai_busy`, and every 404/403/401, are unchanged.
+- The 404 checks now run before the switch, so an unknown candidate is 404 while AI is off (was 503).
+- Other AI routes (job draft, CV, admin summary) keep their 503/502 answers.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

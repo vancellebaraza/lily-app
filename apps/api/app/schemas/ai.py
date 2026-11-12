@@ -191,11 +191,22 @@ class WhyOut(BaseModel):
     gaps: list[str]
 
 
+# Why there is no AI summary next to the rule-based reasons:
+#   no_consent  the candidate has not agreed to AI summaries (nothing was sent)
+#   off         the AI helper is switched off
+#   budget      the AI helper has used its monthly budget
+#   error       the provider failed or gave no usable answer (not counted against the allowance)
+AiUnavailableReason = Literal["no_consent", "off", "budget", "error"]
+
+
 class CandidateSummaryOut(BaseModel):
     candidate_id: uuid.UUID
     job_id: uuid.UUID
     why: WhyOut
     ai_summary_available: bool
+    ai_unavailable_reason: AiUnavailableReason | None
+    # The older field, kept so existing code keeps working: candidate_has_not_agreed is the same
+    # fact as ai_unavailable_reason no_consent; not_available stands for off, budget and error.
     unavailable_reason: Literal["candidate_has_not_agreed", "not_available"] | None
     summary: ModelCandidateSummary | None
     cached: bool

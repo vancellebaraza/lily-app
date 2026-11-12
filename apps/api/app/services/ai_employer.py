@@ -8,7 +8,7 @@ field), and it is made only when the candidate's seeker has agreed to summaries.
 import hashlib
 import re
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from app.repositories.ai import AiRepository
 from app.repositories.candidates import CandidateRepository
 from app.repositories.jobs import EmployerJobRepository
 from app.schemas.ai import (
+    AiUnavailableReason,
     CandidateSummaryOut,
     JobDraftIn,
     JobDraftOut,
@@ -252,32 +253,42 @@ class AiEmployerService:
     async def candidate_summary(
         self, actor: Principal, candidate_id: uuid.UUID, job_id: uuid.UUID
     ) -> CandidateSummaryOut:
-        self.runner.check_enabled()
+        # 404s first: an unknown candidate or someone else's job is not found, AI on or off.
         detail = await CandidateRepository(self.db).get_detail(actor, candidate_id)
         job = await EmployerJobRepository(self.db).get(actor, job_id)  # 404 unless their own
         why = rule_based_why(detail, job)
 
         def result(
-            reason: str | None,
+            reason: AiUnavailableReason | None,
             summary: ModelCandidateSummary | None = None,
             cached: bool = False,
             used: int | None = None,
         ) -> CandidateSummaryOut:
+            # The plain reasons are always returned. The AI part is a bonus: when it is off, over
+            # budget, refused by the candidate or failing, the answer is still 200.
+            old: Literal["candidate_has_not_agreed", "not_available"] | None = None
+            if reason == "no_consent":
+                old = "candidate_has_not_agreed"
+            elif reason is not None:
+                old = "not_available"
             return CandidateSummaryOut(
                 candidate_id=candidate_id,
                 job_id=job_id,
                 why=why,
                 ai_summary_available=summary is not None,
-                unavailable_reason=reason,
+                ai_unavailable_reason=reason,
+                unavailable_reason=old,
                 summary=summary,
                 cached=cached,
                 usage=usage_out(used, "candidate_summary") if used is not None else None,
             )
 
+        if not self.runner.is_enabled():  # the switch also blocks cached views
+            return result("off")
         # No agreement from the candidate: nothing is sent, nothing is counted.
         version = await self.repo.seeker_consent_version(actor, candidate_id)
         if version not in SUMMARY_CONSENT_VERSIONS:
-            return result("candidate_has_not_agreed")
+            return result("no_consent")
         try:
             prepared = self.runner.prepare(
                 "candidate_summary",
@@ -286,7 +297,7 @@ class AiEmployerService:
                 "profile",
             )
         except AppError:  # contact details we could not remove: send nothing
-            return result("not_available")
+            return result("error")
 
         digest = hashlib.sha256(
             (prepared.request.prompt_version + "\n" + prepared.request.user).encode()
@@ -296,8 +307,22 @@ class AiEmployerService:
             used = await self.repo.used_this_month(actor, "candidate_summary")
             return result(None, ModelCandidateSummary.model_validate(cached), True, used)
 
-        used = await self.runner.check_budget_and_limit(actor, "candidate_summary")
-        summary = await self.runner.run(actor, prepared, ModelCandidateSummary, summary_problems)
+        try:
+            used = await self.runner.check_budget_and_limit(actor, "candidate_summary")
+        except AppError as exc:
+            if exc.code == "ai_budget_reached":  # the shared budget: reasons only
+                return result("budget")
+            raise  # 429 ai_limit_reached: the employer's own allowance stays an error
+        try:
+            summary = await self.runner.run(
+                actor, prepared, ModelCandidateSummary, summary_problems
+            )
+        except AppError as exc:
+            # The provider failed or gave nothing usable. The runner already wrote a 'failed'
+            # usage row, which never counts against the allowance. 429 ai_busy still raises.
+            if exc.code in ("ai_unavailable", "ai_error", "ai_bad_output"):
+                return result("error")
+            raise
         await self.repo.store_summary(
             actor,
             candidate_id,

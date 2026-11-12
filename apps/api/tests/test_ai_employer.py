@@ -456,7 +456,9 @@ async def test_cached_views_do_not_use_the_employers_allowance(
     assert r.status_code == 429 and error_code(r) == "ai_limit_reached"
     assert "candidate summaries" in r.json()["error"]["message"]
     ai.set(ai_enabled=False)  # the switch applies to cached views too
-    assert (await send(client, boss, url, {"job_id": job})).status_code == 503
+    off = await send(client, boss, url, {"job_id": job})
+    assert off.status_code == 200 and off.json()["ai_unavailable_reason"] == "off"
+    assert off.json()["summary"] is None and off.json()["why"]["strengths"]
 
 
 async def test_summary_budget_and_failures(
@@ -470,15 +472,17 @@ async def test_summary_budget_and_failures(
     await agree(client, cand)
     url = summary_url(cand.user_id)
 
+    # A provider failure no longer fails the request: the plain reasons still come back.
     ai.use(ScriptedProvider(AiProviderError("failed", "http_400")))
     r = await send(client, boss, url, {"job_id": job})
-    assert r.status_code == 502 and error_code(r) == "ai_error"
+    assert r.status_code == 200 and r.json()["ai_unavailable_reason"] == "error"
+    assert r.json()["ai_summary_available"] is False and r.json()["why"]["strengths"]
     async with owner_engine.connect() as conn:
         assert (await conn.execute(text("SELECT count(*) FROM ai_summary_cache"))).scalar_one() == 0
 
     ai.set(ai_monthly_budget_usd=0)
     r = await send(client, boss, url, {"job_id": job})
-    assert r.status_code == 503 and error_code(r) == "ai_budget_reached"
+    assert r.status_code == 200 and r.json()["ai_unavailable_reason"] == "budget"
 
 
 @pytest.mark.parametrize(
@@ -498,8 +502,8 @@ async def test_summary_answers_with_scores_invented_numbers_or_contacts_are_refu
     await agree(client, cand)
     ai.use(ScriptedProvider(answer))
     r = await send(client, boss, summary_url(cand.user_id), {"job_id": job})
-    assert r.status_code == 502 and error_code(r) == "ai_bad_output"
-    assert "0733" not in r.text
+    assert r.status_code == 200 and r.json()["ai_unavailable_reason"] == "error"
+    assert r.json()["summary"] is None and "0733" not in r.text
 
 
 async def test_summary_access_and_input_rules(
@@ -530,7 +534,7 @@ async def test_summary_access_and_input_rules(
     assert ai.mock.requests == [] and await usage_rows(owner_engine) == []
 
 
-async def test_kill_switch_beats_the_no_consent_answer(
+async def test_switched_off_beats_the_no_consent_answer(
     client: httpx.AsyncClient, owner_engine: AsyncEngine, ai: AiEnv
 ) -> None:
     boss = await make_actor(owner_engine, "employer")
@@ -538,4 +542,5 @@ async def test_kill_switch_beats_the_no_consent_answer(
     cand = await candidate(owner_engine)  # never agreed
     ai.set(ai_enabled=False)
     r = await send(client, boss, summary_url(cand.user_id), {"job_id": job})
-    assert r.status_code == 503 and error_code(r) == "ai_disabled"
+    assert r.status_code == 200 and r.json()["ai_unavailable_reason"] == "off"  # off wins
+    assert ai.mock.requests == []

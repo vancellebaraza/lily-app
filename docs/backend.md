@@ -270,6 +270,11 @@ prompt file, token cap, which `AI_LIMIT_*` setting and the noun used in the 429 
   the model.
 - `python -m scripts.ai_smoke` now covers all five model-backed features.
 
+- The candidate summary is the one AI route that never fails because of the AI: off, over budget, no
+  candidate consent and provider failure all return 200 with the rule-based `why` and
+  `ai_unavailable_reason` (`no_consent|off|budget|error`). Only the employer's own 429 stays an error.
+  A failed attempt is recorded as `failed` and is not counted.
+
 ### Where AI data is stored (and what is not)
 | Place | What it holds | Text? |
 |---|---|---|
