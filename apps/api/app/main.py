@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -7,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.access import COOKIE_NAME
 from app.api import (
     admin,
     admin_ai,
@@ -28,6 +30,13 @@ from app.redis_client import close_redis
 from app.route_check import declare_and_check_routes
 
 log = logging.getLogger("lily.request")
+
+_JOB_BOARD_PATH = re.compile(r"^/api/jobs(/[0-9a-fA-F-]{36})?/?$")
+
+
+def is_job_board_path(path: str) -> bool:
+    """GET /api/jobs and GET /api/jobs/{id} (not /apply, which is a POST anyway)."""
+    return _JOB_BOARD_PATH.match(path) is not None
 
 
 @asynccontextmanager
@@ -68,6 +77,27 @@ def create_app() -> FastAPI:
                 }
             },
         )
+        return response
+
+    @app.middleware("http")
+    async def job_board_cache_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Keep a shared cache (Cloudflare) from storing anything personal on the job routes.
+
+        The job list and detail show `applied` to a signed-in seeker, and a closed job only to
+        a seeker who applied. A request that carries a session cookie therefore gets
+        `private, no-store`, on errors too (a 404 for one person is a 200 for another). Every
+        answer says `Vary: Cookie`. A request with no cookie gets the anonymous answer, which
+        is the same for everyone, and its cache headers are left alone.
+        """
+        response = await call_next(request)
+        if request.method in ("GET", "HEAD") and is_job_board_path(request.url.path):
+            vary = [v.strip() for v in response.headers.get("vary", "").split(",") if v.strip()]
+            if "cookie" not in {v.lower() for v in vary}:
+                response.headers["Vary"] = ", ".join([*vary, "Cookie"])
+            if COOKIE_NAME in request.cookies:
+                response.headers["Cache-Control"] = "private, no-store"
         return response
 
     install_error_handlers(app)

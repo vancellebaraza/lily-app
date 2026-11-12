@@ -574,17 +574,36 @@ Public (no login), limited to **60 requests per minute per address** across both
 appear. No response contains an employer email, phone or user id.
 
 ```
-public_job = {id, title, location, salary_max, min_experience_years, skills: [{name, min_years}],
-              created_at, company_name}
+public_job = {id, status: "open"|"closed", applied: true|false|null, title, location, salary_max,
+              min_experience_years, skills: [{name, min_years}], created_at, company_name}
 ```
+
+- **`applied`** is for a signed-in **seeker**: `true` if they already applied to this job, `false` if
+  not. It is `null` for everyone else (signed out, employer, admin), so the frontend no longer needs to
+  download the seeker's applications to find out. On the list it costs one extra query for the whole
+  page. A cookie that is invalid or expired counts as signed out.
+- **`status`** is `open` for every job on the board. `closed` appears only on the detail of a job the
+  signed-in seeker applied to (see below).
+- **Caching.** The answer depends on who asks, so: any `GET /api/jobs` or `GET /api/jobs/{id}`
+  request that carries a session cookie, whatever the role, and whatever the result (200, 404, 422),
+  gets **`Cache-Control: private, no-store`**. Every answer from these two routes says
+  **`Vary: Cookie`**. A request with no cookie gets the anonymous answer (`applied: null`), which is
+  identical for everyone; its other cache headers are not touched. Cloudflare does not follow `Vary:
+  Cookie`, so the cache rule for `/api/jobs*` **must bypass the cache when the `lily_session` cookie is
+  present** (and must not override `private, no-store` with an edge TTL). A `null` `applied` that comes
+  from a cached anonymous copy means "unknown", not "has not applied".
 
 - **GET /api/jobs**: `?q=&location=&skill=&limit=20&cursor=`. Newest first, keyset paged by
   `(created_at, id)`, returns `{items: [public_job], next_cursor}`. `q` is a full-text search on
   the title (English word stems, all words must match, up to 100 characters). `location` is a
   case-insensitive "contains". `skill` is one skill name (case-insensitive, exact). Filters
   combine with AND. `company_name` comes from the employer profile (empty if not filled in).
-- **GET /api/jobs/{id}**: `public_job` plus `description`. A draft, closed or unknown job, or one
-  of an employer who is no longer approved, gives **404**.
+- **GET /api/jobs/{id}**: `public_job` plus `description`. A draft or unknown job, or one of an
+  employer who is no longer approved, gives **404**. A **closed** job gives **404** too, **except to a
+  signed-in seeker who applied to it**: they get **200** with `status: "closed"` and `applied: true`
+  (and the same `description`), so they can still read what they applied to. A closed job never
+  appears in the list, not even for its applicants. A stranger, a seeker who did not apply, the
+  employer and an admin all get **404** `not_found` for it.
 
 ## Search
 

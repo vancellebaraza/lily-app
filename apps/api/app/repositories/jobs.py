@@ -9,7 +9,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import cast
+from typing import Literal, cast
 
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -242,6 +242,7 @@ class PublicJobRepository:
         q: str | None,
         location: str | None,
         skill: str | None,
+        viewer_id: uuid.UUID | None = None,
     ) -> PublicJobPage:
         query = (
             select(Job, EmployerProfile.company_name)
@@ -273,14 +274,37 @@ class PublicJobRepository:
         rows = (await self.db.execute(query)).tuples().all()
         page = rows[:limit]
         skills = await _skills_by_job(self.db, [j.id for j, _ in page])
-        items = [self._out(j, company, skills[j.id]) for j, company in page]
+        applied = await self._applied_ids(viewer_id, [j.id for j, _ in page])
+        items = [
+            self._out(j, company, skills[j.id], None if applied is None else j.id in applied)
+            for j, company in page
+        ]
         more = encode_cursor(page[-1][0].created_at, page[-1][0].id) if len(rows) > limit else None
         return PublicJobPage(items=items, next_cursor=more)
 
+    async def _applied_ids(
+        self, viewer_id: uuid.UUID | None, job_ids: list[uuid.UUID]
+    ) -> set[uuid.UUID] | None:
+        """Which of these jobs the viewer applied to, in one query. None when nobody is viewing."""
+        if viewer_id is None:
+            return None
+        if not job_ids:
+            return set()
+        rows = await self.db.execute(
+            select(Application.job_id).where(
+                Application.seeker_id == viewer_id, Application.job_id.in_(job_ids)
+            )
+        )
+        return set(rows.scalars())
+
     @staticmethod
-    def _out(job: Job, company: str | None, skills: list[JobSkillItem]) -> PublicJobOut:
+    def _out(
+        job: Job, company: str | None, skills: list[JobSkillItem], applied: bool | None
+    ) -> PublicJobOut:
         return PublicJobOut(
             id=job.id,
+            status=cast(Literal["open", "closed"], job.status),
+            applied=applied,
             title=job.title,
             location=job.location,
             salary_max=job.salary_max,
@@ -290,18 +314,37 @@ class PublicJobRepository:
             company_name=company or "",
         )
 
-    async def get(self, job_id: uuid.UUID) -> PublicJobDetailOut:
+    async def get(
+        self, job_id: uuid.UUID, viewer_id: uuid.UUID | None = None
+    ) -> PublicJobDetailOut:
+        """An open job is public. A closed job opens only for a seeker who applied to it."""
+        job_is_open_or_mine: list[object] = [Job.status == "open"]
+        if viewer_id is not None:
+            job_is_open_or_mine.append(
+                and_(
+                    Job.status == "closed",
+                    exists().where(
+                        Application.job_id == Job.id, Application.seeker_id == viewer_id
+                    ),
+                )
+            )
         row = (
             await self.db.execute(
                 select(Job, EmployerProfile.company_name)
                 .join(User, User.id == Job.employer_id)
                 .outerjoin(EmployerProfile, EmployerProfile.user_id == Job.employer_id)
-                .where(Job.id == job_id, *self._visible())  # type: ignore[arg-type]
+                .where(
+                    Job.id == job_id,
+                    User.approval_status == "approved",
+                    User.is_active.is_(True),
+                    or_(*job_is_open_or_mine),  # type: ignore[arg-type]
+                )
             )
         ).first()
         if row is None:
             raise not_found("Job not found.")
         job, company = row
         skills = (await _skills_by_job(self.db, [job.id]))[job.id]
-        base = self._out(job, company, skills)
+        applied = await self._applied_ids(viewer_id, [job.id])
+        base = self._out(job, company, skills, None if applied is None else job.id in applied)
         return PublicJobDetailOut(**base.model_dump(), description=job.description)

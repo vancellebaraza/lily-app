@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends, Query, Request
 
 from app import ratelimit
-from app.access import DB, public, seeker_only
+from app.access import DB, optional_seeker, public, seeker_only
 from app.principal import Principal
 from app.repositories.applications import SeekerApplicationRepository
 from app.repositories.jobs import PublicJobRepository
@@ -31,19 +31,22 @@ async def list_jobs(
     cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> PublicJobPage:
     await _board_limit(request)
+    viewer = await optional_seeker(request, db)
     return await PublicJobRepository(db).search(
         limit,
         cursor,
         q.strip() if q else None,
         location.strip() if location else None,
         skill.strip().lower() if skill else None,
+        viewer.user_id if viewer else None,
     )
 
 
 @router.get("/{job_id}", response_model=PublicJobDetailOut, dependencies=[Depends(public)])
 async def get_job(job_id: uuid.UUID, request: Request, db: DB) -> PublicJobDetailOut:
     await _board_limit(request)
-    return await PublicJobRepository(db).get(job_id)
+    viewer = await optional_seeker(request, db)
+    return await PublicJobRepository(db).get(job_id, viewer.user_id if viewer else None)
 
 
 @router.post("/{job_id}/apply", response_model=ApplicationOut, status_code=201)

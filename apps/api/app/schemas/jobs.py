@@ -81,6 +81,12 @@ class JobSummaryPage(BaseModel):
 
 class PublicJobOut(BaseModel):
     id: uuid.UUID
+    # "open" for everything on the board. "closed" only on the detail of a job the signed-in
+    # seeker applied to.
+    status: Literal["open", "closed"]
+    # For a signed-in seeker: did they already apply. null for everyone else (signed out,
+    # employer, admin), so a signed-out answer is the same for everybody.
+    applied: bool | None
     title: str
     location: str
     salary_max: int | None

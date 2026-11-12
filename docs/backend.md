@@ -294,6 +294,15 @@ Nothing is kept by the AI provider layer (the mock keeps requests in memory in t
   A repeat changes nothing. `applications.status_changed_by/at` (migration 0010) and an
   `application.status` audit row record who and when. The author is never put in a response.
 
+### Public job routes and caching (built)
+- `GET /api/jobs` and `GET /api/jobs/{id}` are `public` but read the session cookie to add `applied`
+  for a seeker (`access.optional_seeker`, never refuses). Anything with a session cookie is answered
+  `Cache-Control: private, no-store` plus `Vary: Cookie` (middleware `job_board_cache_headers` in
+  `main.py`, errors included). A new field on these routes that depends on the caller must keep this.
+- Closed jobs open on the detail route only for a seeker who applied (`PublicJobRepository.get`).
+- Cloudflare: bypass cache when the `lily_session` cookie is present for `/api/jobs*`; do not set an
+  edge TTL override that ignores `private, no-store`.
+
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.
 

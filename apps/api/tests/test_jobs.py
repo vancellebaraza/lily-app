@@ -402,8 +402,9 @@ async def test_board_item_shape_company_name_and_no_contact_fields(
     item = listing.json()["items"][0]
     assert set(item) == {
         "id", "title", "location", "salary_max", "min_experience_years", "skills",
-        "created_at", "company_name",
+        "created_at", "company_name", "status", "applied",
     }  # fmt: skip
+    assert item["status"] == "open" and item["applied"] is None  # signed out: same for everyone
     assert item["company_name"] == "Acme Ltd" and item["salary_max"] == 200000
     assert item["skills"][0] == {"name": "python", "min_years": 3.0}
     assert set(detail.json()) == set(item) | {"description"}

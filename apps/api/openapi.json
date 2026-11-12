@@ -2234,6 +2234,17 @@
       },
       "PublicJobDetailOut": {
         "properties": {
+          "applied": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied"
+          },
           "company_name": {
             "title": "Company Name",
             "type": "string"
@@ -2278,6 +2289,14 @@
             "title": "Skills",
             "type": "array"
           },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2285,6 +2304,8 @@
         },
         "required": [
           "id",
+          "status",
+          "applied",
           "title",
           "location",
           "salary_max",
@@ -2299,6 +2320,17 @@
       },
       "PublicJobOut": {
         "properties": {
+          "applied": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied"
+          },
           "company_name": {
             "title": "Company Name",
             "type": "string"
@@ -2339,6 +2371,14 @@
             "title": "Skills",
             "type": "array"
           },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2346,6 +2386,8 @@
         },
         "required": [
           "id",
+          "status",
+          "applied",
           "title",
           "location",
           "salary_max",

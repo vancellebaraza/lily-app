@@ -64,6 +64,18 @@ async def load_principal(db: AsyncSession, token: str) -> Principal | None:
     )
 
 
+async def optional_seeker(request: Request, db: AsyncSession) -> Principal | None:
+    """The signed-in seeker making a public request, or None (signed out, other role, bad cookie).
+
+    Public routes use this only to personalise the answer for a seeker. It never refuses.
+    """
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    principal = await load_principal(db, token)
+    return principal if principal is not None and principal.role == "seeker" else None
+
+
 class PublicAccess:
     """No login needed (signup, login, health, provider callbacks)."""
 

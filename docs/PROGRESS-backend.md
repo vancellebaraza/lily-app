@@ -490,6 +490,21 @@ about 10,000.
 - The applicants list now loads the job through `EmployerJobRepository.get` (same 404 for a job that is
   not the caller's) instead of an ownership-only check.
 
+## Already applied, and closed jobs: done
+- `GET /api/jobs` and `GET /api/jobs/{id}` now carry `applied` (`true`/`false` for a signed-in seeker,
+  `null` for everyone else) and `status` (`open`, or `closed` on the detail only). One extra query per
+  list page. The routes stay declared `public`; the session is read only to personalise the answer
+  (`access.optional_seeker`).
+- Caching: middleware in `app/main.py` gives every GET on `/api/jobs` and `/api/jobs/{id}` a `Vary:
+  Cookie`, and `Cache-Control: private, no-store` whenever a session cookie is sent (errors too). The
+  cookie-less answer is the same for everyone. Tests compare two signed-out answers byte for byte and
+  check the headers for seeker, employer, admin, a bogus cookie, and 404/422.
+- Closed jobs: a seeker who applied can open `GET /api/jobs/{id}` (status closed); everyone else keeps
+  the 404. A closed job is not in the list. A job of an employer who is no longer approved stays 404
+  even for its applicants (the brief did not say; the board's existing rule is kept).
+- Needs an infra setting that code cannot make: Cloudflare ignores `Vary: Cookie`, so the cache rule
+  must bypass the cache when `lily_session` is present (written in api-contract.md).
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).
