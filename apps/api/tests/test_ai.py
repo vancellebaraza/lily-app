@@ -266,7 +266,8 @@ async def test_rewrite_gives_sections_british_spelling_and_account_contact(
     assert r.status_code == 200, r.text
     cv = r.json()
     assert set(cv) == {
-        "name", "contact", "summary", "experience", "education", "skills", "usage",
+        "name", "contact", "summary", "headline_suggestion", "experience", "education",
+        "skills", "usage",
     }  # fmt: skip
     # the contact block is the account's, whatever the CV said
     assert (
@@ -277,11 +278,12 @@ async def test_rewrite_gives_sections_british_spelling_and_account_contact(
     assert "recieved" not in str(cv) and "received" in str(cv)  # spelling fixed
     job = cv["experience"][0]
     assert job["title"] == "Sales Assistant" and job["company"] == "Naivas Supermarket"
-    assert job["dates"] == "2019 - 2022" and "Trained 3 new staff" in job["bullets"]
+    assert job["dates"] == "2019 - 2022" and "Trained 3 new staff" in job["bullets"]  # old fields
+    assert (job["start"], job["end"], job["current"]) == ("2019", "2022", False)
     assert cv["education"][0]["school"] == "Kenyatta University"
     assert cv["skills"] == ["Customer service", "Cash handling"]
     [row] = await usage_rows(owner_engine)
-    assert row["feature"] == "cv_rewrite" and row["prompt_version"] == "cv_write-1"
+    assert row["feature"] == "cv_rewrite" and row["prompt_version"] == "cv_write-2"
     assert row["model"] == get_settings().ai_model_mid
 
 
@@ -300,12 +302,12 @@ async def test_create_uses_the_same_path_and_the_same_output_shape(
     assert cv["education"][0]["school"] == "Maseno School"
     # the name is not needed by the model, so it is not sent
     assert "Peter" not in ai.mock.requests[-1].user
-    assert ai.mock.requests[-1].prompt_version == "cv_write-1"
+    assert ai.mock.requests[-1].prompt_version == "cv_write-2"
     [row] = await usage_rows(owner_engine)
-    assert row["feature"] == "cv_create" and row["prompt_version"] == "cv_write-1"
+    assert row["feature"] == "cv_create" and row["prompt_version"] == "cv_write-2"
     rewritten = await post(client, me, REWRITE)  # no uploaded CV here: a plain 404, not a crash
     assert rewritten.status_code == 404
-    assert set(cv) == {"name", "contact", "summary", "experience", "education", "skills", "usage"}
+    assert "headline_suggestion" in cv and "dates" in cv["experience"][0]
 
 
 async def test_create_validates_the_typed_details(
@@ -345,8 +347,15 @@ async def test_contact_details_never_reach_the_provider(
         "education": "see https://pete.example.com/cv",
     }
     driver = good_cv(
+        headline_suggestion=None,
         experience=[
-            {"title": "Driver", "company": "[add detail]", "dates": "2015 - 2020", "bullets": []}
+            {
+                "title": "Driver",
+                "company": "[add detail]",
+                "start": "2015",
+                "end": "2020",
+                "bullets": [],
+            }
         ],
         education=[],
         skills=[],
@@ -387,7 +396,8 @@ async def test_invented_employer_or_number_is_rejected_then_retried_once(
             {
                 "title": "Sales Assistant",
                 "company": "Safaricom PLC",
-                "dates": "2019 - 2022",
+                "start": "2019",
+                "end": "2022",
                 "bullets": ["Grew sales by 45%."],
             }
         ]
@@ -409,7 +419,9 @@ async def test_a_model_that_keeps_inventing_gives_a_clean_502_and_costs_the_seek
     client: httpx.AsyncClient, owner_engine: AsyncEngine, storage: MemoryStorage, ai: AiEnv
 ) -> None:
     invented_degree = good_cv(
-        education=[{"qualification": "PhD Astrophysics", "school": "MIT", "dates": "2013 - 2017"}]
+        education=[
+            {"qualification": "PhD Astrophysics", "school": "MIT", "start": "2013", "end": "2017"}
+        ]
     )
     ai.use(ScriptedProvider(invented_degree))
     ai.set(ai_limit_cv_rewrite_per_month=1)
@@ -469,14 +481,10 @@ async def test_cv_text_is_sent_as_delimited_data_and_the_delimiter_cannot_be_for
     [
         "I am sorry, I cannot do that.",
         '{"summary": "x"}',
-        good_cv(summary="x" * 1501),
-        good_cv(skills=["s"] * 41),
+        good_cv(summary="x" * 5001),
+        good_cv(skills=[f"s{i}" for i in range(31)]),
         good_cv(unexpected="field"),
-        good_cv(
-            experience=[
-                {"title": "T", "company": "[add detail]", "dates": "d", "bullets": ["b"] * 11}
-            ]
-        ),
+        good_cv(experience=[{"title": "T", "company": "[add detail]", "bullets": ["b"] * 11}]),
     ],
 )
 async def test_unusable_model_output_is_a_clean_502(

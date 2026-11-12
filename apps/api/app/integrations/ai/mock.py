@@ -7,6 +7,14 @@ import json
 import re
 
 from app.integrations.ai.base import AiProvider, AiRequest, AiResponse
+from app.schemas.ai import MAX_BULLET, MAX_BULLETS
+from app.schemas.profile import (
+    MAX_EDUCATION,
+    MAX_EXPERIENCE,
+    MAX_SKILL_NAME,
+    MAX_SKILLS,
+    MAX_SUMMARY,
+)
 
 PLACEHOLDER = "[add detail]"
 
@@ -58,6 +66,41 @@ _EDU = re.compile(
     r"^(?P<qual>.+?)\s*(?:,|-|–|at|from)\s+(?P<school>[^()\[\]]+?)"
     r"(?:\s*[(\[]?(?P<dates>(?:19|20)\d\d.*?)[)\]]?)?$"
 )
+
+
+_MONTH_NAMES = (
+    "january february march april may june july august september october november december"
+).split()
+_DATE = re.compile(
+    r"(?:(?P<mon>[A-Za-z]{3,9})\.?,?\s+|(?P<num>\d{1,2})\s*[/.-]\s*)?(?P<year>(?:19|20)\d\d)"
+)
+_PRESENT = re.compile(r"\b(?:present|current|currently|to date|ongoing)\b", re.I)
+
+
+def _month_number(word: str | None, number: str | None) -> int | None:
+    if number is not None and 1 <= int(number) <= 12:
+        return int(number)
+    if word is not None and len(word) >= 3:
+        for i, name in enumerate(_MONTH_NAMES, 1):
+            if name.startswith(word.lower()):
+                return i
+    return None
+
+
+def parse_dates(text: str, lone_year_is_end: bool = False) -> tuple[str | None, str | None, bool]:
+    """(start, end, current) as "YYYY-MM", "YYYY" or None. A month is used only when the text
+    names it; a year alone stays a year. One year alone is the start of a job, the end of a
+    qualification."""
+    found: list[str] = []
+    for m in _DATE.finditer(text):
+        month = _month_number(m["mon"], m["num"])
+        found.append(f"{m['year']}-{month:02d}" if month else m["year"])
+    current = _PRESENT.search(text) is not None
+    if current:
+        return (found[0] if found else None), None, True
+    if len(found) == 1 and lone_year_is_end:
+        return None, found[0], False
+    return (found[0] if found else None), (found[1] if len(found) > 1 else None), False
 
 
 def _fix_word(m: re.Match[str]) -> str:
@@ -116,32 +159,37 @@ def _experience(lines: list[str]) -> list[dict[str, object]]:
             found = _YEAR.findall(first)
             dates = None if not found else tidy(first[first.index(found[0]) :])
         bullets = [tidy(_BULLET.sub("", line)) for line in block[1:] if line.strip()]
+        start, end, current = parse_dates(dates or "")
         jobs.append(
             {
                 "title": tidy(title) or PLACEHOLDER,
                 "company": tidy(company) if company else PLACEHOLDER,
-                "dates": tidy(dates) if dates else PLACEHOLDER,
-                "bullets": [b for b in bullets if b][:10],
+                "start": start,
+                "end": end,
+                "current": current,
+                "bullets": [b[:MAX_BULLET] for b in bullets if b][:MAX_BULLETS],
             }
         )
-    return jobs[:20]
+    return jobs[:MAX_EXPERIENCE]
 
 
-def _education(lines: list[str]) -> list[dict[str, str]]:
-    rows: list[dict[str, str]] = []
+def _education(lines: list[str]) -> list[dict[str, str | None]]:
+    rows: list[dict[str, str | None]] = []
     for line in lines:
         text = tidy(_BULLET.sub("", line))
         if not text:
             continue
         m = _EDU.match(text)
+        start, end, _ = parse_dates(m["dates"] if m and m["dates"] else "", lone_year_is_end=True)
         rows.append(
             {
                 "qualification": tidy(m["qual"]) if m else text,
                 "school": tidy(m["school"]) if m else PLACEHOLDER,
-                "dates": tidy(m["dates"]) if m and m["dates"] else PLACEHOLDER,
+                "start": start,
+                "end": end,
             }
         )
-    return rows[:10]
+    return rows[:MAX_EDUCATION]
 
 
 def _skills(lines: list[str]) -> list[str]:
@@ -150,17 +198,21 @@ def _skills(lines: list[str]) -> list[str]:
         for part in re.split(r"[,;•\n]", _BULLET.sub("", line)):
             skill = tidy(part)
             if skill and skill.lower() not in (s.lower() for s in out):
-                out.append(skill[:80])
-    return out[:40]
+                out.append(skill[:MAX_SKILL_NAME])
+    return out[:MAX_SKILLS]
 
 
 def write_cv(text: str) -> dict[str, object]:
     sections = split_sections(text)
     summary_lines = sections.get("summary", [])
     summary = tidy(" ".join(summary_lines)) if summary_lines else ""
+    experience = _experience(sections.get("experience", []))
+    first_title = str(experience[0]["title"]) if experience else PLACEHOLDER
     return {
-        "summary": summary[:1500] or PLACEHOLDER,
-        "experience": _experience(sections.get("experience", [])),
+        "summary": summary[:MAX_SUMMARY] or PLACEHOLDER,
+        # the most recent job title, as given; nothing when there is none
+        "headline_suggestion": None if first_title == PLACEHOLDER else first_title,
+        "experience": experience,
         "education": _education(sections.get("education", [])),
         "skills": _skills(sections.get("skills", [])),
     }

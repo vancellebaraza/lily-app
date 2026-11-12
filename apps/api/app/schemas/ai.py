@@ -5,7 +5,18 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.schemas.profile import (
+    MAX_DESCRIPTION,
+    MAX_EDUCATION,
+    MAX_EXPERIENCE,
+    MAX_HEADLINE,
+    MAX_SHORT,
+    MAX_SKILL_NAME,
+    MAX_SKILLS,
+    MAX_SUMMARY,
+)
 
 Text = StringConstraints(strip_whitespace=True)
 Area = Literal["summary", "experience", "education", "skills", "language", "layout", "overall"]
@@ -28,27 +39,102 @@ class ModelReview(Strict):
     suggestions: Annotated[list[ModelSuggestion], Field(min_length=1, max_length=12)]
 
 
+# ---- the CV helper's output is built to fit the seeker profile -------------------------------
+# Every limit comes from schemas/profile.py, so the two cannot drift apart.
+BULLET_PREFIX = "- "
+BULLET_SEPARATOR = "\n"
+MAX_BULLETS = 10
+# The longest bullet such that MAX_BULLETS of them, joined into one description, still fit the
+# profile's description limit.
+MAX_BULLET = (MAX_DESCRIPTION - (MAX_BULLETS - 1) * len(BULLET_SEPARATOR)) // MAX_BULLETS - len(
+    BULLET_PREFIX
+)
+
+# Dates: "YYYY-MM", "YYYY" (the month is not known) or null. Never free text.
+DATE_PATTERN = r"^(19|20)\d\d(-(0[1-9]|1[0-2]))?$"
+ModelDate = Annotated[str, Text, Field(pattern=DATE_PATTERN)] | None
+
+# The numbers the prompt quotes, so it can never disagree with the checks.
+CV_PROMPT_VALUES = {
+    "max_summary": str(MAX_SUMMARY),
+    "max_experience": str(MAX_EXPERIENCE),
+    "max_education": str(MAX_EDUCATION),
+    "max_skills": str(MAX_SKILLS),
+    "max_bullets": str(MAX_BULLETS),
+    "max_bullet": str(MAX_BULLET),
+    "max_short": str(MAX_SHORT),
+    "max_headline": str(MAX_HEADLINE),
+    "max_skill_name": str(MAX_SKILL_NAME),
+}
+
+
+def join_bullets(bullets: list[str]) -> str:
+    """The bullets as one experience description, as the profile stores it."""
+    return BULLET_SEPARATOR.join(BULLET_PREFIX + b for b in bullets)
+
+
+def _year_month(value: str) -> tuple[int, int | None]:
+    year, _, month = value.partition("-")
+    return int(year), int(month) if month else None
+
+
+def dates_in_order(start: str | None, end: str | None) -> bool:
+    """False only when both are known and the end is clearly before the start."""
+    if start is None or end is None:
+        return True
+    (y1, m1), (y2, m2) = _year_month(start), _year_month(end)
+    if y1 != y2 or m1 is None or m2 is None:
+        return y2 >= y1
+    return m2 >= m1
+
+
 class ModelJob(Strict):
-    title: Annotated[str, Text, Field(min_length=1, max_length=200)]
-    company: Annotated[str, Text, Field(min_length=1, max_length=200)]
-    dates: Annotated[str, Text, Field(min_length=1, max_length=100)]
+    title: Annotated[str, Text, Field(min_length=1, max_length=MAX_SHORT)]
+    company: Annotated[str, Text, Field(min_length=1, max_length=MAX_SHORT)]
+    start: ModelDate = None
+    end: ModelDate = None
+    current: bool = False  # still works there; then end must be null
     bullets: Annotated[
-        list[Annotated[str, Text, Field(min_length=1, max_length=400)]], Field(max_length=10)
+        list[Annotated[str, Text, Field(min_length=1, max_length=MAX_BULLET)]],
+        Field(max_length=MAX_BULLETS),
     ]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "ModelJob":
+        if self.current and self.end is not None:
+            raise ValueError("a current job has no end date")
+        if not dates_in_order(self.start, self.end):
+            raise ValueError("the end date is before the start date")
+        if len(join_bullets(self.bullets)) > MAX_DESCRIPTION:
+            raise ValueError("the bullets are too long to save as one description")
+        return self
 
 
 class ModelSchool(Strict):
-    qualification: Annotated[str, Text, Field(min_length=1, max_length=200)]
-    school: Annotated[str, Text, Field(min_length=1, max_length=200)]
-    dates: Annotated[str, Text, Field(min_length=1, max_length=100)]
+    qualification: Annotated[str, Text, Field(min_length=1, max_length=MAX_SHORT)]
+    school: Annotated[str, Text, Field(min_length=1, max_length=MAX_SHORT)]
+    start: ModelDate = None
+    end: ModelDate = None
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "ModelSchool":
+        if not dates_in_order(self.start, self.end):
+            raise ValueError("the end date is before the start date")
+        return self
 
 
 class ModelCv(Strict):
-    summary: Annotated[str, Text, Field(min_length=1, max_length=1500)]
-    experience: Annotated[list[ModelJob], Field(max_length=20)]
-    education: Annotated[list[ModelSchool], Field(max_length=10)]
+    summary: Annotated[str, Text, Field(min_length=1, max_length=MAX_SUMMARY)]
+    # null when the material gives nothing to build one from
+    headline_suggestion: (
+        Annotated[str, Text, Field(min_length=1, max_length=MAX_HEADLINE)] | None
+    ) = None
+    experience: Annotated[list[ModelJob], Field(max_length=MAX_EXPERIENCE)]
+    education: Annotated[list[ModelSchool], Field(max_length=MAX_EDUCATION)]
+    # names only: the profile wants years per skill, and the model must not guess them
     skills: Annotated[
-        list[Annotated[str, Text, Field(min_length=1, max_length=80)]], Field(max_length=40)
+        list[Annotated[str, Text, Field(min_length=1, max_length=MAX_SKILL_NAME)]],
+        Field(max_length=MAX_SKILLS),
     ]
 
 
@@ -99,13 +185,19 @@ class ContactOut(BaseModel):
 class JobOut(BaseModel):
     title: str
     company: str
-    dates: str
+    start: str | None  # "YYYY-MM", or "YYYY" when the month is not known; null if not given
+    end: str | None  # same; null when current or not given
+    current: bool
     bullets: list[str]
+    description: str  # the bullets joined the way the profile stores them (fits its limit)
+    dates: str  # for display only, made from start/end ("Jan 2019 - Mar 2022"); "" if none
 
 
 class SchoolOut(BaseModel):
     qualification: str
     school: str
+    start: str | None
+    end: str | None
     dates: str
 
 
@@ -113,6 +205,7 @@ class CvOut(BaseModel):
     name: str
     contact: ContactOut
     summary: str
+    headline_suggestion: str | None  # fits the profile headline; null if nothing to build it from
     experience: list[JobOut]
     education: list[SchoolOut]
     skills: list[str]

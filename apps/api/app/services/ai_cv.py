@@ -27,13 +27,14 @@ from app.schemas.ai import (
     ReviewOut,
     SchoolOut,
     SuggestionOut,
+    join_bullets,
 )
 from app.schemas.cv import MAX_CV_BYTES
+from app.schemas.profile import MAX_SKILLS
 from app.services.ai_core import (
     MSG_CONSENT,
     MSG_UNAVAILABLE,
     AiRunner,
-    strings_of,
     usage_out,
     words_of,
 )
@@ -61,24 +62,102 @@ AI_CONSENT_TEXT = (
 )
 
 
+_MONTHS = (
+    "january february march april may june july august september october november december"
+).split()
+
+
+def _month_in_source(source: str, year: str, month: int) -> bool:
+    """Does the source give this month next to this year ("March 2019", "Mar, 2019", "03/2019",
+    "2019-03")?"""
+    name = _MONTHS[month - 1]
+    pattern = (
+        rf"(?:{name}|{name[:3]})[a-z]*\.?[\s,'/-]{{0,3}}(?:\d{{1,2}}[\s,'/-]{{1,3}})?{year}"
+        rf"|(?<!\d)0?{month}\s*[/.-]\s*{year}"
+        rf"|{year}\s*[/.-]\s*0?{month}(?!\d)"
+    )
+    return re.search(pattern, source, re.I) is not None
+
+
+def _unsupported_date(source: str, value: str | None) -> str | None:
+    if value is None:
+        return None
+    year, _, month = value.partition("-")
+    if year not in set(re.findall(r"\d+", source)):
+        return f"date {value}"
+    if month and not _month_in_source(source, year, int(month)):
+        return f"date {value}"  # a month the material never gives: never added to a year
+    return None
+
+
+def _checked_text(cv: ModelCv) -> list[str]:
+    """The words in the CV, without the date fields (those have their own check)."""
+    out = [cv.summary, *cv.skills]
+    if cv.headline_suggestion:
+        out.append(cv.headline_suggestion)
+    for j in cv.experience:
+        out += [j.title, j.company, *j.bullets]
+    for e in cv.education:
+        out += [e.qualification, e.school]
+    return out
+
+
 def invented_facts(source: str, cv: ModelCv) -> list[str]:
     """What in a rewritten CV is not in the text it was written from. A heuristic net under the
-    prompt's rule: every number must occur in the source, and every employer, school and
-    qualification must share at least half its words with it."""
+    prompt's rule: every number must occur in the source, every date's year must occur there and
+    its month must be given there, and every employer, school, qualification and the suggested
+    headline must share at least half its words with it."""
     problems: list[str] = []
     source_numbers = set(re.findall(r"\d+", source))
-    for value in strings_of(cv):
+    for value in _checked_text(cv):
         for number in re.findall(r"\d+", value):
             if number not in source_numbers:
                 problems.append(f"number {number}")
+    dates = [d for j in cv.experience for d in (j.start, j.end)]
+    dates += [d for e in cv.education for d in (e.start, e.end)]
+    for d in dates:
+        bad = _unsupported_date(source, d)
+        if bad:
+            problems.append(bad)
     source_words = words_of(source)
     names = [j.company for j in cv.experience]
     names += [e.school for e in cv.education] + [e.qualification for e in cv.education]
+    if cv.headline_suggestion:
+        names.append(cv.headline_suggestion)
     for name in names:
         words = words_of(name)
         if name != PLACEHOLDER and words and len(words & source_words) * 2 < len(words):
             problems.append(f"name {name[:40]}")
     return problems
+
+
+def _month_label(value: str) -> str:
+    year, _, month = value.partition("-")
+    return f"{_MONTHS[int(month) - 1][:3].title()} {year}" if month else year
+
+
+def display_dates(start: str | None, end: str | None, current: bool = False) -> str:
+    """ "Jan 2019 - Mar 2022", "2019 - present", "2013", or "" - for showing only."""
+    left = _month_label(start) if start else None
+    right = "present" if current else (_month_label(end) if end else None)
+    if left and right:
+        return f"{left} - {right}"
+    return left or right or ""
+
+
+def _headline(value: str | None) -> str | None:
+    """A placeholder is not a suggestion."""
+    return None if value is None or PLACEHOLDER in value else value
+
+
+def _skills(names: list[str]) -> list[str]:
+    """Each skill once (the profile refuses repeats, and stores names in lower case), at most the
+    profile's limit. Names only: the model does not give years."""
+    seen: dict[str, str] = {}
+    for name in names:
+        if PLACEHOLDER not in name:
+            seen.setdefault(name.strip().lower(), name.strip())
+    return list(seen.values())[:MAX_SKILLS]
 
 
 class AiCvService:
@@ -161,9 +240,20 @@ class AiCvService:
                 phone=contact.phone if contact else None,
             ),
             summary=cv.summary,
-            experience=[JobOut(**j.model_dump()) for j in cv.experience],
-            education=[SchoolOut(**e.model_dump()) for e in cv.education],
-            skills=cv.skills,
+            headline_suggestion=_headline(cv.headline_suggestion),
+            experience=[
+                JobOut(
+                    **j.model_dump(),
+                    description=join_bullets(j.bullets),
+                    dates=display_dates(j.start, j.end, j.current),
+                )
+                for j in cv.experience
+            ],
+            education=[
+                SchoolOut(**e.model_dump(), dates=display_dates(e.start, e.end))
+                for e in cv.education
+            ],
+            skills=_skills(cv.skills),
             usage=usage_out(used + 1, feature),
         )
 

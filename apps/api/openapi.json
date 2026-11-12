@@ -2525,6 +2525,17 @@
             "title": "Dates",
             "type": "string"
           },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
           "qualification": {
             "title": "Qualification",
             "type": "string"
@@ -2532,11 +2543,24 @@
           "school": {
             "title": "School",
             "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
           }
         },
         "required": [
           "qualification",
           "school",
+          "start",
+          "end",
           "dates"
         ],
         "title": "SchoolOut",
@@ -3074,6 +3098,17 @@
             "title": "Experience",
             "type": "array"
           },
+          "headline_suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline Suggestion"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3097,6 +3132,7 @@
           "name",
           "contact",
           "summary",
+          "headline_suggestion",
           "experience",
           "education",
           "skills",
@@ -3118,9 +3154,39 @@
             "title": "Company",
             "type": "string"
           },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
           "dates": {
             "title": "Dates",
             "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
           },
           "title": {
             "title": "Title",
@@ -3130,8 +3196,12 @@
         "required": [
           "title",
           "company",
-          "dates",
-          "bullets"
+          "start",
+          "end",
+          "current",
+          "bullets",
+          "description",
+          "dates"
         ],
         "title": "JobOut",
         "type": "object"

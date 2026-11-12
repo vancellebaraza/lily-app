@@ -250,6 +250,11 @@ prompt file, token cap, which `AI_LIMIT_*` setting and the noun used in the 429 
 
 - **Usage by role.** `ai_usage.user_role` (migration `0008`) is set from the acting user; the limit
   query is per user and feature, so employers and admins have their own allowances.
+- **CV output fits the profile.** `ModelCv` in `schemas/ai.py` takes every limit from
+  `schemas/profile.py` (`MAX_*`), and the `cv_write` prompt text is filled from the same values at
+  load time (`CV_PROMPT_VALUES`), so a profile change cannot leave the AI output unsavable. Dates are
+  ISO (`YYYY-MM` or `YYYY`); `invented_facts` in `ai_cv.py` checks dates, numbers, names and the
+  headline against the source. Test: `tests/test_ai_cv_fit.py`.
 - **Models.** All three new features use the small model (`AI_MODEL_SMALL`); the mid model is used
   only for CV rewrite and create.
 - **Candidate summary.** Input is `CandidateDetail` (the pre-unlock view: no name, no contact field)

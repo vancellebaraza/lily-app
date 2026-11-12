@@ -106,16 +106,24 @@ class ScriptedProvider(AiProvider):
 def good_cv(**over: Any) -> str:
     cv: dict[str, Any] = {
         "summary": "Sales assistant with good communication skills.",
+        "headline_suggestion": "Sales Assistant",
         "experience": [
             {
                 "title": "Sales Assistant",
                 "company": "Naivas Supermarket",
-                "dates": "2019 - 2022",
+                "start": "2019",
+                "end": "2022",
+                "current": False,
                 "bullets": ["Served customers.", "Trained 3 new staff."],
             }
         ],
         "education": [
-            {"qualification": "BCom", "school": "Kenyatta University", "dates": "2013 - 2017"}
+            {
+                "qualification": "BCom",
+                "school": "Kenyatta University",
+                "start": "2013",
+                "end": "2017",
+            }
         ],
         "skills": ["Customer service", "Cash handling"],
     }

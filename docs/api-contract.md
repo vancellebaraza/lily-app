@@ -359,19 +359,55 @@ into the result.
 ```
 {"name": "string",
  "contact": {"email": "string|null", "phone": "string|null"},
- "summary": "up to 1500 characters",
- "experience": [{"title", "company", "dates", "bullets": ["up to 10, 400 characters each"]}],  // up to 20
- "education": [{"qualification", "school", "dates"}],                                           // up to 10
- "skills": ["up to 40"],
+ "summary": "up to 5000 characters (the profile's summary limit)",
+ "headline_suggestion": "string up to 200 characters, or null",
+ "experience": [{"title", "company",                       // up to 200 characters each, up to 20 jobs
+                 "start": "YYYY-MM | YYYY | null", "end": "YYYY-MM | YYYY | null", "current": false,
+                 "bullets": ["up to 10, up to 197 characters each"],
+                 "description": "the bullets as '- a\n- b', never over 2000 characters",
+                 "dates": "display text such as 'Mar 2019 - present'; '' if none"}],
+ "education": [{"qualification", "school", "start": "YYYY-MM | YYYY | null", "end": "same",
+                "dates": "display text"}],                                                     // up to 10
+ "skills": ["names only, up to 30, each up to 80 characters, each once"],
  "usage": {"used_this_month", "limit_per_month", "remaining"}}
 ```
+
+**Built to be saved on the profile (prompt `cv_write-2`).** Every limit above is the profile's own
+(`MAX_*` in `app/schemas/profile.py`; the AI schema and the prompt are built from them, so they
+cannot drift). Any string longer than the profile accepts is refused by the server like any other
+bad answer, and the model is asked once more.
+
+- **Dates are never free text.** `start` and `end` are `"YYYY-MM"`, `"YYYY"` or `null`.
+  `"YYYY"` means the source gave a year and no month: the month is **null, never guessed** (the
+  server rejects a month that the source does not give next to that year, and a year the source does
+  not contain). `current: true` means the job is still held and `end` is `null`. `dates` is a display
+  string made from them; do not parse it. Education has no `current`; a lone year in the material is
+  the `end` (the year the qualification was finished) when the mock reads it.
+- **To save a date on the profile** (which needs a full date): `"YYYY-MM"` becomes the first of that
+  month, `"YYYY"` becomes 1 January of that year. The month is lost, so show the seeker the date
+  before saving. A job with `start: null` cannot be saved (the profile needs a start date): ask the
+  seeker for it. `current: true` is saved as no end date.
+- **Skills are names only.** The profile needs years per skill and the AI does not guess them, so
+  the screen must ask the seeker for each skill's years. Names are returned once each (compared
+  without case); the profile stores them in lower case.
+- **`description`** is the bullets joined as `- first` newline `- second`, and can always be saved as
+  the profile's experience `description` (a bullet is capped at 197 characters so 10 of them fit
+  into 2000).
+- **`headline_suggestion`** fits the profile headline (200 characters), is built only from the
+  material (for example the latest job title) and passes the same no-invention check; `null` when
+  there is nothing to build it from. Never `"[add detail]"`.
+- **Changed from before:** `dates` is now display-only text (before it was the seeker's own wording
+  and could be `"[add detail]"`); it is `""` when there is no date. New fields: `start`, `end`,
+  `current`, `description`, `headline_suggestion`. Summary may now be longer (was 1500), bullets are
+  shorter (197, was 400), and skills at most 30 (was 40).
 
 - `contact` is always the account's email and phone. `name` is the account name (rewrite) or the
   name typed (create). The AI never supplies either.
 - **Nothing is invented.** Where the seeker gave no detail the text is exactly `"[add detail]"`
   (a missing employer, dates, or the whole summary). Show such text so the seeker fills it in.
-  The server rejects an answer that holds a number that is not in the source text, or an employer,
-  school or qualification that shares less than half its words with it, and asks once more before
+  The server rejects an answer that holds a number that is not in the source text, a date whose
+  year or month is not in it, or an employer, school, qualification or suggested headline that
+  shares less than half its words with it, and asks once more before
   returning **502** `ai_bad_output`. This is a safety net, not a proof.
 - Contact details are removed from the text before it is sent to the AI (phone numbers, emails,
   links, social handles), and an answer containing any is rejected.

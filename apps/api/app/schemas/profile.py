@@ -12,10 +12,23 @@ from pydantic import (
     model_validator,
 )
 
-Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
-Required = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# Every limit is named once here. The AI CV helper (schemas/ai.py) builds its own limits from these
+# names, so a change to the profile can never leave the AI output too long to save.
+MAX_SHORT = 200  # headline, company, title, school, qualification
+MAX_SKILL_NAME = 80
+MAX_DESCRIPTION = 2000  # one experience entry's description
+MAX_SUMMARY = 5000
+MAX_HEADLINE = MAX_SHORT
+
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_SHORT)]
+Required = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SHORT)
+]
 SkillName = Annotated[
-    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=80)
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, min_length=1, max_length=MAX_SKILL_NAME
+    ),
 ]
 
 MAX_SKILLS = 30
@@ -43,7 +56,9 @@ class ExperienceItem(Strict):
     title: Required
     start: date
     end: date | None = None
-    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MAX_DESCRIPTION)
+    ] = ""
 
     @model_validator(mode="after")
     def _order(self) -> "ExperienceItem":
@@ -73,7 +88,7 @@ class CvOut(BaseModel):
 
 class ProfileIn(Strict):
     headline: Short
-    summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_SUMMARY)]
     location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
     expected_salary: Annotated[int, Field(strict=True, ge=0, le=10_000_000)] | None = None
     availability: Literal["now", "1_month", "3_months"]

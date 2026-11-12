@@ -514,6 +514,15 @@ about 10,000.
 - The 404 checks now run before the switch, so an unknown candidate is 404 while AI is off (was 503).
 - Other AI routes (job draft, CV, admin summary) keep their 503/502 answers.
 
+## AI tweaks, task 2: AI CV output that fits the profile: done
+- Prompt `cv_write-2`. Dates are `YYYY-MM`, `YYYY` (no month known; never guessed) or null, with
+  `current`; the server rejects a year not in the source and a month the source does not give.
+- Every cap is the profile's own (`MAX_*` in `schemas/profile.py`; AI schemas and the prompt text are
+  built from them): 30 skills of 80 characters, names only, deduped; bullets 197 characters x 10 so the
+  joined `description` always fits 2000; summary 5000; headline 200.
+- New: `headline_suggestion` (same no-invention check), `start`/`end`/`current`/`description` per job.
+  `dates` is kept as display text. The mock reads month names, `03/2019`, ranges and "present".
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).
