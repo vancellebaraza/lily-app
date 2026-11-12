@@ -438,6 +438,13 @@ about 10,000.
 - Breaking for an existing frontend: the two 409 codes (was `conflict`), the admin payments word
   `paid` (response and filter). Additive: `unlock_status`, `match.max`, `approval_reason`.
 
+## Admin counts: done
+- `GET /api/admin/stats` (admin only): `employers_pending|approved|rejected`, `seekers`, `unlocks`,
+  `payments_needing_review`. One SQL statement of six sub-counts (`repositories/admin_stats.py`), so
+  nothing is paged. `unlocks` counts rows of the `unlocks` table, not payments.
+- Decision the brief did not cover: `seekers` and the employer counts do not look at `is_active`, the
+  same as the approvals list, so the numbers agree with what the admin can list.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

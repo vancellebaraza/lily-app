@@ -194,6 +194,44 @@
         "title": "AdminPaymentPage",
         "type": "object"
       },
+      "AdminStats": {
+        "properties": {
+          "employers_approved": {
+            "title": "Employers Approved",
+            "type": "integer"
+          },
+          "employers_pending": {
+            "title": "Employers Pending",
+            "type": "integer"
+          },
+          "employers_rejected": {
+            "title": "Employers Rejected",
+            "type": "integer"
+          },
+          "payments_needing_review": {
+            "title": "Payments Needing Review",
+            "type": "integer"
+          },
+          "seekers": {
+            "title": "Seekers",
+            "type": "integer"
+          },
+          "unlocks": {
+            "title": "Unlocks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employers_pending",
+          "employers_approved",
+          "employers_rejected",
+          "seekers",
+          "unlocks",
+          "payments_needing_review"
+        ],
+        "title": "AdminStats",
+        "type": "object"
+      },
       "ApplicantOut": {
         "properties": {
           "candidate": {
@@ -3333,6 +3371,32 @@
           }
         },
         "summary": "List Payments",
+        "tags": [
+          "admin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "description": "Totals for the admin home, counted in the database (no paging).",
+        "operationId": "stats_api_admin_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stats",
         "tags": [
           "admin"
         ],

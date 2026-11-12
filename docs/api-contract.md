@@ -765,6 +765,23 @@ Rules for both decisions:
   approved employer passes routes that need approval; a pending or rejected one gets **403**
   `not_approved`.
 
+### GET /api/admin/stats: built
+Role `admin` only (others **403**, signed-out **401**). The totals for the admin home, counted in the
+database in one query, so the console never has to page through lists to count. Returns **200**:
+
+```
+{"employers_pending": 0, "employers_approved": 0, "employers_rejected": 0,
+ "seekers": 0, "unlocks": 0, "payments_needing_review": 0}
+```
+
+- `employers_*` count employer accounts by `approval_status`. `seekers` counts seeker accounts.
+  Admins are in none of them.
+- `unlocks` counts real unlock records (the employer and candidate pairs that can read contact
+  details), not payments. A payment that is pending, failed, expired or under review is not an unlock,
+  and one employer unlocking one candidate counts once.
+- `payments_needing_review` is the same number as `needs_review_count` on `GET /api/admin/payments`.
+- Numbers only. No name, email or phone is in the answer.
+
 ### GET /api/admin/payments: built
 Role `admin` only (others **403**, signed-out **401**). Every payment, newest first (`created_at`
 descending, `id` descending), keyset paged. Query: `status=pending|succeeded|failed|expired|needs_review`

@@ -6,9 +6,11 @@ from fastapi import Depends, Query
 from app.access import DB, admin_only
 from app.principal import Principal
 from app.repositories.admin_payments import AdminPaymentRepository
+from app.repositories.admin_stats import AdminStatsRepository
 from app.repositories.approvals import ApprovalRepository
 from app.route_check import LilyRouter
 from app.schemas.admin_payments import AdminPaymentPage, AdminPaymentStatus
+from app.schemas.admin_stats import AdminStats
 from app.schemas.approvals import ApprovalItem, ApprovalPage, ApprovalStatus, ApproveIn, RejectIn
 
 router = LilyRouter(prefix="/admin", tags=["admin"])
@@ -43,6 +45,12 @@ async def reject(user_id: uuid.UUID, data: RejectIn, me: Admin, db: DB) -> Appro
     item = await ApprovalRepository(db).decide(me, user_id, "rejected", data.reason)
     await db.commit()
     return item
+
+
+@router.get("/stats", response_model=AdminStats)
+async def stats(me: Admin, db: DB) -> AdminStats:
+    """Totals for the admin home, counted in the database (no paging)."""
+    return await AdminStatsRepository(db).totals(me)
 
 
 @router.get("/payments", response_model=AdminPaymentPage)
