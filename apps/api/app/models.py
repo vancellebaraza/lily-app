@@ -218,6 +218,11 @@ class Application(Base):
     seeker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seeker_profiles.user_id"))
     status: Mapped[str] = mapped_column(default="submitted")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Who last moved the status away from "submitted", and when. Both null until then.
+    status_changed_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id")
+    )
+    status_changed_at: Mapped[datetime | None]
 
 
 class Setting(Base):

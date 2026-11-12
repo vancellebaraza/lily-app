@@ -240,6 +240,9 @@ same job gives **409** `conflict`. Returns **201**:
 application = {id, job_id, status: "submitted"|"reviewed"|"rejected", created_at}
 ```
 
+`submitted` is new, `reviewed` is set by the employer, and `rejected` is shown as "Not selected".
+Only the job's employer changes it (`PATCH /api/employers/me/applications/{id}`).
+
 ### GET /api/seekers/me/applications: built
 Role `seeker`. `?limit=20&cursor=`, limit 1 to 100. The seeker's own applications, newest first,
 keyset paged by `(created_at, id)`. Returns `{items: [my_application], next_cursor}`:
@@ -504,13 +507,37 @@ first, then by name.
   paged by `(created_at, id)`. Returns `{items: [applicant], next_cursor}`:
 
   ```
-  applicant = {id, status, created_at,
+  applicant = {id, status: "submitted"|"reviewed"|"rejected", created_at,
+               status_changed_at | null,
                candidate: {seeker_id, headline, location, years_experience,
                            skills: [{name, years}], completeness}}
   ```
 
   There is **no email, phone, CV link or any other contact field**. Contact details still need an
-  unlock (slice 6). Works for closed jobs too.
+  unlock (slice 6). Works for closed jobs too. `id` is the application id used by the PATCH below.
+  `status_changed_at` is `null` while the status is still `submitted`.
+
+- **PATCH /api/employers/me/applications/{id}**: approved employer, needs `X-CSRF-Token`. Body
+  `{"status": "reviewed" | "rejected"}` (`rejected` is what the screen calls "Not selected"). Returns
+  **200**:
+
+  ```
+  {id, job_id, status, created_at, status_changed_at}
+  ```
+
+  - Only the employer who owns the job. An application of someone else's job, and an id that does
+    not exist, give the same **404** `not_found`, so ids cannot be probed. Pending or rejected
+    employers get **403** `not_approved`, seekers and admins **403** `forbidden`, signed-out **401**.
+  - **There is no way back to `submitted`.** Sending `submitted` (or any other word, a missing
+    `status`, or extra fields) gives **422** and changes nothing. Moving between `reviewed` and
+    `rejected` is allowed.
+  - **Safe to repeat.** Sending the status the application already has returns **200** with the
+    same body and changes nothing: the time and author of the first change are kept.
+  - Works for applications on closed jobs too.
+  - The server records who changed it and when (and an audit row). The time is `status_changed_at`;
+    the author is not part of any response.
+  - The seeker sees the new word in `GET /api/seekers/me/applications` straight away. Seekers get
+    no `status_changed_at`.
 
 There is no delete route; close a job instead.
 

@@ -137,7 +137,27 @@ class ApplicantOut(BaseModel):
     id: uuid.UUID
     status: ApplicationStatus
     created_at: datetime
+    # When the employer last moved the status; null while it is still "submitted".
+    status_changed_at: datetime | None
     candidate: CandidateSummary
+
+
+# What an employer may set. "submitted" is where an application starts and cannot be set again.
+ReviewDecision = Literal["reviewed", "rejected"]
+
+
+class ApplicationStatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: ReviewDecision
+
+
+class ApplicationStatusOut(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    status: ApplicationStatus
+    created_at: datetime
+    status_changed_at: datetime | None
 
 
 class ApplicantPage(BaseModel):

@@ -255,12 +255,25 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "status_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed At"
           }
         },
         "required": [
           "id",
           "status",
           "created_at",
+          "status_changed_at",
           "candidate"
         ],
         "title": "ApplicantOut",
@@ -328,6 +341,73 @@
           "created_at"
         ],
         "title": "ApplicationOut",
+        "type": "object"
+      },
+      "ApplicationStatusIn": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ApplicationStatusIn",
+        "type": "object"
+      },
+      "ApplicationStatusOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "reviewed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed At"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "status",
+          "created_at",
+          "status_changed_at"
+        ],
+        "title": "ApplicationStatusOut",
         "type": "object"
       },
       "ApprovalItem": {
@@ -4205,6 +4285,64 @@
           "employers"
         ],
         "x-requires-approval": false,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
+    "/api/employers/me/applications/{application_id}": {
+      "patch": {
+        "description": "Mark an applicant of your own job reviewed or rejected. Repeating it is harmless.",
+        "operationId": "set_application_status_api_employers_me_applications__application_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Application Status",
+        "tags": [
+          "employers"
+        ],
+        "x-requires-approval": true,
         "x-roles": [
           "employer"
         ]

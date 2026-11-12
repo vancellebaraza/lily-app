@@ -267,7 +267,7 @@ async def test_applicants_shape_order_and_paging(
             break
     assert [a["id"] for a in seen] == want
     first = seen[0]
-    assert set(first) == {"id", "status", "created_at", "candidate"}
+    assert set(first) == {"id", "status", "created_at", "status_changed_at", "candidate"}
     assert set(first["candidate"]) == {
         "seeker_id", "headline", "location", "years_experience", "skills", "completeness",
     }  # fmt: skip

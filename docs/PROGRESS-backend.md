@@ -453,6 +453,21 @@ about 10,000.
 - Decision the brief did not cover: the brief says "place"; the field is called `location`, as in
   every other candidate payload.
 
+## Application status: done
+- `PATCH /api/employers/me/applications/{id}` with `reviewed` or `rejected`. Found through the job's
+  owner under a row lock, so someone else's application and a missing one are the same 404. Same
+  status again is a 200 that changes nothing (first author and time kept, one audit row). `submitted`
+  is a 422. Switching between `reviewed` and `rejected` is allowed.
+- Migration `0010_application_status_changes`: `applications.status_changed_by` and
+  `status_changed_at` (set together, CHECK), plus a partial index on the foreign key. An
+  `application.status` audit row is written for each real change.
+- The employer's applicants list now carries `status_changed_at`. The seeker's list already showed
+  `status`; it gets no author or time.
+- Decision the brief did not cover: the brief says `not_selected` and "new". The stored and published
+  words were already `rejected` and `submitted` (database CHECK, contract, and the frontend, which
+  shows `rejected` as "Not selected"), so the PATCH uses `reviewed | rejected`. Adding `not_selected`
+  would make two words for one state. Changing it is one CHECK constraint and one Literal.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

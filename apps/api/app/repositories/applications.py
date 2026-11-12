@@ -7,6 +7,7 @@ no way to reach a seeker's contact details from here (that needs an unlock, slic
 
 import uuid
 from collections import defaultdict
+from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import and_, or_, select
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.errors import conflict, forbidden, not_found
 from app.models import (
     Application,
+    AuditLog,
     EmployerProfile,
     Job,
     SeekerProfile,
@@ -30,10 +32,12 @@ from app.schemas.jobs import (
     ApplicantPage,
     ApplicationOut,
     ApplicationStatus,
+    ApplicationStatusOut,
     CandidateSummary,
     JobStatus,
     MyApplicationOut,
     MyApplicationPage,
+    ReviewDecision,
     SkillLevel,
 )
 
@@ -126,6 +130,51 @@ class ApplicantRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
+    async def set_status(
+        self, actor: Principal, application_id: uuid.UUID, decision: ReviewDecision
+    ) -> ApplicationStatusOut:
+        """Move an application of the employer's own job to reviewed or rejected.
+
+        The caller commits. The row is found through the job's owner, so an application of
+        someone else's job is simply "not found". Repeating the current status changes nothing
+        (the first change keeps its time and author). There is no way back to "submitted".
+        """
+        if not actor.is_approved_employer:
+            raise forbidden()
+        row = (
+            await self.db.execute(
+                select(Application)
+                .join(Job, Job.id == Application.job_id)
+                .where(Application.id == application_id, Job.employer_id == actor.user_id)
+                .with_for_update(of=Application)  # two quick clicks cannot interleave
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise not_found("Application not found.")
+        previous = row.status
+        if previous != decision:
+            now = datetime.now(UTC)
+            row.status = decision
+            row.status_changed_by = actor.user_id
+            row.status_changed_at = now
+            self.db.add(
+                AuditLog(
+                    actor_id=actor.user_id,
+                    action="application.status",
+                    target_type="application",
+                    target_id=str(row.id),
+                    meta={"previous_status": previous, "status": decision},
+                )
+            )
+            await self.db.flush()
+        return ApplicationStatusOut(
+            id=row.id,
+            job_id=row.job_id,
+            status=cast(ApplicationStatus, row.status),
+            created_at=row.created_at,
+            status_changed_at=row.status_changed_at,
+        )
+
     async def list_for_job(
         self, actor: Principal, job_id: uuid.UUID, limit: int, cursor: str | None
     ) -> ApplicantPage:
@@ -171,6 +220,7 @@ class ApplicantRepository:
                 id=a.id,
                 status=cast(ApplicationStatus, a.status),
                 created_at=a.created_at,
+                status_changed_at=a.status_changed_at,
                 candidate=CandidateSummary(
                     seeker_id=p.user_id,
                     headline=p.headline,

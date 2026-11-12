@@ -11,7 +11,14 @@ from app.repositories.jobs import EmployerJobRepository
 from app.repositories.unlocks import UnlockListRepository
 from app.route_check import LilyRouter
 from app.schemas.employer import EmployerProfileIn, EmployerProfileOut
-from app.schemas.jobs import ApplicantPage, JobIn, JobOut, JobSummaryPage
+from app.schemas.jobs import (
+    ApplicantPage,
+    ApplicationStatusIn,
+    ApplicationStatusOut,
+    JobIn,
+    JobOut,
+    JobSummaryPage,
+)
 from app.schemas.unlocks import UnlockPage
 
 router = LilyRouter(prefix="/employers", tags=["employers"])
@@ -86,6 +93,16 @@ async def close_job(job_id: uuid.UUID, me: ApprovedMe, db: DB) -> JobOut:
     job = await EmployerJobRepository(db).close(me, job_id)
     await db.commit()
     return job
+
+
+@router.patch("/me/applications/{application_id}", response_model=ApplicationStatusOut)
+async def set_application_status(
+    application_id: uuid.UUID, data: ApplicationStatusIn, me: ApprovedMe, db: DB
+) -> ApplicationStatusOut:
+    """Mark an applicant of your own job reviewed or rejected. Repeating it is harmless."""
+    out = await ApplicantRepository(db).set_status(me, application_id, data.status)
+    await db.commit()
+    return out
 
 
 @router.get("/me/jobs/{job_id}/applications", response_model=ApplicantPage)

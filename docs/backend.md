@@ -283,6 +283,17 @@ CV text read for a review, rewrite or create, the prompts and the model answers 
 drafts and admin summaries exist only in memory during the request and are returned to the caller.
 Nothing is kept by the AI provider layer (the mock keeps requests in memory in tests only).
 
+### Admin counts, unlocked contacts list, application status (built)
+- `GET /api/admin/stats` (admin): six totals in one SQL statement (`repositories/admin_stats.py`).
+  `unlocks` counts the `unlocks` table, never payments. Add a new total there, not by paging a list.
+- `GET /api/employers/me/unlocks` (approved employer): the caller's own unlocks, newest first
+  (`repositories/unlocks.py`). The query is pinned to `actor.user_id` and reads `unlocks` and
+  `seeker_profiles` only. Contact details stay behind `GET /api/candidates/{id}/contact`.
+- `PATCH /api/employers/me/applications/{id}` (approved employer): `reviewed` or `rejected`, never back
+  to `submitted`. The row is found through the job's owner under `FOR UPDATE`, so a stranger gets 404.
+  A repeat changes nothing. `applications.status_changed_by/at` (migration 0010) and an
+  `application.status` audit row record who and when. The author is never put in a response.
+
 ### Slice 7: courses
 Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned playback for enrolled learners only.
 
