@@ -54,6 +54,10 @@
             ],
             "title": "Last Queried At"
           },
+          "money_may_need_returning": {
+            "title": "Money May Need Returning",
+            "type": "boolean"
+          },
           "mpesa_receipt": {
             "anyOf": [
               {
@@ -102,6 +106,67 @@
               }
             ],
             "title": "Reported Receipt"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "resolved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By Name"
           },
           "review_reason": {
             "anyOf": [
@@ -156,7 +221,13 @@
           "created_at",
           "expires_at",
           "paid_at",
-          "last_queried_at"
+          "last_queried_at",
+          "resolution",
+          "resolution_note",
+          "resolved_by",
+          "resolved_by_name",
+          "resolved_at",
+          "money_may_need_returning"
         ],
         "title": "AdminPaymentItem",
         "type": "object"
@@ -2499,6 +2570,31 @@
         "title": "ResetRequestIn",
         "type": "object"
       },
+      "ResolveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "confirm",
+              "reject"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "note"
+        ],
+        "title": "ResolveIn",
+        "type": "object"
+      },
       "ReviewOut": {
         "properties": {
           "suggestions": {
@@ -3667,6 +3763,64 @@
           }
         },
         "summary": "List Payments",
+        "tags": [
+          "admin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/payments/{payment_id}/resolve": {
+      "post": {
+        "description": "Settle a payment held in needs_review: confirm (unlock) or reject (no unlock).",
+        "operationId": "resolve_payment_api_admin_payments__payment_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Payment",
         "tags": [
           "admin"
         ],

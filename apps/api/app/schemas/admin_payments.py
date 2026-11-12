@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 # The same words as the employer payment status. Stored value "paid" is shown as "succeeded".
 AdminPaymentStatus = Literal["pending", "succeeded", "failed", "expired", "needs_review"]
@@ -29,6 +29,26 @@ class AdminPaymentItem(BaseModel):
     expires_at: datetime
     paid_at: datetime | None
     last_queried_at: datetime | None
+    # How an admin settled a held payment; all null until then. "confirmed" paid it (status is
+    # succeeded); "rejected" refused it (status is failed, failure_reason rejected_by_admin).
+    resolution: Literal["confirmed", "rejected"] | None
+    resolution_note: str | None
+    resolved_by: uuid.UUID | None
+    resolved_by_name: str | None
+    resolved_at: datetime | None
+    # True once rejected: the provider did confirm money, we did not accept it, and there is no
+    # automatic refund, so a person may need to return it by hand.
+    money_may_need_returning: bool
+
+
+ResolveNote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+
+
+class ResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["confirm", "reject"]
+    note: ResolveNote
 
 
 class AdminPaymentPage(BaseModel):

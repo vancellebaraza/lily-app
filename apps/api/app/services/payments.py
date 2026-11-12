@@ -16,6 +16,7 @@ import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,13 +32,16 @@ from app.integrations.payments.base import (
     ProviderStatus,
 )
 from app.logging_setup import mask_phone
+from app.models import AuditLog
 from app.principal import Principal
+from app.repositories.admin_payments import AdminPaymentRepository
 from app.repositories.payments import (
     PENDING_PREFIX,
     PaymentRepository,
     PaymentRow,
     PaymentWorkerRepository,
 )
+from app.schemas.admin_payments import AdminPaymentItem
 from app.schemas.payments import PaymentStatusOut
 
 log = logging.getLogger(__name__)
@@ -275,15 +279,93 @@ class PaymentService:
             return "receipt_reused"  # one provider receipt can only pay once
         return None
 
-    async def _fulfil(self, checkout_request_id: str, receipt: str) -> str:
+    async def _fulfil(self, checkout_request_id: str, receipt: str, commit: bool = True) -> str:
         """The one call to the SQL function that marks a payment paid and creates the unlock."""
         result = (
             await self.db.execute(
                 text("SELECT fulfil_payment(:c, :r)"), {"c": checkout_request_id, "r": receipt}
             )
         ).scalar_one()
-        await self.db.commit()
+        if commit:
+            await self.db.commit()
         return str(result)
+
+    # --- an admin settles a held payment --------------------------------------------------
+
+    async def resolve_held(
+        self,
+        actor: Principal,
+        payment_id: uuid.UUID,
+        action: Literal["confirm", "reject"],
+        note: str,
+    ) -> AdminPaymentItem:
+        """An admin decides a payment held in needs_review.
+
+        confirm: the admin checked the M-Pesa statement. The payment is delivered through the same
+        fulfil_payment() call as any success, whatever amount the provider reported.
+        reject: the money is not accepted; no unlock. The payment becomes failed with
+        resolution 'rejected' so the admin list shows the money may need returning by hand.
+        Repeating the same action changes nothing; the opposite action is a 409."""
+        repo = AdminPaymentRepository(self.db)
+        wanted = "confirmed" if action == "confirm" else "rejected"
+        row = await repo.lock_for_resolution(actor, payment_id)
+        if row["resolution"] is not None:
+            if row["resolution"] != wanted:
+                raise AppError(
+                    409,
+                    "payment_already_resolved",
+                    f"This payment was already {row['resolution']} by an admin and cannot be "
+                    "changed.",
+                )
+            await self.db.commit()  # the same decision again: nothing to do
+            return await repo.get_item(actor, payment_id)
+        if row["status"] != "needs_review":
+            raise AppError(
+                409, "payment_not_under_review", "Only a payment held for review can be resolved."
+            )
+        if action == "confirm":
+            receipt = row["reported_receipt"]
+            if not receipt or _RECEIPT.fullmatch(receipt) is None:
+                raise AppError(
+                    409,
+                    "payment_receipt_unusable",
+                    "The provider gave no valid M-Pesa receipt for this payment, so it cannot be "
+                    "confirmed. Reject it and return the money by hand if it arrived.",
+                )
+            if await PaymentWorkerRepository(self.db).receipt_in_use(payment_id, receipt):
+                raise AppError(
+                    409,
+                    "payment_receipt_unusable",
+                    "This M-Pesa receipt already paid for another payment, so it cannot be "
+                    "confirmed again.",
+                )
+        await repo.mark_resolved(actor, payment_id, wanted, note)
+        if action == "confirm":
+            result = await self._fulfil(row["checkout_request_id"], row["reported_receipt"], False)
+            if result != "fulfilled":  # cannot happen after the checks; never half-apply
+                await self.db.rollback()
+                raise AppError(409, "payment_not_under_review", "This payment could not be paid.")
+        self.db.add(
+            AuditLog(
+                actor_id=actor.user_id,
+                action=f"payment.{action}",
+                target_type="payment",
+                target_id=str(payment_id),
+                meta={
+                    "note": note,
+                    "review_reason": row["review_reason"],
+                    "expected_amount_kes": row["amount_kes"],
+                    "reported_amount_kes": row["reported_amount_kes"],
+                    "employer_id": str(row["user_id"]),
+                },
+            )
+        )
+        await self.db.commit()
+        log.info(
+            "held payment resolved",
+            extra={"ctx": {"payment_id": str(payment_id), "resolution": wanted}},
+        )
+        return await repo.get_item(actor, payment_id)
 
     async def expire(self, payment_id: uuid.UUID) -> str:
         """Pending past its 15 minutes: ask the provider one last time, then mark it expired."""

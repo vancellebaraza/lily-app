@@ -164,7 +164,14 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
   already paid another payment), `reconcile()` sets the payment to `needs_review`, keeps what the
   provider said in `review_reason`, `reported_amount_kes` and `reported_receipt`, and never unlocks.
   `fulfil_payment()` itself refuses such a payment, and nothing asks the provider again. The employer
-  cannot start a second payment for that candidate meanwhile. There is no resolve route yet.
+  cannot start a second payment for that candidate meanwhile.
+- **Resolving a held payment.** `POST /api/admin/payments/{id}/resolve` (`PaymentService.resolve_held`)
+  locks the payment row, so two admins take turns. *confirm* records who/when/why (migration `0011`:
+  `resolution`, `resolved_by`, `resolved_at`, `resolution_note`) and then calls the same
+  `fulfil_payment()` as any success; the SQL function now lets a `needs_review` payment through only
+  when `resolution = 'confirmed'`. *reject* sets `status = 'failed'`, `failure_reason =
+  'rejected_by_admin'`, `resolution = 'rejected'`: the existing words do the rest (final, never
+  unlocks, no longer blocks a new attempt). No automatic refund. An audit row is written either way.
 - **Admin view.** `GET /api/admin/payments` (`status` filter, `status=needs_review` for the queue,
   keyset paged, phone shown as the last 3 digits only).
 - **No-user repository.** `PaymentWorkerRepository` runs with no acting user, so a test scans its

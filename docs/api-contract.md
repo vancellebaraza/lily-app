@@ -839,7 +839,7 @@ a lost callback still ends in an unlock.
 `needs_review` means the provider confirmed money but the amount or the receipt is not what we
 expected (wrong amount, no receipt, a malformed receipt, or a receipt already used by another
 payment). Nothing is unlocked automatically and the server stops asking the provider; a person
-resolves it (there is no route for that yet). Show the employer "We received your payment and are
+resolves it (`POST /api/admin/payments/{id}/resolve`, below). Show the employer "We received your payment and are
 checking it" and do not offer a second payment: `POST /api/payments/stk` for that candidate gives
 **409** `payment_under_review` while one payment is under review (`already_unlocked` wins if the
 candidate is unlocked too).
@@ -935,7 +935,10 @@ descending, `id` descending), keyset paged. Query: `status=pending|succeeded|fai
 payment = {id, employer_id, employer_name, target_type: "unlock"|"course", target_id,
            amount_kes, phone: "*********678", status: same words as above, mpesa_receipt | null, failure_reason | null,
            review_reason | null, reported_amount_kes | null, reported_receipt | null,
-           created_at, expires_at, paid_at | null, last_queried_at | null}
+           created_at, expires_at, paid_at | null, last_queried_at | null,
+           resolution: "confirmed" | "rejected" | null, resolution_note | null,
+           resolved_by | null, resolved_by_name | null, resolved_at | null,
+           money_may_need_returning: false}
 ```
 
 - `phone` is masked: nine asterisks and the **last 3 digits**. The full number never leaves the
@@ -945,6 +948,44 @@ payment = {id, employer_id, employer_name, target_type: "unlock"|"course", targe
 - For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt` or
   `receipt_reused`; `reported_amount_kes` and `reported_receipt` are what the provider said (they
   are not confirmed, so `mpesa_receipt` stays `null`).
+- The five `resolution` fields are `null` until an admin settles a held payment (next section).
+  `money_may_need_returning` is `true` for a rejected payment: the provider did take the money, we
+  did not accept it, and **there is no automatic refund**, so a person returns it by hand.
+
+### POST /api/admin/payments/{id}/resolve: built
+Role `admin` only (others **403**, signed-out **401**). Needs `X-CSRF-Token`. Body (unknown fields
+**422**):
+
+```
+{"action": "confirm" | "reject", "note": "5 to 500 characters, required (trimmed)"}
+```
+
+Returns **200** with the updated `payment` (same shape as the list). Only a payment in
+`needs_review` can be resolved.
+
+- **confirm**: the admin has checked the M-Pesa statement and accepts the money, **even when the
+  amount differed** from the fee. The payment is delivered through the same single fulfil step as
+  any success: `status` becomes `succeeded`, `mpesa_receipt` is the provider's reported receipt, the
+  employer is unlocked and notified. `amount_kes` stays the fee we asked for; `reported_amount_kes`
+  keeps what the provider said.
+- **reject**: the money is not accepted. Nothing is unlocked and nothing ever can be for this
+  payment. `status` becomes `failed` with `failure_reason: "rejected_by_admin"`, `resolution:
+  "rejected"` and `money_may_need_returning: true`. A rejected payment **no longer blocks** the
+  employer: `payment_under_review` stops and a new payment can be started; the candidate's
+  `unlock_status` goes back to `locked`.
+- The list and the employer's own status call show the new status words only (`succeeded`, `failed`
+  are existing words); the employer sees `failure_code: "rejected_by_admin"` on a rejected payment.
+- Who, when and why are saved on the payment (`resolved_by`, `resolved_at`, `resolution_note`) and
+  an audit row is written (`payment.confirm` or `payment.reject`, with the note, the review reason
+  and both amounts).
+- **Repeating is safe.** The same action again is **200** with the first decision unchanged (the
+  first admin and note stand; no second audit row, no second unlock). Two admins clicking at the
+  same moment take turns on the payment.
+- **409** codes: `payment_not_under_review` (pending, failed, expired or paid, never held),
+  `payment_already_resolved` (the opposite action after a resolve),
+  `payment_receipt_unusable` (confirm only: the provider gave no valid receipt, or that receipt
+  already paid another payment; reject it instead and return the money by hand). **404** for an
+  unknown id. **422** for a bad body.
 
 ### POST /api/admin/ai/employers/{employer_id}/summary: built
 Role `admin` only (others **403**, signed-out **401**; an id that is not an employer is **404**).
@@ -976,7 +1017,7 @@ Needs `X-CSRF-Token`. No body. Works for an employer in any approval state. Retu
 - `GET /api/admin/users`
 - `GET, POST, PUT /api/admin/courses`
 - `GET /api/admin/audit`
-- Resolving a `needs_review` payment (approve or refund) is not built.
+- Refunding money by hand is not tracked: a rejected payment is only flagged.
 
 ## Other
 

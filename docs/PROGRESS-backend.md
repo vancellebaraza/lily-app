@@ -528,6 +528,15 @@ about 10,000.
   location and skills that still contains `[add detail]` (any case). Drafts may keep it; close and edit
   are unchanged. Check lives in `EmployerJobRepository.publish`.
 
+## Money safety, task 1: admin resolves a held payment: done
+- `POST /api/admin/payments/{id}/resolve` `{action: confirm|reject, note: 5..500}`, admin + CSRF.
+  Migration `0011` adds `resolution`, `resolved_by`, `resolved_at`, `resolution_note` to payments (set
+  together; only on a held payment) and lets `fulfil_payment()` deliver a `needs_review` payment that
+  an admin confirmed. Confirm = the single fulfil path; reject = `failed` / `rejected_by_admin` with
+  `money_may_need_returning` in the admin list (no refund is made). 409 `payment_not_under_review`,
+  `payment_already_resolved`, `payment_receipt_unusable`. Same action again is a 200 no-op; two admins
+  and double clicks are serialised by a row lock. Audit rows `payment.confirm` / `payment.reject`.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

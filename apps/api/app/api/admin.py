@@ -4,14 +4,21 @@ from typing import Annotated
 from fastapi import Depends, Query
 
 from app.access import DB, admin_only
+from app.integrations.payments import get_payment_provider
 from app.principal import Principal
 from app.repositories.admin_payments import AdminPaymentRepository
 from app.repositories.admin_stats import AdminStatsRepository
 from app.repositories.approvals import ApprovalRepository
 from app.route_check import LilyRouter
-from app.schemas.admin_payments import AdminPaymentPage, AdminPaymentStatus
+from app.schemas.admin_payments import (
+    AdminPaymentItem,
+    AdminPaymentPage,
+    AdminPaymentStatus,
+    ResolveIn,
+)
 from app.schemas.admin_stats import AdminStats
 from app.schemas.approvals import ApprovalItem, ApprovalPage, ApprovalStatus, ApproveIn, RejectIn
+from app.services.payments import PaymentService
 
 router = LilyRouter(prefix="/admin", tags=["admin"])
 
@@ -63,3 +70,13 @@ async def list_payments(
 ) -> AdminPaymentPage:
     """Newest first. `status=needs_review` lists the payments waiting for a person."""
     return await AdminPaymentRepository(db).list(me, status, limit, cursor)
+
+
+@router.post("/payments/{payment_id}/resolve", response_model=AdminPaymentItem)
+async def resolve_payment(
+    payment_id: uuid.UUID, data: ResolveIn, me: Admin, db: DB
+) -> AdminPaymentItem:
+    """Settle a payment held in needs_review: confirm (unlock) or reject (no unlock)."""
+    return await PaymentService(db, get_payment_provider()).resolve_held(
+        me, payment_id, data.action, data.note
+    )
