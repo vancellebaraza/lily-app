@@ -52,16 +52,19 @@ class PaymentRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def candidate_is_searchable(self, actor: Principal, seeker_id: uuid.UUID) -> bool:
+    async def candidate_is_viewable(self, actor: Principal, seeker_id: uuid.UUID) -> bool:
+        """Rule of GET /api/candidates/{id}: searchable, or applied to one of the caller's jobs."""
         _require_employer(actor)
         return bool(
             (
                 await self.db.execute(
                     text(
-                        "SELECT EXISTS (SELECT 1 FROM seeker_profiles "
-                        "WHERE user_id = :s AND status = 'approved')"
+                        "SELECT EXISTS (SELECT 1 FROM seeker_profiles p WHERE p.user_id = :s AND ("
+                        "p.status = 'approved' OR EXISTS (SELECT 1 FROM applications a "
+                        "JOIN jobs j ON j.id = a.job_id "
+                        "WHERE a.seeker_id = p.user_id AND j.employer_id = :e)))"
                     ),
-                    {"s": seeker_id},
+                    {"s": seeker_id, "e": actor.user_id},
                 )
             ).scalar_one()
         )

@@ -468,6 +468,16 @@ about 10,000.
   shows `rejected` as "Not selected"), so the PATCH uses `reviewed | rejected`. Adding `not_selected`
   would make two words for one state. Changing it is one CHECK constraint and one Literal.
 
+## Applicants are always viewable: done
+- `GET /api/candidates/{id}` now opens a profile that is not searchable (draft or hidden) when its
+  owner applied to one of the caller's own jobs (any job state). Same locked shape; contact still needs
+  the paid unlock. Everyone else still gets 404; an application to another employer's job does not count.
+- The same gate existed in two more places and got the same rule: `POST /api/ai/candidates/{id}/summary`
+  (it reads the profile through the same repository method) and `POST /api/payments/stk` (without it an
+  employer could open an applicant but not unlock them). Search still lists searchable profiles only.
+- Decision the brief did not cover: a `hidden` profile (the seeker's own choice) is treated like a
+  `draft` one, because the seeker chose to apply to that employer.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

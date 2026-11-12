@@ -1,18 +1,28 @@
 """The full candidate profile an employer may see without paying: everything except contact data.
 
-Takes the acting user (approved employers only). Only searchable (approved) profiles are visible;
-a draft, hidden or unknown profile is "not found". Contact details are not read here at all; they
+Takes the acting user (approved employers only). Searchable (approved) profiles are visible, and so
+is any profile whose owner applied to one of the caller's own jobs; a draft, hidden or unknown
+profile is otherwise "not found". Contact details are not read here at all; they
 come from app/repositories/contacts.py after an unlock.
 """
 
 import uuid
 from typing import Literal, cast
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden, not_found
-from app.models import Education, Experience, SeekerProfile, SeekerSkill, Skill, StoredFile
+from app.models import (
+    Application,
+    Education,
+    Experience,
+    Job,
+    SeekerProfile,
+    SeekerSkill,
+    Skill,
+    StoredFile,
+)
 from app.principal import Principal
 from app.repositories.unlock_status import unlock_statuses
 from app.schemas.jobs import SkillLevel
@@ -26,10 +36,19 @@ class CandidateRepository:
     async def get_detail(self, actor: Principal, seeker_id: uuid.UUID) -> CandidateDetail:
         if not actor.is_approved_employer:
             raise forbidden()
+        # Searchable profiles are open to every approved employer. Anyone else is open only to
+        # the employer whose own job they applied to, even after the profile stopped being
+        # searchable. Nothing else widens this: no application, no profile.
+        applied_to_caller = exists().where(
+            Application.seeker_id == seeker_id,
+            Application.job_id == Job.id,
+            Job.employer_id == actor.user_id,
+        )
         profile = (
             await self.db.execute(
                 select(SeekerProfile).where(
-                    SeekerProfile.user_id == seeker_id, SeekerProfile.status == "approved"
+                    SeekerProfile.user_id == seeker_id,
+                    or_(SeekerProfile.status == "approved", applied_to_caller),
                 )
             )
         ).scalar_one_or_none()

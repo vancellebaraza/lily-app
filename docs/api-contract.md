@@ -406,7 +406,8 @@ notes are removed before anything is sent.
 
 ### POST /api/ai/candidates/{candidate_id}/summary: built
 Role: **approved employer**. Body `{"job_id": "uuid"}` (one of the employer's own jobs; another
-employer's job or an unknown one is **404**; an unknown or not searchable candidate is **404**).
+employer's job or an unknown one is **404**; an unknown candidate, or one that is not searchable and did not apply to one of the employer's own
+jobs, is **404**; same rule as `GET /api/candidates/{id}`).
 Returns **200**:
 
 ```
@@ -663,8 +664,13 @@ candidate = {candidate_id, headline, summary, location, expected_salary: integer
              unlock_status: "locked"|"pending"|"under_review"|"unlocked"}
 ```
 
-Only a searchable (`approved`) profile can be viewed; a draft, hidden or unknown profile gives
-**404** `not_found`. `unlock_status` is for the calling employer only (other employers' payments and
+A searchable (`approved`) profile can be viewed by any approved employer. **A profile that is not
+searchable (draft or hidden) can still be viewed by the employer whose job its owner applied to**:
+if an application to one of the caller's own jobs exists (open or closed job), the profile opens
+even after it dropped below the search threshold. The answer has the same locked shape; contact
+details still need the paid unlock. Every other caller, and an unknown profile, gets **404**
+`not_found` (an application to another employer's job does not count). Such a profile is still
+absent from search results. `unlock_status` is for the calling employer only (other employers' payments and
 unlocks never count):
 - `unlocked`: this employer has an unlock; fetch the contact. (`unlocked: true` is the same fact,
   kept for older code.)
@@ -714,7 +720,7 @@ with **200** and no second prompt is sent (the phone in the body is then ignored
 
 | Status | Meaning |
 | --- | --- |
-| 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) |
+| 404 `not_found` | unknown candidate, or one that is not searchable (draft, hidden) unless the candidate applied to one of this employer's own jobs (then the employer can unlock them, same rule as `GET /api/candidates/{id}`) |
 | 409 `already_unlocked` | this employer has already unlocked the candidate |
 | 409 `payment_under_review` | an earlier payment for this candidate is under review (`needs_review`); do not pay again |
 | 422 `validation_error` | bad phone or an extra field (`fields` names it) |

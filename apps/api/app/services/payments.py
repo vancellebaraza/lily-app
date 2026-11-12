@@ -77,7 +77,7 @@ class PaymentService:
     ) -> tuple[PaymentRow, bool]:
         """Start (or return the already running) unlock payment. Second value: a new push."""
         repo = PaymentRepository(self.db)
-        if not await repo.candidate_is_searchable(actor, candidate_id):
+        if not await repo.candidate_is_viewable(actor, candidate_id):
             raise not_found("Candidate not found.")
         # One employer + candidate at a time: a second request waits here, then sees the first.
         await repo.lock_start(actor, candidate_id)
