@@ -133,12 +133,21 @@ class CandidateSummary(BaseModel):
     completeness: int
 
 
+class ApplicantMatch(BaseModel):
+    """How well an applicant fits the job they applied to, from the same scoring as search."""
+
+    score: int
+    max: int  # the most the score can be (the sum of the scoring weights, 100 by default)
+    label: str  # "Strong match" | "Good match" | "Some match" | "Weak match"
+
+
 class ApplicantOut(BaseModel):
     id: uuid.UUID
     status: ApplicationStatus
     created_at: datetime
     # When the employer last moved the status; null while it is still "submitted".
     status_changed_at: datetime | None
+    match: ApplicantMatch
     candidate: CandidateSummary
 
 

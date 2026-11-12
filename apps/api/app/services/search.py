@@ -5,7 +5,11 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.principal import Principal
-from app.repositories.candidate_search import CandidateSearchRepository, SearchCriteria
+from app.repositories.candidate_search import (
+    CandidateSearchRepository,
+    SearchCriteria,
+    criteria_from_job,
+)
 from app.repositories.jobs import EmployerJobRepository
 from app.schemas.search import Availability, CandidatePage
 
@@ -39,10 +43,7 @@ class SearchService:
         criteria = SearchCriteria()
         if job_id is not None:  # 404 unless it is this employer's own job
             job = await EmployerJobRepository(self.db).get(actor, job_id)
-            criteria.skills = {s.name: s.min_years for s in job.skills}
-            criteria.location = job.location.strip() or None
-            criteria.min_experience_years = job.min_experience_years or None
-            criteria.max_salary = job.salary_max
+            criteria = criteria_from_job(job)
         # Anything given explicitly overrides what the job supplied.
         if clean_skills(skills):
             criteria.skills = {name: 0.0 for name in clean_skills(skills)}

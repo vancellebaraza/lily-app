@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import ARRAY, Numeric, Text, bindparam, select, text
+from sqlalchemy import ARRAY, Numeric, RowMapping, Text, bindparam, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden
@@ -19,7 +19,7 @@ from app.models import SeekerSkill, Skill
 from app.pagination import decode_score_cursor, encode_score_cursor
 from app.principal import Principal
 from app.repositories.unlock_status import unlock_statuses
-from app.schemas.jobs import SkillLevel
+from app.schemas.jobs import ApplicantMatch, JobOut, SkillLevel
 from app.schemas.search import (
     Availability,
     CandidatePage,
@@ -36,7 +36,7 @@ AVAILABILITY_RANK = {"now": 0, "1_month": 1, "3_months": 2}
 # returned with every result, so this is the only place the numbers appear in code.
 DEFAULT_WEIGHTS = {"skills": 40, "experience": 25, "location": 15, "salary": 10, "quality": 10}
 
-SEARCH_SQL = """
+_HEAD = """
 WITH w AS MATERIALIZED (
     SELECT coalesce((v->>'skills')::numeric, CAST(:d_skills AS numeric))         AS ws,
            coalesce((v->>'experience')::numeric, CAST(:d_experience AS numeric)) AS we,
@@ -49,8 +49,11 @@ WITH w AS MATERIALIZED (
 req AS (
     SELECT name, years
     FROM unnest(CAST(:skills AS text[]), CAST(:req_years AS numeric[])) AS t(name, years)
-),
-cand AS (  -- hard filters, in order
+)
+"""
+
+_SEARCH_CAND = """
+, cand AS (  -- hard filters, in order
     SELECT p.user_id, p.headline, p.location, p.years_experience, p.availability,
            p.expected_salary, p.completeness
     FROM seeker_profiles p
@@ -64,8 +67,21 @@ cand AS (  -- hard filters, in order
            OR p.expected_salary <= CAST(:max_salary AS int))
       AND (cardinality(CAST(:skills AS text[])) = 0
            OR p.skill_names && CAST(:skills AS text[]))
-),
-pts AS (  -- an absent criterion scores full for everyone
+)
+"""
+
+# The applicants of one job: no hard filter and any profile status, scored by the same rules.
+_APPLICANT_CAND = """
+, cand AS (
+    SELECT p.user_id, p.headline, p.location, p.years_experience, p.availability,
+           p.expected_salary, p.completeness
+    FROM seeker_profiles p
+    WHERE p.user_id = ANY(CAST(:ids AS uuid[]))
+)
+"""
+
+_SCORING = """
+, pts AS (  -- an absent criterion scores full for everyone
     SELECT c.*, coalesce(sk.f, 1) * w.ws AS p_skills, coalesce(sk.matched, '{}') AS matched,
            CASE WHEN CAST(:min_exp AS numeric) IS NULL OR CAST(:min_exp AS numeric) <= 0 THEN 1
                 ELSE LEAST(c.years_experience / CAST(:min_exp AS numeric), 1) END * w.we
@@ -95,6 +111,9 @@ final AS (
            CAST(round(p_skills + p_experience + p_location + p_salary + p_quality) AS int) AS score
     FROM pts
 )
+"""
+
+_SELECT = """
 SELECT user_id, headline, location, years_experience, availability, expected_salary,
        completeness, score, matched,
        round(p_skills, 1) AS p_skills, round(p_experience, 1) AS p_experience,
@@ -103,12 +122,22 @@ SELECT user_id, headline, location, years_experience, availability, expected_sal
        (SELECT ws FROM w) AS ws, (SELECT we FROM w) AS we, (SELECT wl FROM w) AS wl,
        (SELECT wsal FROM w) AS wsal, (SELECT wq FROM w) AS wq
 FROM final
+"""
+
+SEARCH_SQL = (
+    _HEAD
+    + _SEARCH_CAND
+    + _SCORING
+    + _SELECT
+    + """
 WHERE CAST(:cscore AS int) IS NULL
    OR score < CAST(:cscore AS int)
    OR (score = CAST(:cscore AS int) AND user_id > CAST(:cid AS uuid))
 ORDER BY score DESC, user_id
 LIMIT :lim
 """
+)
+APPLICANT_SQL = _HEAD + _APPLICANT_CAND + _SCORING + _SELECT
 
 
 @dataclass
@@ -120,9 +149,99 @@ class SearchCriteria:
     max_salary: int | None = None
 
 
+def criteria_from_job(job: JobOut) -> SearchCriteria:
+    """What a job asks for, in the terms the scoring SQL understands."""
+    return SearchCriteria(
+        skills={s.name: s.min_years for s in job.skills},
+        location=job.location.strip() or None,
+        min_experience_years=job.min_experience_years or None,
+        max_salary=job.salary_max,
+    )
+
+
+def _scoring_params(criteria: SearchCriteria) -> dict[str, object]:
+    """The bind values the scoring part of the SQL reads (shared by search and applicants)."""
+    names = list(criteria.skills)
+    return {
+        "skills": names,
+        "req_years": [Decimal(str(criteria.skills[n])) for n in names],
+        "location": criteria.location.strip().lower()
+        if criteria.location and criteria.location.strip()
+        else None,
+        "max_salary": criteria.max_salary,
+        "min_exp": Decimal(str(criteria.min_experience_years))
+        if criteria.min_experience_years is not None
+        else None,
+        **{f"d_{k}": v for k, v in DEFAULT_WEIGHTS.items()},
+    }
+
+
+def _match_out(r: RowMapping) -> MatchOut:
+    return MatchOut(
+        score=r["score"],
+        skills=float(r["p_skills"]),
+        experience=float(r["p_experience"]),
+        location=float(r["p_location"]),
+        salary=float(r["p_salary"]),
+        quality=float(r["p_quality"]),
+        max=MatchMax(
+            skills=float(r["ws"]),
+            experience=float(r["we"]),
+            location=float(r["wl"]),
+            salary=float(r["wsal"]),
+            quality=float(r["wq"]),
+        ),
+        matched_skills=list(r["matched"]),
+    )
+
+
+def match_label(score: int, maximum: int) -> str:
+    """The score as a plain phrase, by its share of the maximum (so changed weights still work)."""
+    share = score / maximum if maximum > 0 else 0
+    if share >= 0.8:
+        return "Strong match"
+    if share >= 0.6:
+        return "Good match"
+    if share >= 0.4:
+        return "Some match"
+    return "Weak match"
+
+
 class CandidateSearchRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
+
+    async def score_for_job(
+        self, job: JobOut, seeker_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, ApplicantMatch]:
+        """Score these seekers against one job with the SAME SQL as search, in one query.
+
+        No hard filter and no profile-status filter: an applicant is scored whatever their
+        profile looks like now. The caller must already have checked that the job is theirs.
+        """
+        if not seeker_ids:
+            return {}
+        statement = text(APPLICANT_SQL).bindparams(
+            bindparam("skills", type_=ARRAY(Text)),
+            bindparam("req_years", type_=ARRAY(Numeric)),
+        )
+        rows = (
+            (
+                await self.db.execute(
+                    statement, {**_scoring_params(criteria_from_job(job)), "ids": seeker_ids}
+                )
+            )
+            .mappings()
+            .all()
+        )
+        found: dict[uuid.UUID, ApplicantMatch] = {}
+        for r in rows:
+            match = _match_out(r)
+            maximum = round(sum(match.max.model_dump().values()))
+            found[r["user_id"]] = ApplicantMatch(
+                score=match.score, max=maximum, label=match_label(match.score, maximum)
+            )
+        return found
 
     async def search(
         self, actor: Principal, criteria: SearchCriteria, limit: int, cursor: str | None
@@ -133,7 +252,6 @@ class CandidateSearchRepository:
         cid: uuid.UUID | None = None
         if cursor is not None:
             cscore, cid = decode_score_cursor(cursor)
-        names = list(criteria.skills)
         statement = text(SEARCH_SQL).bindparams(
             bindparam("skills", type_=ARRAY(Text)),
             bindparam("req_years", type_=ARRAY(Numeric)),
@@ -143,19 +261,10 @@ class CandidateSearchRepository:
                 await self.db.execute(
                     statement,
                     {
-                        "skills": names,
-                        "req_years": [Decimal(str(criteria.skills[n])) for n in names],
+                        **_scoring_params(criteria),
                         "avail_rank": AVAILABILITY_RANK[criteria.availability]
                         if criteria.availability
                         else None,
-                        "location": criteria.location.strip().lower()
-                        if criteria.location and criteria.location.strip()
-                        else None,
-                        "max_salary": criteria.max_salary,
-                        "min_exp": Decimal(str(criteria.min_experience_years))
-                        if criteria.min_experience_years is not None
-                        else None,
-                        **{f"d_{k}": v for k, v in DEFAULT_WEIGHTS.items()},
                         "cscore": cscore,
                         "cid": cid,
                         "lim": limit + 1,
@@ -178,22 +287,7 @@ class CandidateSearchRepository:
                 expected_salary=r["expected_salary"],
                 completeness=r["completeness"],
                 skills=skills[r["user_id"]],
-                match=MatchOut(
-                    score=r["score"],
-                    skills=float(r["p_skills"]),
-                    experience=float(r["p_experience"]),
-                    location=float(r["p_location"]),
-                    salary=float(r["p_salary"]),
-                    quality=float(r["p_quality"]),
-                    max=MatchMax(
-                        skills=float(r["ws"]),
-                        experience=float(r["we"]),
-                        location=float(r["wl"]),
-                        salary=float(r["wsal"]),
-                        quality=float(r["wq"]),
-                    ),
-                    matched_skills=list(r["matched"]),
-                ),
+                match=_match_out(r),
                 unlock_status=statuses[r["user_id"]],
             )
             for r in page

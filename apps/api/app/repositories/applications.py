@@ -27,6 +27,8 @@ from app.models import (
 )
 from app.pagination import decode_cursor, encode_cursor
 from app.principal import Principal
+from app.repositories.candidate_search import CandidateSearchRepository
+from app.repositories.jobs import EmployerJobRepository
 from app.schemas.jobs import (
     ApplicantOut,
     ApplicantPage,
@@ -180,13 +182,7 @@ class ApplicantRepository:
     ) -> ApplicantPage:
         if actor.role != "employer":
             raise forbidden()
-        owned = (
-            await self.db.execute(
-                select(Job.id).where(Job.id == job_id, Job.employer_id == actor.user_id)
-            )
-        ).scalar_one_or_none()
-        if owned is None:
-            raise not_found("Job not found.")
+        job = await EmployerJobRepository(self.db).get(actor, job_id)  # 404 unless their own
         query = (
             select(Application, SeekerProfile)
             .join(SeekerProfile, SeekerProfile.user_id == Application.seeker_id)
@@ -215,12 +211,15 @@ class ApplicantRepository:
             )
             for sid, name, years in found.tuples():
                 skills[sid].append(SkillLevel(name=name, years=float(years)))
+        # One query scores the whole page against the job, with the same SQL as search.
+        matches = await CandidateSearchRepository(self.db).score_for_job(job, seeker_ids)
         items = [
             ApplicantOut(
                 id=a.id,
                 status=cast(ApplicationStatus, a.status),
                 created_at=a.created_at,
                 status_changed_at=a.status_changed_at,
+                match=matches[p.user_id],
                 candidate=CandidateSummary(
                     seeker_id=p.user_id,
                     headline=p.headline,

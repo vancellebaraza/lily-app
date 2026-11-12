@@ -478,6 +478,18 @@ about 10,000.
 - Decision the brief did not cover: a `hidden` profile (the seeker's own choice) is treated like a
   `draft` one, because the seeker chose to apply to that employer.
 
+## Match score on applicants: done
+- Each applicant in `GET /api/employers/me/jobs/{id}/applications` has `match: {score, max, label}`.
+- One source of truth: the search SQL in `repositories/candidate_search.py` is now built from shared
+  parts (weights, scoring, final select); search adds its hard filters as the candidate source and
+  applicants use "these seeker ids, any profile status". Job-to-criteria (`criteria_from_job`) and the
+  bind values are shared too. One query scores the page; a test shows 8 applicants cost the same number
+  of statements as 2. A test checks applicants get the same score search gives for the same job.
+- `label` is by share of `max` (80/60/40 %), which are the words and thresholds the frontend already used
+  for search results, now decided by the server for applicants.
+- The applicants list now loads the job through `EmployerJobRepository.get` (same 404 for a job that is
+  not the caller's) instead of an ownership-only check.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

@@ -232,6 +232,30 @@
         "title": "AdminStats",
         "type": "object"
       },
+      "ApplicantMatch": {
+        "description": "How well an applicant fits the job they applied to, from the same scoring as search.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "max",
+          "label"
+        ],
+        "title": "ApplicantMatch",
+        "type": "object"
+      },
       "ApplicantOut": {
         "properties": {
           "candidate": {
@@ -246,6 +270,9 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/ApplicantMatch"
           },
           "status": {
             "enum": [
@@ -274,6 +301,7 @@
           "status",
           "created_at",
           "status_changed_at",
+          "match",
           "candidate"
         ],
         "title": "ApplicantOut",

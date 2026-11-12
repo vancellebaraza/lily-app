@@ -510,6 +510,7 @@ first, then by name.
   ```
   applicant = {id, status: "submitted"|"reviewed"|"rejected", created_at,
                status_changed_at | null,
+               match: {score, max, label},
                candidate: {seeker_id, headline, location, years_experience,
                            skills: [{name, years}], completeness}}
   ```
@@ -517,6 +518,14 @@ first, then by name.
   There is **no email, phone, CV link or any other contact field**. Contact details still need an
   unlock (slice 6). Works for closed jobs too. `id` is the application id used by the PATCH below.
   `status_changed_at` is `null` while the status is still `submitted`.
+- **`match`** is how well the applicant fits **this job**, worked out by the very same scoring as
+  `GET /api/search/candidates?job_id=` (same SQL, same weights from `settings.scoring_weights`, same
+  rounding), so an applicant who also appears in that search has the same `score`. `score` is a whole
+  number, `max` is the most it can be (the sum of the weights, **100** by default), and `label` is a
+  plain phrase by share of `max`: **Strong match** (80% or more), **Good match** (60%), **Some match**
+  (40%), **Weak match** (below). No hard filter applies: an applicant is scored whatever their
+  profile looks like now (even if it is no longer searchable). The whole page is scored in one query.
+  No name is added to the applicant.
 
 - **PATCH /api/employers/me/applications/{id}**: approved employer, needs `X-CSRF-Token`. Body
   `{"status": "reviewed" | "rejected"}` (`rejected` is what the screen calls "Not selected"). Returns
