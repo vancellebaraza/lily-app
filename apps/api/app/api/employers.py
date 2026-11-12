@@ -8,9 +8,11 @@ from app.principal import Principal
 from app.repositories.applications import ApplicantRepository
 from app.repositories.employer_profiles import EmployerProfileRepository
 from app.repositories.jobs import EmployerJobRepository
+from app.repositories.unlocks import UnlockListRepository
 from app.route_check import LilyRouter
 from app.schemas.employer import EmployerProfileIn, EmployerProfileOut
 from app.schemas.jobs import ApplicantPage, JobIn, JobOut, JobSummaryPage
+from app.schemas.unlocks import UnlockPage
 
 router = LilyRouter(prefix="/employers", tags=["employers"])
 
@@ -30,6 +32,17 @@ async def put_company(data: EmployerProfileIn, me: Me, db: DB) -> EmployerProfil
     profile = await EmployerProfileRepository(db).replace_own(me, data)
     await db.commit()
     return profile
+
+
+@router.get("/me/unlocks", response_model=UnlockPage)
+async def list_unlocks(
+    me: ApprovedMe,
+    db: DB,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> UnlockPage:
+    """The candidates this employer has unlocked, newest first. Never any contact details."""
+    return await UnlockListRepository(db).list_own(me, limit, cursor)
 
 
 @router.post("/me/jobs", response_model=JobOut, status_code=201)

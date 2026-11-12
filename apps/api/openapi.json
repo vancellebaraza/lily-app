@@ -2566,6 +2566,64 @@
         "title": "TokenIn",
         "type": "object"
       },
+      "UnlockItem": {
+        "properties": {
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "unlocked_at": {
+            "format": "date-time",
+            "title": "Unlocked At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "headline",
+          "location",
+          "unlocked_at"
+        ],
+        "title": "UnlockItem",
+        "type": "object"
+      },
+      "UnlockPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnlockItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "UnlockPage",
+        "type": "object"
+      },
       "UnlockPriceOut": {
         "properties": {
           "amount_kes": {
@@ -4524,6 +4582,73 @@
           }
         },
         "summary": "Publish Job",
+        "tags": [
+          "employers"
+        ],
+        "x-requires-approval": true,
+        "x-roles": [
+          "employer"
+        ]
+      }
+    },
+    "/api/employers/me/unlocks": {
+      "get": {
+        "description": "The candidates this employer has unlocked, newest first. Never any contact details.",
+        "operationId": "list_unlocks_api_employers_me_unlocks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnlockPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Unlocks",
         "tags": [
           "employers"
         ],

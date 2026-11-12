@@ -445,6 +445,14 @@ about 10,000.
 - Decision the brief did not cover: `seekers` and the employer counts do not look at `is_active`, the
   same as the approvals list, so the numbers agree with what the admin can list.
 
+## Unlocked contacts list: done
+- `GET /api/employers/me/unlocks` (approved employers): candidate id, headline, location and unlock
+  date, newest first, cursor paged on `(unlocks.created_at, unlocks.id)`. The query is fixed to the
+  caller's id and reads `unlocks` and `seeker_profiles` only, so it cannot return contact details or
+  another employer's rows. No migration.
+- Decision the brief did not cover: the brief says "place"; the field is called `location`, as in
+  every other candidate payload.
+
 ## Not yet verified
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

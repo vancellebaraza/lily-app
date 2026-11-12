@@ -514,6 +514,23 @@ first, then by name.
 
 There is no delete route; close a job instead.
 
+### GET /api/employers/me/unlocks: built
+Approved employers only (a pending or rejected one gets **403** `not_approved`; seekers and admins
+**403** `forbidden`; signed-out **401**). The candidates **this** employer has unlocked, newest unlock
+first, keyset paged. Query: `limit` 1 to 100 (default 20), `cursor`. A bad `limit` or `cursor` gives
+**422**. Returns **200**:
+
+```
+{"items": [{"candidate_id", "headline", "location", "unlocked_at"}], "next_cursor": null | "string"}
+```
+
+- Only the caller's own unlocks are ever listed; there is no way to ask for another employer's.
+  Two employers who unlocked the same candidate each see it in their own list.
+- **Never any contact details.** No email, phone or CV link. Use `GET /api/candidates/{id}/contact`
+  (unchanged) for those. Open the profile with `GET /api/candidates/{candidate_id}`.
+- Only real unlocks are listed. A payment that is pending, failed, expired or under review is not.
+  The `location` field is the candidate's place, as everywhere else in this API.
+
 ### Public job board: built
 Public (no login), limited to **60 requests per minute per address** across both routes (**429**
 `rate_limited` with `Retry-After`). Only jobs with status `open` whose employer is still approved
