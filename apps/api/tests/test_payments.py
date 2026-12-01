@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import PLACEHOLDER_UNLOCK_FEE_KES, Settings, get_settings
 from app.integrations.payments.base import ProviderStatus
+from app.jobs.payments import recheck_payment_job
 from app.logging_setup import JsonFormatter
 from app.schemas.payments import normalise_phone
 from tests.actors import make_actor
+from tests.daraja_helpers import DARAJA
 from tests.payment_helpers import (
     FAIL_PHONE,
     PHONE,
@@ -80,9 +82,9 @@ PROD = {
     "storage_provider": "r2",
     "payments_provider": "mpesa",
     "r2_bucket": "lily-prod",
-    "payment_callback_secret": "a-real-secret",
     "secret_key": "k" * 40,
     "ai_enabled": False,  # AI rules have their own tests in test_config.py
+    **DARAJA,
 }
 
 
@@ -93,8 +95,8 @@ def test_the_dev_fee_is_a_marked_placeholder() -> None:
 
 def test_production_refuses_to_start_without_an_explicit_fee() -> None:
     with pytest.raises(ValidationError, match="UNLOCK_FEE_KES"):
-        Settings(_env_file=None, **PROD)  # type: ignore[arg-type]
-    ok = Settings(_env_file=None, unlock_fee_kes=750, **PROD)  # type: ignore[arg-type]
+        Settings(_env_file=None, **PROD)
+    ok = Settings(_env_file=None, unlock_fee_kes=750, **PROD)
     assert ok.unlock_fee_kes == 750
 
 
@@ -343,7 +345,7 @@ async def test_the_raw_callback_body_is_stored_exactly(
     assert str(row[0]) == pid and row[1] == rid and row[2] == raw
 
 
-async def test_callbacks_that_make_no_sense_still_get_a_200(
+async def test_callbacks_that_make_no_sense_get_a_200_and_are_not_stored(
     client: httpx.AsyncClient, owner_engine: AsyncEngine
 ) -> None:
     for body in (b"", b"not json", b"[1,2]", b'{"checkout_request_id": 5}', b"\xff\xfe\x00"):
@@ -351,7 +353,7 @@ async def test_callbacks_that_make_no_sense_still_get_a_200(
         assert r.status_code == 200, body
     unknown = await post_callback(client, "ws_CO_unknown")
     assert unknown.status_code == 200
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 6
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 0
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 0
 
 
@@ -366,7 +368,7 @@ async def test_a_replayed_callback_never_unlocks_twice(
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 1
     assert (await payment_row(owner_engine, pid))["status"] == "paid"
     assert await count(owner_engine, "SELECT count(*) FROM notifications") == 1
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 6  # all kept
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 1  # the first
 
 
 async def test_amount_and_status_in_the_callback_body_are_ignored(
@@ -385,7 +387,8 @@ async def test_amount_and_status_in_the_callback_body_are_ignored(
     # The provider succeeded. A body claiming failure, with a wrong amount, does not stop it.
     await provider().complete(rid)
     claim = {"result_code": 1032, "status": "failed", "amount": 7}
-    assert (await post_callback(client, rid, **claim)).status_code == 200
+    assert (await post_callback(client, rid, **claim)).status_code == 200  # a repeat: ignored
+    await recheck_payment_job(uuid.UUID(pid))
     row = await payment_row(owner_engine, pid)
     assert row["status"] == "paid" and row["amount_kes"] == get_settings().unlock_fee_kes
     assert str(row["mpesa_receipt"]).startswith("MOCK")  # the provider's receipt, not the body's

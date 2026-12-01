@@ -108,7 +108,19 @@ class PaymentRepository:
         )
 
     async def expire_stale_pending(self, actor: Principal, seeker_id: uuid.UUID) -> None:
+        """Close pending payments past their time. One whose push was never confirmed may have
+        taken money we cannot ask about, so it goes to a person instead of expiring."""
         _require_employer(actor)
+        await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'needs_review', "
+                "review_reason = 'push_unconfirmed', updated_at = now() "
+                "WHERE user_id = :e AND target_type = 'unlock' AND target_id = :s "
+                "AND status = 'pending' AND expires_at <= now() "
+                "AND starts_with(checkout_request_id, :prefix)"
+            ),
+            {"e": actor.user_id, "s": seeker_id, "prefix": PENDING_PREFIX},
+        )
         await self.db.execute(
             text(
                 "UPDATE payments SET status = 'expired', updated_at = now() "
@@ -216,16 +228,72 @@ class PaymentWorkerRepository:
         ).first()
         return None if row is None else _row(row)
 
-    async def record_callback(
-        self, payment_id: uuid.UUID | None, request_id: str | None, raw_body: str
-    ) -> None:
-        await self.db.execute(
+    async def record_callback(self, payment_id: uuid.UUID, request_id: str, raw_body: str) -> bool:
+        """Keep the first callback for a request. False for a repeat, which is not stored."""
+        result = await self.db.execute(
             text(
-                "INSERT INTO payment_callbacks (payment_id, checkout_request_id, raw_body) "
-                "VALUES (:p, :c, :b)"
+                "INSERT INTO payment_callbacks "
+                "(payment_id, checkout_request_id, raw_body, accepted) "
+                "VALUES (:p, :c, :b, true) "
+                "ON CONFLICT (checkout_request_id) WHERE accepted DO NOTHING"
             ),
             {"p": payment_id, "c": request_id, "b": raw_body},
         )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def stored_callback(self, payment_id: uuid.UUID, request_id: str) -> str | None:
+        """The body of the accepted callback for this payment's request, if one arrived."""
+        body = (
+            await self.db.execute(
+                text(
+                    "SELECT raw_body FROM payment_callbacks WHERE payment_id = :p "
+                    "AND checkout_request_id = :c AND accepted"
+                ),
+                {"p": payment_id, "c": request_id},
+            )
+        ).scalar_one_or_none()
+        return None if body is None else str(body)
+
+    async def review_reason(self, payment_id: uuid.UUID) -> str | None:
+        value = (
+            await self.db.execute(
+                text("SELECT review_reason FROM payments WHERE id = :id"), {"id": payment_id}
+            )
+        ).scalar_one_or_none()
+        return None if value is None else str(value)
+
+    async def add_reported_facts(
+        self, payment_id: uuid.UUID, reported_amount_kes: int | None, reported_receipt: str | None
+    ) -> bool:
+        """A callback that arrived after a payment was held: show the admin what it says."""
+        result = await self.db.execute(
+            text(
+                "UPDATE payments SET reported_amount_kes = :a, reported_receipt = :c, "
+                "updated_at = now() WHERE id = :id AND status = 'needs_review' "
+                "AND review_reason = 'missing_callback' AND resolution IS NULL "
+                "AND reported_receipt IS NULL"
+            ),
+            {"a": reported_amount_kes, "c": reported_receipt, "id": payment_id},
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def hold_failed(
+        self,
+        payment_id: uuid.UUID,
+        reason: str,
+        reported_amount_kes: int | None,
+        reported_receipt: str | None,
+    ) -> bool:
+        """A payment we marked failed for which a success callback exists: a person must look."""
+        result = await self.db.execute(
+            text(
+                "UPDATE payments SET status = 'needs_review', review_reason = :r, "
+                "reported_amount_kes = :a, reported_receipt = :c, failure_reason = NULL, "
+                "updated_at = now() WHERE id = :id AND status = 'failed' AND resolution IS NULL"
+            ),
+            {"r": reason, "a": reported_amount_kes, "c": reported_receipt, "id": payment_id},
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
 
     async def mark_queried(self, payment_id: uuid.UUID) -> None:
         await self.db.execute(

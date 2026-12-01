@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.integrations.payments.base import ProviderStatus
-from app.jobs.payments import sweep_pending_job
+from app.jobs.payments import recheck_payment_job, sweep_pending_job
 from app.services.payments import PaymentService
 from tests.payment_helpers import (
     QUEUED_RECONCILES,
@@ -94,14 +94,14 @@ async def test_the_body_alone_never_unlocks(
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 0
 
 
-async def test_a_callback_that_names_no_known_payment_stores_and_queues_nothing_to_do(
+async def test_a_callback_that_names_no_known_payment_stores_and_queues_nothing(
     client: httpx.AsyncClient, owner_engine: AsyncEngine
 ) -> None:
     assert (await send_callback(client, "ws_CO_nobody")).status_code == 200
     for body in (b"", b"not json", b"{}"):
         assert (await client.post(callback_url(), content=body)).status_code == 200
     assert QUEUED_RECONCILES == []
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 4
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 0
 
 
 # ---- the secret --------------------------------------------------------------------------------
@@ -114,7 +114,7 @@ async def test_a_wrong_secret_is_the_same_plain_404_and_stores_and_queues_nothin
     wrong = await client.post(callback_url("wrong-secret"), content=b'{"checkout_request_id":"x"}')
     assert right.status_code == 200
     assert wrong.status_code == 404 and wrong.json()["error"]["code"] == "not_found"
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 1  # the right one
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 0  # names nothing
     assert QUEUED_RECONCILES == []
     assert (await client.post(callback_url("wrong-secret"), content=b"{}")).json() == wrong.json()
     assert (await payment_row(owner_engine, pid))["status"] == "pending"
@@ -128,15 +128,17 @@ async def test_duplicate_callbacks_are_harmless(
     await provider().complete(rid)
     results = await asyncio.gather(*[send_callback(client, rid) for _ in range(6)])
     assert all(r.status_code == 200 for r in results)
-    assert QUEUED_RECONCILES == [uuid.UUID(pid)] * 6
-    outcomes = await asyncio.gather(*[run_queued_jobs() for _ in range(3)])  # workers in parallel
-    assert sorted(o for batch in outcomes for o in batch).count("fulfilled") == 1
+    assert QUEUED_RECONCILES == [uuid.UUID(pid)]  # repeats are ignored
+    QUEUED_RECONCILES.clear()
+    # the job racing itself, as parallel workers would
+    outcomes = await asyncio.gather(*[recheck_payment_job(uuid.UUID(pid)) for _ in range(3)])
+    assert outcomes.count("fulfilled") == 1
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 1
     assert await count(owner_engine, "SELECT count(*) FROM notifications") == 1
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 6
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 1
     assert (await payment_row(owner_engine, pid))["status"] == "paid"
     assert (await send_callback(client, rid)).status_code == 200  # and again after it is paid
-    assert await run_queued_jobs() == ["already_paid"]
+    assert await run_queued_jobs() == []
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 1
 
 

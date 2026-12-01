@@ -544,6 +544,19 @@ about 10,000.
   failed or slow queue (2 second limit) still gives 200; the sweep picks the payment up. Wrong secret:
   same 404, nothing stored or queued. Tests run the queued job with the real job function.
 
+## M-Pesa Daraja provider: done (2026-12-01)
+- `DarajaProvider` (STK push, STK query, cached OAuth token), `DARAJA_*` settings with startup
+  refusal, migration `0012_callback_once`, `scripts/daraja_sandbox_smoke`, `docs/deploy-api.md`.
+- The STK query has no receipt or amount (community sources; official pages unreadable), so by the
+  owner's decision they come from the stored callback and must match; otherwise `needs_review`.
+- Changed for both providers: a callback is stored only for our own request, and only once.
+- Open: admin cannot confirm a held payment that has no receipt; a callback that arrives before the
+  request id is saved is dropped (ends as `missing_callback`).
+
 ## Not yet verified
+
+- The Daraja provider has never called Safaricom (no keys): run `scripts/daraja_sandbox_smoke`.
+  Result codes, field limits, the Till / head office mapping and the Go Live steps need checking
+  against Safaricom.
 
 - `scripts/check_r2` has not been run against R2 (needs keys in `apps/api/.env`).

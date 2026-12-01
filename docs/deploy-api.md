@@ -1,0 +1,145 @@
+# Deploying apps/api, with M-Pesa (Daraja)
+
+## What runs
+
+| Process | Command (in `apps/api`) | How many |
+| --- | --- | --- |
+| API | `uvicorn app.main:app --host 0.0.0.0 --port <port>` behind an HTTPS proxy | 1 or more |
+| Worker (payment checks) | `celery -A app.celery_app worker --loglevel=INFO --concurrency=2` | 1 or more |
+| Scheduler (sweep and expiry) | `celery -A app.celery_app beat --loglevel=INFO --schedule .celerybeat-schedule` | **exactly 1** |
+| Database migration, before each release | `alembic upgrade head` (uses `MIGRATOR_DATABASE_URL`) | once |
+
+All three long-running processes need the **same environment variables**. Payments do not settle
+properly without the worker and the scheduler.
+
+Release `0012` (one stored callback per request) must be applied before the new code takes callbacks.
+
+There is no API Dockerfile yet, and the only email sender is the mock (no real email is sent). Both
+are outside the payment work but block a real launch.
+
+## Environment variables
+
+### M-Pesa (all read from the environment; never commit or log them)
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `PAYMENTS_PROVIDER` | yes | `mpesa` (`mock` is refused in production) |
+| `DARAJA_ENV` | yes | `production` (`https://api.safaricom.co.ke`). `sandbox` (`https://sandbox.safaricom.co.ke`) is refused when `APP_ENV=production` |
+| `DARAJA_CONSUMER_KEY` | yes | from the production app on the Daraja portal |
+| `DARAJA_CONSUMER_SECRET` | yes | from the same app |
+| `DARAJA_MODE` | yes | `till` (sends `CustomerBuyGoodsOnline`) or `paybill` (`CustomerPayBillOnline`). Ours: `till` |
+| `DARAJA_SHORTCODE` | yes | the Till or Paybill number that receives the money. Ours: `928273` |
+| `DARAJA_HEAD_OFFICE_SHORTCODE` | no | Till only: the head office (store) number, if Safaricom gives one. It is then sent as `BusinessShortCode` and signs the password; the Till stays `PartyB` |
+| `DARAJA_PASSKEY` | yes | the Lipa na M-Pesa Online passkey Safaricom sends for that shortcode |
+| `PAYMENT_CALLBACK_SECRET` | yes | 32 or more random letters, digits, `-` or `_`. Make one: `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `DARAJA_CALLBACK_URL` | yes | `https://<public API host>/api/payments/callback/<PAYMENT_CALLBACK_SECRET>` |
+
+With `PAYMENTS_PROVIDER=mpesa` the app, the worker and the scheduler refuse to start if a required
+value is missing or malformed. The error names the variable, never its value.
+
+### The rest of a production setup
+
+| Variable | Value |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `UNLOCK_FEE_KES` | the real fee, whole shillings (required; the dev value 500 is a placeholder) |
+| `SECRET_KEY` | 32 or more random characters |
+| `DATABASE_URL` | the `lily_app` login |
+| `MIGRATOR_DATABASE_URL` | the `lily_migrator` login |
+| `REDIS_URL` | the production Redis |
+| `CORS_ORIGINS` | JSON list with the web address |
+| `FRONTEND_URL` | the web address |
+| `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `r2` and the production bucket (see `R2-SETUP.md`) |
+| `AI_ENABLED` | `false`, or the AI variables listed in `backend.md` |
+
+## The callback address
+
+- It must be public HTTPS with a valid certificate. Safaricom cannot reach `localhost`.
+- The last part is a secret. **Your proxy and CDN write paths to their access logs**: switch that off
+  or mask `/api/payments/callback/*`. The app's own log already shows `[redacted]`.
+- Do not put a login, CAPTCHA, bot check or cache in front of it (Cloudflare: add a skip rule for
+  this path).
+- Safaricom is reported to refuse callback addresses containing words such as `mpesa` or
+  `safaricom`. Keep them out of the host name.
+- To change the secret, change both variables and restart. Callbacks for payments pushed before the
+  change then get 404, and those payments end in review.
+
+## How a payment is decided
+
+1. One attempt is one STK push. It is never retried. Only the OAuth token call is retried.
+2. The callback is stored once, only for a request we created, and only queues a job.
+3. The job asks Safaricom (STK query). That answer has a result code and **no receipt or amount**.
+4. Paid and unlocked only when the query says success **and** the stored callback matches: success,
+   amount equal to the fee, phone equal to the one pushed, a 10 character receipt never used before.
+
+| What happened | Payment | `review_reason` or `failure_code` |
+| --- | --- | --- |
+| Query success, matching callback | `paid` | |
+| Cancelled by the user (1032) | `failed` | `user_cancelled` |
+| Not enough money (1) | `failed` | `insufficient_funds` |
+| Phone unreachable or request expired (1037, 1019) | `failed` | `timeout` |
+| Wrong PIN (2001), busy or unsent (1001, 1025, 9999) | `failed` | `failed` |
+| Still processing, or a code we do not know | `pending` | |
+| Safaricom unreachable before the push | `failed` at once, employer sees 502 | `provider_error` |
+| Safaricom unreachable at the query | unchanged, asked again every minute | |
+| Push sent but no clear answer | `pending`, then `needs_review` after 15 minutes | `push_unconfirmed` |
+| Query success, no callback after 10 minutes | `needs_review` | `missing_callback` |
+| Callback amount, phone or receipt wrong | `needs_review` | `amount_mismatch`, `phone_mismatch`, `missing_receipt`, `invalid_receipt`, `receipt_reused` |
+| Callback unreadable | `needs_review` | `invalid_callback` |
+| Query and callback disagree | `needs_review` | `callback_conflict` |
+
+## Working the review queue
+
+`GET /api/admin/payments?status=needs_review`, then `POST /api/admin/payments/{id}/resolve`. Check the
+M-Pesa statement first. **Confirm needs a receipt from a callback.** A payment with none
+(`push_unconfirmed`, or `missing_callback` whose callback never came) can only be rejected; if the
+statement shows the money, return it by hand and ask the employer to pay again.
+
+Watch the logs for `callback for an unknown payment request`: it can be the callback of a push we
+never got a request id for, so money may have arrived. Also alert on `payment held for review`,
+`payment push not confirmed` and `daraja token request failed`.
+
+## Sandbox test
+
+1. On the Daraja portal create a sandbox app; take its key and secret, and the test shortcode and
+   passkey shown for M-Pesa Express.
+2. In `apps/api/.env` (never commit it): `DARAJA_ENV=sandbox`, `DARAJA_MODE=paybill`,
+   `DARAJA_SHORTCODE=<test shortcode, usually 174379>`, the key, secret and passkey, a
+   `PAYMENT_CALLBACK_SECRET` and a `DARAJA_CALLBACK_URL` ending in it. `PAYMENTS_PROVIDER` may stay
+   `mock`.
+3. `scripts\daraja_sandbox_smoke.ps1 --check` (sign in only), then
+   `scripts\daraja_sandbox_smoke.ps1 --phone 07XXXXXXXX` (Linux: `scripts/daraja_sandbox_smoke`).
+
+The script refuses anything but the sandbox, sends one push and does not use the database, so it
+does not test the callback. To test that, run the whole stack with `PAYMENTS_PROVIDER=mpesa`, the
+sandbox values and a public HTTPS address that forwards to the API. The sandbox is reported to
+support Paybill only, so Till behaviour can be proven only in production.
+
+## Safaricom Go Live checklist
+
+Compiled from third party guides and general knowledge; Safaricom's own pages could not be read when
+this was written. Check each step on the Daraja portal.
+
+- [ ] The business has the Till (928273) active, and an M-Pesa organisation portal login for it with
+      an administrator or business manager user.
+- [ ] Company documents ready if Safaricom asks: certificate of incorporation or business
+      registration, KRA PIN, business permit.
+- [ ] Ask Safaricom (`apisupport@safaricom.co.ke` or your account manager) to confirm: that STK push
+      is enabled for this **Till**; whether it has a **head office / store number**; which number goes
+      in `BusinessShortCode`; and the **passkey**.
+- [ ] Sandbox test passed.
+- [ ] On the portal, start "Go Live": choose the shortcode type (Buy Goods / Till), enter the number
+      Safaricom confirmed, the organisation name and the operator user name, and complete the one time
+      code check.
+- [ ] Tick the M-Pesa Express (Lipa na M-Pesa Online) product for the production app.
+- [ ] Copy the production consumer key and secret; receive the production passkey.
+- [ ] Public HTTPS API address live; access logging of the callback path masked; no bot check on it.
+- [ ] If your firewall limits who may call in, allow Safaricom's published callback addresses.
+- [ ] Set every variable above, run `alembic upgrade head`, start API, worker and one scheduler.
+- [ ] Make one real payment of a small fee. Check: the prompt shows the right business name and
+      amount; the money is on the Till statement; the payment is `paid`; the receipt equals the
+      statement's; the contact unlocks.
+- [ ] If that payment is held with `phone_mismatch`, look at the stored callback: Safaricom may send
+      a masked number, which this app refuses.
+- [ ] Repeat with a cancel and with a wrong PIN; check the failure words.
+- [ ] Reconcile the Till statement against paid and held payments daily for the first weeks.

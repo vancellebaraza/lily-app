@@ -780,10 +780,11 @@ the employer, target the candidate). Unlocks are created only by a confirmed pay
 (`POST /api/payments/stk`); there is no other way to get one. An unlock is permanent for that
 employer and candidate.
 
-## Payments: unlock, built (mock provider only)
+## Payments: unlock, built
 
 Employers pay by M-Pesa to unlock one candidate's contact details. The client never sends an
-amount. There is **no real M-Pesa code yet**: a mock provider stands in (a phone number ending in
+amount. The real M-Pesa (Daraja) provider is chosen with `PAYMENTS_PROVIDER=mpesa` (see
+`deploy-api.md`); in development a mock provider stands in (a phone number ending in
 `0` fails with `user_cancelled`, any other succeeds about 3 seconds after the push, through the
 same callback handler the real provider will use). Courses will use the same payment table in
 slice 7; their route is not part of this section.
@@ -816,7 +817,11 @@ with **200** and no second prompt is sent (the phone in the body is then ignored
 | 409 `payment_under_review` | an earlier payment for this candidate is under review (`needs_review`); do not pay again |
 | 422 `validation_error` | bad phone or an extra field (`fields` names it) |
 | 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
-| 502 `provider_unavailable` | the provider could not be reached; the payment is marked failed and the employer may try again at once |
+| 502 `provider_unavailable` | the provider could not be reached or refused; the payment is marked failed and the employer may try again at once |
+
+If the provider may have received the request but gave no clear answer, the response is the normal
+**201** `pending`. No second prompt is sent. After 15 minutes the payment becomes `needs_review`
+(`push_unconfirmed`).
 
 ### GET /api/payments/{id}/status: built
 Role `employer`, **approved** only; the owner only (another employer's payment, or an unknown id,
@@ -846,17 +851,19 @@ candidate is unlocked too).
 
 ### POST /api/payments/callback/{secret}: built, provider only
 Public (no cookie, no CSRF). `{secret}` is `PAYMENT_CALLBACK_SECRET`, compared in constant time;
-a wrong secret gives **404** and nothing is stored. With the right secret the raw body is stored
-and the answer is always **200** `{"status": "ok"}`, even for bodies that make no sense. The body
-decides nothing: the server asks the provider for the real status and amount, and only a
-confirmed, matching success unlocks. Replays are harmless. The secret is never logged.
+a wrong secret gives **404** and nothing is stored. With the right secret the answer is always
+**200** `{"status": "ok"}`, even for bodies that make no sense. A body is stored only when it names a
+payment request this server created, and only the first time. It never unlocks anything on its own:
+the server asks the provider for the status, and only a confirmed, matching success unlocks (for
+M-Pesa the receipt, amount and phone come from the stored body and must match). Replays are
+ignored. The secret is never logged.
 
 **The answer is fast.** The request only checks the secret, stores the raw body, queues a background
 job (`payments.reconcile`) and returns. The provider is asked, and the unlock happens, in that job,
 usually within a second or two of the callback; a client that watches `GET /api/payments/{id}/status`
 should keep polling as before and may see `pending` for a moment after the provider's callback. If
 the job cannot be queued the answer is still **200** and the once-a-minute sweep finishes the work
-(for 24 hours). Several callbacks for one payment are all stored and cause no second unlock.
+(for 24 hours). Only the first callback for a payment is stored; later ones change nothing.
 
 ## Courses: planned
 
@@ -952,8 +959,10 @@ payment = {id, employer_id, employer_name, target_type: "unlock"|"course", targe
   database for this route.
 - **Payments waiting for a person:** `?status=needs_review`. `needs_review_count` is always the total
   number of such payments, whatever the filter, so the console can show a badge.
-- For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt` or
-  `receipt_reused`; `reported_amount_kes` and `reported_receipt` are what the provider said (they
+- For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt`,
+  `receipt_reused`, or (M-Pesa) `phone_mismatch`, `missing_callback`, `invalid_callback`,
+  `callback_conflict`, `push_unconfirmed` (the last three and `missing_callback` may have no
+  reported receipt, so only reject is possible); `reported_amount_kes` and `reported_receipt` are what the provider said (they
   are not confirmed, so `mpesa_receipt` stays `null`).
 - The five `resolution` fields are `null` until an admin settles a held payment (next section).
   `money_may_need_returning` is `true` for a rejected payment: the provider did take the money, we

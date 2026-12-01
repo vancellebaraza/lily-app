@@ -2,16 +2,17 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
+from tests.daraja_helpers import DARAJA
 
 PROD = {
     "app_env": "production",
     "storage_provider": "r2",
     "payments_provider": "mpesa",
     "r2_bucket": "lily-prod",
-    "payment_callback_secret": "a-real-secret",
     "secret_key": "k" * 40,
     "unlock_fee_kes": 500,
     "ai_enabled": False,
+    **DARAJA,  # includes the long payment_callback_secret
 }
 
 AI_PROD = {
@@ -26,7 +27,7 @@ AI_PROD = {
 
 
 def make(**over: object) -> Settings:
-    return Settings(_env_file=None, **{**PROD, **over})  # type: ignore[arg-type]
+    return Settings(_env_file=None, **{**PROD, **over})
 
 
 def test_good_production_settings_load() -> None:

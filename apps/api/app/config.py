@@ -1,7 +1,9 @@
 """Application settings, read from environment variables (and apps/api/.env in development)."""
 
+import re
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,7 +17,8 @@ PLACEHOLDER_UNLOCK_FEE_KES = 500
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a refused start must never print keys or secrets.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
@@ -42,6 +45,17 @@ class Settings(BaseSettings):
 
     payments_provider: Literal["mock", "mpesa"] = "mock"
     payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
+    # --- M-Pesa Daraja (PAYMENTS_PROVIDER=mpesa). From the environment only; never logged. ---
+    daraja_env: Literal["", "sandbox", "production"] = ""  # picks the Safaricom base URL
+    daraja_consumer_key: str = ""
+    daraja_consumer_secret: str = ""
+    daraja_shortcode: str = ""  # the Till number, or the Paybill number
+    daraja_passkey: str = ""
+    # Full public HTTPS address ending in /api/payments/callback/<PAYMENT_CALLBACK_SECRET>.
+    daraja_callback_url: str = ""
+    daraja_mode: Literal["", "till", "paybill"] = ""
+    # Only if Safaricom gives a Till a separate head-office (store) number: it signs the password.
+    daraja_head_office_shortcode: str = ""
     # What an employer pays to unlock one candidate, whole KES. Placeholder default (see above).
     unlock_fee_kes: int = Field(default=PLACEHOLDER_UNLOCK_FEE_KES, ge=1, le=150_000)
     # Mock provider only: finish a push about 3 seconds after it starts, through the real
@@ -90,6 +104,17 @@ class Settings(BaseSettings):
         return f"https://{self.r2_account_id}.r2.cloudflarestorage.com"
 
     @model_validator(mode="after")
+    def _check_daraja(self) -> "Settings":
+        if self.payments_provider != "mpesa":
+            return self
+        problems = daraja_problems(self)
+        if self.is_production and self.daraja_env == "sandbox":
+            problems.append("DARAJA_ENV=sandbox is not allowed when APP_ENV=production")
+        if problems:
+            raise ValueError("M-Pesa is not set up: " + "; ".join(problems))
+        return self
+
+    @model_validator(mode="after")
     def _refuse_unsafe_production(self) -> "Settings":
         if not self.is_production:
             return self
@@ -121,6 +146,40 @@ class Settings(BaseSettings):
             if any(name not in self.model_fields_set for name in prices):
                 raise ValueError("set the four AI_PRICE_*_PER_MTOK values in production")
         return self
+
+
+def daraja_problems(s: Settings) -> list[str]:
+    """What is wrong with the Daraja settings. Names variables only, never their values."""
+    required = (
+        "daraja_env",
+        "daraja_consumer_key",
+        "daraja_consumer_secret",
+        "daraja_shortcode",
+        "daraja_passkey",
+        "daraja_callback_url",
+        "daraja_mode",
+    )
+    problems = [f"set {n.upper()}" for n in required if not str(getattr(s, n)).strip()]
+    for name in ("daraja_shortcode", "daraja_head_office_shortcode"):
+        value = getattr(s, name)
+        if value and not re.fullmatch(r"[0-9]{5,7}", value):
+            problems.append(f"{name.upper()} must be 5 to 7 digits")
+    secret = s.payment_callback_secret
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,}", secret):
+        problems.append("PAYMENT_CALLBACK_SECRET must be 32+ random letters, digits, - or _")
+    if s.daraja_callback_url.strip():
+        try:
+            url = urlsplit(s.daraja_callback_url)
+            https = url.scheme == "https" and bool(url.hostname)
+        except ValueError:
+            url, https = urlsplit(""), False
+        if not https:
+            problems.append("DARAJA_CALLBACK_URL must be an HTTPS address")
+        elif url.query or url.fragment or not url.path.endswith(f"/api/payments/callback/{secret}"):
+            problems.append(
+                "DARAJA_CALLBACK_URL must end in /api/payments/callback/<PAYMENT_CALLBACK_SECRET>"
+            )
+    return problems
 
 
 @lru_cache

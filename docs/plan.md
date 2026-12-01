@@ -264,7 +264,7 @@ Money is whole KES as integers, never floats. Migrations: `0001_initial_schema`,
 | `courses` | `title`, `description`, `price_kes`, `published` |
 | `lessons` | `course_id`, `title`, `position`, `video_file_id`, `duration_seconds` |
 | `payments` | `user_id`, `target_type` (unlock/course), `target_id`, `amount_kes`, `phone`, `status` (pending/paid/failed/expired/needs_review), `checkout_request_id` (unique), `mpesa_receipt`, `failure_reason`, `expires_at`, `last_queried_at`, `paid_at` |
-| `payment_callbacks` | `payment_id` (null if unknown), `checkout_request_id`, `raw_body`, `received_at`. Insert and select only for the app login (migration 0005). A partial unique index allows one pending unlock payment per employer and candidate |
+| `payment_callbacks` | `payment_id`, `checkout_request_id`, `raw_body`, `received_at`, `accepted` (one per request, migration 0012). Insert and select only for the app login (migration 0005). A partial unique index allows one pending unlock payment per employer and candidate |
 | `unlocks` | `employer_id`, `seeker_id`, `payment_id`, unique per employer and seeker |
 | `enrollments` | `user_id`, `course_id`, `payment_id`, unique per user and course |
 | `live_classes` | `course_id`, `title`, `starts_at`, `duration_minutes`, `provider_ref`, `status` (scheduled/live/ended/cancelled) |

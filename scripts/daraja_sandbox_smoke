@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Signs in to the Daraja SANDBOX, sends one test STK push and asks for its result.
+# Usage: scripts/daraja_sandbox_smoke --check | --phone 0712345678
+set -eu
+cd "$(dirname "$0")/../apps/api"
+if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=.venv/Scripts/python; fi
+exec "$PY" -m scripts.daraja_sandbox_smoke "$@"

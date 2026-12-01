@@ -355,7 +355,7 @@ async def test_many_callbacks_for_one_payment_at_once_unlock_exactly_once(
     assert all(r.status_code == 200 for r in results)
     assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 1
     assert await count(owner_engine, "SELECT count(*) FROM notifications") == 1
-    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 8
+    assert await count(owner_engine, "SELECT count(*) FROM payment_callbacks") == 1  # first only
 
 
 async def test_a_callback_racing_the_sweep_and_the_expiry_unlocks_once(

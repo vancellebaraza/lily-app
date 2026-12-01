@@ -65,6 +65,11 @@ def test_the_payment_service_is_the_only_caller_of_the_provider_query_and_push()
         "app/integrations/payments/mock.py",
         "app\integrations\payments\base.py",
         "app/integrations/payments/base.py",
+        "app\\integrations\\payments\\daraja.py",
+        "app/integrations/payments/daraja.py",
+        # The sandbox smoke script: refuses any environment but the sandbox, uses no database.
+        "scripts\\daraja_sandbox_smoke.py",
+        "scripts/daraja_sandbox_smoke.py",
     }
     offenders = [h for h in _hits(r"\.(start_push|query_status)\(", APP_CODE) if h not in allowed]
     assert offenders == []

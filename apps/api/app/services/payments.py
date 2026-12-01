@@ -4,8 +4,12 @@ This is the only module that calls the database function fulfil_payment(), and t
 turns a successful payment into an unlock. The rules:
 
 * The client never sends an amount. The fee comes from settings (UNLOCK_FEE_KES).
-* A callback is trusted for nothing except "go and ask the provider". The provider's own answer
-  to a status query is the truth; amount and status in a callback body are never read.
+* A callback never delivers anything on its own. It is stored (once, and only for a request we
+  created) and queues the job that asks the provider. The provider's answer to the status query
+  decides the outcome.
+* When that answer has no receipt or amount (Daraja), they are read from the stored callback and
+  must match what we asked for: amount, phone, receipt format, receipt never used before. A query
+  success without a matching callback, or a query and a callback that disagree, is held for review.
 * A success confirmed by the provider always fulfils, even after we marked the payment expired.
 * fulfil_payment is idempotent, so a replayed callback, a poll and a job racing each other can
   never unlock twice.
@@ -19,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import ratelimit
@@ -27,9 +32,11 @@ from app.db import get_sessionmaker
 from app.errors import AppError, not_found
 from app.integrations.payments.base import (
     FAILURE_CODES,
+    CallbackEvidence,
     PaymentProvider,
     ProviderError,
     ProviderStatus,
+    PushUnconfirmed,
 )
 from app.logging_setup import mask_phone
 from app.models import AuditLog
@@ -54,6 +61,8 @@ RECHECK_AFTER_SECONDS = 30
 LATE_SUCCESS_WINDOW = timedelta(hours=24)
 EXPIRED_REQUERY_SECONDS = 5 * 60  # the sweep asks about an expired payment this often
 MAX_CALLBACK_BYTES = 64 * 1024
+# A query success whose callback has still not arrived this long after the payment started is held.
+CALLBACK_WAIT = timedelta(minutes=10)
 _RECEIPT = re.compile(r"[A-Za-z0-9]{6,32}")
 
 _STATUS_WORD = {
@@ -87,6 +96,7 @@ class PaymentService:
         await repo.lock_start(actor, candidate_id)
         if await repo.is_unlocked(actor, candidate_id):
             raise AppError(409, "already_unlocked", "You have already unlocked this candidate.")
+        await repo.expire_stale_pending(actor, candidate_id)
         if await repo.has_needs_review(actor, candidate_id):
             raise AppError(
                 409,
@@ -94,7 +104,6 @@ class PaymentService:
                 "A payment for this candidate is being reviewed. Please contact support "
                 "instead of paying again.",
             )
-        await repo.expire_stale_pending(actor, candidate_id)
         existing = await repo.find_pending(actor, candidate_id)
         if existing is not None:
             await self.db.commit()
@@ -109,6 +118,14 @@ class PaymentService:
             request_id = await self.provider.start_push(
                 amount_kes=amount, phone=phone, reference=str(payment.id)
             )
+        except PushUnconfirmed as exc:
+            # The prompt may be on the phone. Keep the payment pending, which blocks a second push;
+            # at expiry it is held for review because there is no request id to ask about.
+            log.error(
+                "payment push not confirmed; not retried",
+                extra={"ctx": {"payment_id": str(payment.id), "problem": str(exc)}},
+            )
+            return payment, True
         except Exception as exc:
             log.error(
                 "payment push failed",
@@ -169,23 +186,32 @@ class PaymentService:
     async def receive_callback(self, secret: str, raw_body: bytes) -> None:
         """The provider posted to our callback address.
 
-        Wrong secret: 404, nothing stored. Right secret: store the body exactly and queue a job that
-        asks the provider what really happened; nothing slow runs here, so the provider gets its
-        200 at once. Nothing in the body decides anything. If the job cannot be queued the sweep
-        finds the payment, so the answer is still 200. Repeats are harmless: the job is idempotent.
+        Wrong secret: 404, nothing stored. With the right secret, a body is stored only when it
+        names a request we created, and only the first time; then a job is queued that asks the
+        provider what really happened. Nothing slow runs here, so the provider gets its 200 at
+        once. Nothing in the body delivers anything. If the job cannot be queued the sweep finds
+        the payment, so the answer is still 200.
         """
         expected = get_settings().payment_callback_secret
         if not hmac.compare_digest(secret.encode(), expected.encode()):
             raise not_found()
         workers = PaymentWorkerRepository(self.db)
         request_id = self.provider.extract_request_id(raw_body)
-        payment = await workers.find_by_checkout(request_id) if request_id else None
-        stored = raw_body[:MAX_CALLBACK_BYTES].decode("utf-8", errors="replace").replace("\x00", "")
-        await workers.record_callback(payment.id if payment else None, request_id, stored)
-        await self.db.commit()
-        if payment is None:
-            log.warning("callback for an unknown payment request")  # the sweep will find it
+        if not request_id or request_id.startswith(PENDING_PREFIX) or "\x00" in request_id:
+            log.warning("callback names no payment request; ignored")
             return
+        payment = await workers.find_by_checkout(request_id)
+        if payment is None:
+            log.warning(
+                "callback for an unknown payment request; ignored",
+                extra={"ctx": {"checkout_request_id": request_id[:100]}},
+            )
+            return
+        body = raw_body[:MAX_CALLBACK_BYTES].decode("utf-8", errors="replace").replace("\x00", "")
+        first = await workers.record_callback(payment.id, request_id, body)
+        await self.db.commit()
+        if not first:
+            return  # a repeat
         from app.jobs.schedule import schedule_reconcile
 
         await schedule_reconcile(payment.id)
@@ -201,9 +227,14 @@ class PaymentService:
         row = await workers.get(payment_id)
         if row is None:
             return "skipped"
-        if row.status in ("paid", "failed", "needs_review"):
-            # needs_review is final until a person decides: no provider call, no unlock.
-            return "already_paid" if row.status == "paid" else row.status
+        if row.status == "paid":
+            return "already_paid"
+        if row.status == "needs_review":
+            # Final until a person decides: no provider call, no unlock.
+            await self._note_late_callback(workers, row)
+            return "needs_review"
+        if row.status == "failed":
+            return await self._check_failed(workers, row)
         if row.checkout_request_id.startswith(PENDING_PREFIX):
             return "skipped"  # the push has not been confirmed yet
         try:
@@ -220,6 +251,9 @@ class PaymentService:
             await self.db.commit()
             return "pending"
         if answer.state == "failed":
+            claim = await self._evidence(workers, row)
+            if claim is not None and claim.success:
+                return await self._hold(workers, row, "callback_conflict", claim)
             code = answer.failure_code if answer.failure_code in FAILURE_CODES else "failed"
             changed = await workers.mark_failed_if_pending(row.id, code)
             await self.db.commit()
@@ -228,27 +262,36 @@ class PaymentService:
             return "failed"
 
         # The provider says the money arrived. Check it is the money we asked for.
+        claim = None
+        if self.provider.evidence_from_callback:
+            body = await workers.stored_callback(row.id, row.checkout_request_id)
+            if body is None:
+                if datetime.now(UTC) - row.created_at < CALLBACK_WAIT:
+                    await self.db.commit()
+                    return "pending"  # the callback may still be on its way
+                return await self._hold(workers, row, "missing_callback", None)
+            claim = self.provider.read_callback(body)
+            if claim is None:
+                return await self._hold(workers, row, "invalid_callback", None)
+            if not claim.success:
+                return await self._hold(workers, row, "callback_conflict", claim)
+            answer = ProviderStatus("succeeded", claim.receipt, claim.amount_kes)
+        reported = CallbackEvidence(True, answer.receipt, answer.amount_kes)
         reason = await self._mismatch(workers, row, answer)
+        if reason is None and claim is not None:
+            assert answer.receipt is not None  # _mismatch refuses a missing receipt
+            if not self.provider.receipt_looks_valid(answer.receipt):
+                reason = "invalid_receipt"
+            elif claim.phone != row.phone:
+                reason = "phone_mismatch"
         if reason is not None:
-            changed = await workers.mark_needs_review(
-                row.id, reason, answer.amount_kes, answer.receipt
-            )
-            await self.db.commit()
-            if changed:
-                log.error(
-                    "provider success does not match the payment; held for review, not fulfilled",
-                    extra={
-                        "ctx": {
-                            "payment_id": str(row.id),
-                            "reason": reason,
-                            "expected_kes": row.amount_kes,
-                            "got_kes": answer.amount_kes,
-                        }
-                    },
-                )
-            return "needs_review"
+            return await self._hold(workers, row, reason, reported)
         assert answer.receipt is not None  # _mismatch refuses a missing receipt
-        result = await self._fulfil(row.checkout_request_id, answer.receipt)
+        try:
+            result = await self._fulfil(row.checkout_request_id, answer.receipt)
+        except IntegrityError:  # another payment took this receipt between the check and now
+            await self.db.rollback()
+            return await self._hold(workers, row, "receipt_reused", reported)
         if result == "fulfilled":
             log.info(
                 "payment fulfilled",
@@ -260,6 +303,68 @@ class PaymentService:
                     extra={"ctx": {"payment_id": str(row.id)}},
                 )
         return result
+
+    async def _evidence(
+        self, workers: PaymentWorkerRepository, row: PaymentRow
+    ) -> CallbackEvidence | None:
+        """What the stored callback claims, for providers that rely on it. Otherwise None."""
+        if not self.provider.evidence_from_callback:
+            return None
+        body = await workers.stored_callback(row.id, row.checkout_request_id)
+        return None if body is None else self.provider.read_callback(body)
+
+    async def _hold(
+        self,
+        workers: PaymentWorkerRepository,
+        row: PaymentRow,
+        reason: str,
+        claim: CallbackEvidence | None,
+    ) -> str:
+        """Put an open payment aside for a person. Nothing is delivered."""
+        amount = claim.amount_kes if claim else None
+        changed = await workers.mark_needs_review(
+            row.id, reason, amount, claim.receipt if claim else None
+        )
+        await self.db.commit()
+        if changed:
+            log.error(
+                "payment held for review, nothing delivered",
+                extra={
+                    "ctx": {
+                        "payment_id": str(row.id),
+                        "reason": reason,
+                        "expected_kes": row.amount_kes,
+                        "got_kes": amount,
+                    }
+                },
+            )
+        return "needs_review"
+
+    async def _note_late_callback(self, workers: PaymentWorkerRepository, row: PaymentRow) -> None:
+        """Held because no callback came, and now one has: record its facts for the admin."""
+        if await workers.review_reason(row.id) != "missing_callback":
+            return
+        claim = await self._evidence(workers, row)
+        if claim is not None and claim.success:
+            await workers.add_reported_facts(row.id, claim.amount_kes, claim.receipt)
+            await self.db.commit()
+
+    async def _check_failed(self, workers: PaymentWorkerRepository, row: PaymentRow) -> str:
+        """A failed payment stays failed, unless a success callback contradicts it."""
+        claim = await self._evidence(workers, row)
+        if claim is None or not claim.success:
+            return "failed"
+        changed = await workers.hold_failed(
+            row.id, "callback_conflict", claim.amount_kes, claim.receipt
+        )
+        await self.db.commit()
+        if not changed:
+            return "failed"  # an admin already settled it
+        log.error(
+            "success callback for a failed payment; held for review",
+            extra={"ctx": {"payment_id": str(row.id)}},
+        )
+        return "needs_review"
 
     @staticmethod
     async def _mismatch(
@@ -366,6 +471,15 @@ class PaymentService:
 
     async def expire(self, payment_id: uuid.UUID) -> str:
         """Pending past its 15 minutes: ask the provider one last time, then mark it expired."""
+        workers = PaymentWorkerRepository(self.db)
+        row = await workers.get(payment_id)
+        if (
+            row is not None
+            and row.status == "pending"
+            and row.checkout_request_id.startswith(PENDING_PREFIX)
+            and row.expires_at <= datetime.now(UTC)
+        ):
+            return await self._hold(workers, row, "push_unconfirmed", None)
         outcome = await self.reconcile(payment_id)
         if outcome != "pending" and outcome not in ("skipped", "provider_error"):
             return outcome  # settled by that last question
