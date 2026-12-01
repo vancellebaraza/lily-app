@@ -12,7 +12,7 @@
 All three long-running processes need the **same environment variables**. Payments do not settle
 properly without the worker and the scheduler.
 
-Release `0012` (one stored callback per request) must be applied before the new code takes callbacks.
+Migrations `0012` and `0013` must be applied before the new code takes callbacks.
 
 There is no API Dockerfile yet, and the only email sender is the mock (no real email is sent). Both
 are outside the payment work but block a real launch.
@@ -69,8 +69,14 @@ value is missing or malformed. The error names the variable, never its value.
 1. One attempt is one STK push. It is never retried. Only the OAuth token call is retried.
 2. The callback is stored once, only for a request we created, and only queues a job.
 3. The job asks Safaricom (STK query). That answer has a result code and **no receipt or amount**.
-4. Paid and unlocked only when the query says success **and** the stored callback matches: success,
-   amount equal to the fee, phone equal to the one pushed, a 10 character receipt never used before.
+4. Paid and unlocked only when the query says success **and** the stored callback matches: its
+   checkout id, success, amount equal to the fee, a 10 character receipt never used before.
+5. The payer phone in the callback never holds a payment. If it is missing, masked, hashed or
+   different, the admin list shows `phone_flag` (and `reported_phone`, last 3 digits).
+6. Only these push answers allow a retry: the request never left (sign-in or connection failed), or
+   Safaricom clearly refused it (HTTP 400, 401, 403, or 404 with code `404.001.03`). **Everything
+   else, including every HTTP 500, is unclear**: the payment stays pending (`checking: true`) and no
+   second push can start.
 
 | What happened | Payment | `review_reason` or `failure_code` |
 | --- | --- | --- |
@@ -82,16 +88,19 @@ value is missing or malformed. The error names the variable, never its value.
 | Still processing, or a code we do not know | `pending` | |
 | Safaricom unreachable before the push | `failed` at once, employer sees 502 | `provider_error` |
 | Safaricom unreachable at the query | unchanged, asked again every minute | |
-| Push sent but no clear answer | `pending`, then `needs_review` after 15 minutes | `push_unconfirmed` |
+| Push sent but no clear answer, any HTTP 500 included | `pending`, then `needs_review` after 15 minutes | `push_unconfirmed` |
+| Success callback stored, query not settled | stays `pending`; after 24 hours `needs_review` | `query_unsettled` |
 | Query success, no callback after 10 minutes | `needs_review` | `missing_callback` |
-| Callback amount, phone or receipt wrong | `needs_review` | `amount_mismatch`, `phone_mismatch`, `missing_receipt`, `invalid_receipt`, `receipt_reused` |
+| Callback amount or receipt wrong | `needs_review` | `amount_mismatch`, `missing_receipt`, `invalid_receipt`, `receipt_reused` |
 | Callback unreadable | `needs_review` | `invalid_callback` |
 | Query and callback disagree | `needs_review` | `callback_conflict` |
 
 ## Working the review queue
 
 `GET /api/admin/payments?status=needs_review`, then `POST /api/admin/payments/{id}/resolve`. Check the
-M-Pesa statement first. **Confirm needs a receipt from a callback.** A payment with none
+M-Pesa statement first. A wrong passkey is reported by Safaricom as an HTTP 500, so it fills this
+queue with `push_unconfirmed` instead of failing cleanly: test the passkey before go live and alert
+on `payment push not confirmed`. **Confirm needs a receipt from a callback.** A payment with none
 (`push_unconfirmed`, or `missing_callback` whose callback never came) can only be rejected; if the
 statement shows the money, return it by hand and ask the employer to pay again.
 
@@ -139,7 +148,7 @@ this was written. Check each step on the Daraja portal.
 - [ ] Make one real payment of a small fee. Check: the prompt shows the right business name and
       amount; the money is on the Till statement; the payment is `paid`; the receipt equals the
       statement's; the contact unlocks.
-- [ ] If that payment is held with `phone_mismatch`, look at the stored callback: Safaricom may send
-      a masked number, which this app refuses.
+- [ ] Look at that payment's `phone_flag`: if Safaricom masks or hashes the payer number, every
+      payment will carry it. That is expected then and holds nothing.
 - [ ] Repeat with a cancel and with a wrong PIN; check the failure words.
 - [ ] Reconcile the Till statement against paid and held payments daily for the first weeks.

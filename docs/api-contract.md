@@ -819,9 +819,13 @@ with **200** and no second prompt is sent (the phone in the body is then ignored
 | 429 `rate_limited` | more than 3 new payments in 10 minutes for this employer (`Retry-After` is sent). Asking again for a payment that is already running does not count |
 | 502 `provider_unavailable` | the provider could not be reached or refused; the payment is marked failed and the employer may try again at once |
 
-If the provider may have received the request but gave no clear answer, the response is the normal
-**201** `pending`. No second prompt is sent. After 15 minutes the payment becomes `needs_review`
+If the provider may have received the request but gave no clear answer (any HTTP 500 included), the
+response is **201** `pending` with `checking: true`. No second prompt is sent for this employer and
+candidate (asking again returns the same payment). After 15 minutes it becomes `needs_review`
 (`push_unconfirmed`).
+
+Every start response has `checking` (boolean). When true, show "checking your payment" and do not
+ask the employer to approve a prompt or pay again.
 
 ### GET /api/payments/{id}/status: built
 Role `employer`, **approved** only; the owner only (another employer's payment, or an unknown id,
@@ -830,8 +834,13 @@ is **404**). Returns **200**:
 ```
 {payment_id, status: "pending"|"succeeded"|"failed"|"expired"|"needs_review",
  failure_code: null|"user_cancelled"|"insufficient_funds"|"timeout"|"failed"|"provider_error",
- unlocked: boolean, expires_at}
+ unlocked: boolean, checking: boolean, expires_at}
 ```
+
+`checking` is true for a `pending` payment the server cannot answer for yet: the push got no clear
+answer, or its 15 minutes are over and the result is still unsettled. A payment with a success
+callback whose query never settles stays `pending` past `expires_at` (the candidate's
+`unlock_status` stays `pending`) and becomes `needs_review` after 24 hours.
 
 `failure_code` is set only when `status` is `failed`. `unlocked` is true once the contact can be
 read (`GET /api/candidates/{id}/contact`). Poll about every 2 seconds while `pending`; the server
@@ -855,7 +864,7 @@ a wrong secret gives **404** and nothing is stored. With the right secret the an
 **200** `{"status": "ok"}`, even for bodies that make no sense. A body is stored only when it names a
 payment request this server created, and only the first time. It never unlocks anything on its own:
 the server asks the provider for the status, and only a confirmed, matching success unlocks (for
-M-Pesa the receipt, amount and phone come from the stored body and must match). Replays are
+M-Pesa the receipt and amount come from the stored body and must match; the phone is only noted). Replays are
 ignored. The secret is never logged.
 
 **The answer is fast.** The request only checks the secret, stores the raw body, queues a background
@@ -949,6 +958,7 @@ descending, `id` descending), keyset paged. Query: `status=pending|succeeded|fai
 payment = {id, employer_id, employer_name, target_type: "unlock"|"course", target_id,
            amount_kes, phone: "*********678", status: same words as above, mpesa_receipt | null, failure_reason | null,
            review_reason | null, reported_amount_kes | null, reported_receipt | null,
+           phone_flag: "missing"|"masked"|"hashed"|"different"|null, reported_phone: "*********678"|null,
            created_at, expires_at, paid_at | null, last_queried_at | null,
            resolution: "confirmed" | "rejected" | null, resolution_note | null,
            resolved_by | null, resolved_by_name | null, resolved_at | null,
@@ -960,7 +970,7 @@ payment = {id, employer_id, employer_name, target_type: "unlock"|"course", targe
 - **Payments waiting for a person:** `?status=needs_review`. `needs_review_count` is always the total
   number of such payments, whatever the filter, so the console can show a badge.
 - For `needs_review`: `review_reason` is `amount_mismatch`, `missing_receipt`, `invalid_receipt`,
-  `receipt_reused`, or (M-Pesa) `phone_mismatch`, `missing_callback`, `invalid_callback`,
+  `receipt_reused`, or (M-Pesa) `query_unsettled`, `missing_callback`, `invalid_callback`,
   `callback_conflict`, `push_unconfirmed` (the last three and `missing_callback` may have no
   reported receipt, so only reject is possible); `reported_amount_kes` and `reported_receipt` are what the provider said (they
   are not confirmed, so `mpesa_receipt` stays `null`).

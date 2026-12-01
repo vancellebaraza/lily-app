@@ -8,8 +8,11 @@ turns a successful payment into an unlock. The rules:
   created) and queues the job that asks the provider. The provider's answer to the status query
   decides the outcome.
 * When that answer has no receipt or amount (Daraja), they are read from the stored callback and
-  must match what we asked for: amount, phone, receipt format, receipt never used before. A query
-  success without a matching callback, or a query and a callback that disagree, is held for review.
+  must match what we asked for: amount, receipt format, receipt never used before. A query success
+  without a matching callback, or a query and a callback that disagree, is held for review. The
+  payer's phone in the callback is only recorded and flagged for the admin; it holds nothing.
+* While a success callback is stored and the query has not settled, a payment does not expire (so no
+  second push can start). After 24 hours it is held for review.
 * A success confirmed by the provider always fulfils, even after we marked the payment expired.
 * fulfil_payment is idempotent, so a replayed callback, a poll and a job racing each other can
   never unlock twice.
@@ -19,6 +22,7 @@ import hmac
 import logging
 import re
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -49,7 +53,7 @@ from app.repositories.payments import (
     PaymentWorkerRepository,
 )
 from app.schemas.admin_payments import AdminPaymentItem
-from app.schemas.payments import PaymentStatusOut
+from app.schemas.payments import PaymentStatusOut, normalise_phone
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +76,27 @@ _STATUS_WORD = {
     "expired": "expired",
     "needs_review": "needs_review",
 }
+
+
+def is_checking(row: PaymentRow) -> bool:
+    """A pending payment we cannot yet answer for: the push got no clear answer, or its time is up
+    and the result is still not settled. The employer is told we are checking it."""
+    return row.status == "pending" and (
+        row.checkout_request_id.startswith(PENDING_PREFIX) or row.expires_at <= datetime.now(UTC)
+    )
+
+
+def phone_flag(reported: str | None, requested: str) -> str | None:
+    """How the callback's payer phone compares with the one we pushed to; None when it matches."""
+    if not reported or not reported.strip():
+        return "missing"
+    value = reported.strip()
+    if re.fullmatch(r"[0-9a-fA-F]{32,}", value):
+        return "hashed"
+    try:
+        return None if normalise_phone(value) == requested else "different"
+    except ValueError:
+        return "masked"  # stars, or anything else that is not a whole phone number
 
 
 def provider_unavailable() -> AppError:
@@ -136,6 +161,7 @@ class PaymentService:
             raise provider_unavailable() from exc
         await repo.set_checkout_id(actor, payment.id, request_id)
         await self.db.commit()
+        payment = replace(payment, checkout_request_id=request_id)
         log.info(
             "payment started",
             extra={
@@ -164,6 +190,7 @@ class PaymentService:
             status=_STATUS_WORD[row.status],
             failure_code=row.failure_reason if row.status == "failed" else None,
             unlocked=unlocked,
+            checking=is_checking(row),
             expires_at=row.expires_at,
         )
 
@@ -208,7 +235,13 @@ class PaymentService:
             )
             return
         body = raw_body[:MAX_CALLBACK_BYTES].decode("utf-8", errors="replace").replace("\x00", "")
-        first = await workers.record_callback(payment.id, request_id, body)
+        claim = self.provider.read_callback(body)
+        success = claim is not None and claim.success
+        first = await workers.record_callback(payment.id, request_id, body, success)
+        if first and claim is not None and claim.success:
+            flag = phone_flag(claim.phone, payment.phone)
+            if flag is not None:  # for the admin to see; it decides nothing
+                await workers.flag_payer_phone(payment.id, claim.phone, flag)
         await self.db.commit()
         if not first:
             return  # a repeat
@@ -282,8 +315,6 @@ class PaymentService:
             assert answer.receipt is not None  # _mismatch refuses a missing receipt
             if not self.provider.receipt_looks_valid(answer.receipt):
                 reason = "invalid_receipt"
-            elif claim.phone != row.phone:
-                reason = "phone_mismatch"
         if reason is not None:
             return await self._hold(workers, row, reason, reported)
         assert answer.receipt is not None  # _mismatch refuses a missing receipt
@@ -468,6 +499,21 @@ class PaymentService:
             extra={"ctx": {"payment_id": str(payment_id), "resolution": wanted}},
         )
         return await repo.get_item(actor, payment_id)
+
+    async def give_up(self, payment_id: uuid.UUID) -> str:
+        """For a payment with a success callback that is a day old: ask one last time, and if the
+        query still settles nothing, hold it for review. It is never left to expire."""
+        outcome = await self.reconcile(payment_id)
+        if outcome not in ("pending", "provider_error"):
+            return outcome
+        workers = PaymentWorkerRepository(self.db)
+        row = await workers.get(payment_id)
+        if row is None or datetime.now(UTC) - row.created_at < LATE_SUCCESS_WINDOW:
+            return outcome
+        claim = await self._evidence(workers, row)
+        if claim is None or not claim.success:
+            return outcome
+        return await self._hold(workers, row, "query_unsettled", claim)
 
     async def expire(self, payment_id: uuid.UUID) -> str:
         """Pending past its 15 minutes: ask the provider one last time, then mark it expired."""

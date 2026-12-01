@@ -72,9 +72,13 @@ async def sweep_pending_job() -> int:
 
 async def expire_stale_job() -> int:
     """Expire pending payments past their 15 minutes, after one last question to the provider
-    (a success found then unlocks instead of expiring). Returns how many became expired."""
+    (a success found then unlocks instead of expiring). Payments with a success callback are not
+    expired; those still unsettled after 24 hours are held for review here. Returns how many became
+    expired."""
     async with get_sessionmaker()() as db:
-        ids = await PaymentWorkerRepository(db).due_for_expiry_ids()
+        workers = PaymentWorkerRepository(db)
+        ids = await workers.due_for_expiry_ids()
+        overdue = await workers.unsettled_overdue_ids(int(LATE_SUCCESS_WINDOW.total_seconds()))
     expired = 0
     for payment_id in ids:
         try:
@@ -84,6 +88,15 @@ async def expire_stale_job() -> int:
         except Exception as exc:
             log.error(
                 "expiry could not process a payment",
+                extra={"ctx": {"payment_id": str(payment_id), "type": type(exc).__name__}},
+            )
+    for payment_id in overdue:
+        try:
+            async with get_sessionmaker()() as db:
+                await PaymentService(db, get_payment_provider()).give_up(payment_id)
+        except Exception as exc:
+            log.error(
+                "could not close an unsettled payment",
                 extra={"ctx": {"payment_id": str(payment_id), "type": type(exc).__name__}},
             )
     return expired

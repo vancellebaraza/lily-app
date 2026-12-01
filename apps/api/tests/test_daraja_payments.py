@@ -67,6 +67,11 @@ async def deliver(client: httpx.AsyncClient, rid: str, **over: Any) -> list[str]
     return await run_queued_jobs()
 
 
+async def unlock_status(client: httpx.AsyncClient, who: Actor, cand: Actor) -> str:
+    r = await client.get(f"/api/candidates/{cand.user_id}", headers=who.headers(False))
+    return str(r.json()["unlock_status"])
+
+
 async def nothing_unlocked(engine: AsyncEngine) -> None:
     assert await count(engine, "SELECT count(*) FROM unlocks") == 0
     assert await count(engine, "SELECT count(*) FROM payments WHERE status = 'paid'") == 0
@@ -202,8 +207,6 @@ async def test_an_admin_can_confirm_a_late_callback_payment(
         ({"amount": FEE + 1}, "amount_mismatch"),
         ({"amount": FEE + 0.5}, "amount_mismatch"),
         ({"amount": None}, "amount_mismatch"),
-        ({"phone": 254799999999}, "phone_mismatch"),
-        ({"phone": None}, "phone_mismatch"),
         ({"receipt": None}, "missing_receipt"),
         ({"receipt": "short"}, "invalid_receipt"),
         ({"receipt": "abcdefghij"}, "invalid_receipt"),
@@ -273,6 +276,197 @@ async def test_a_success_callback_after_a_failure_is_held(
     assert await deliver(client, rid) == ["needs_review"]
     row = await held(owner_engine, pid, "callback_conflict")
     assert row["failure_reason"] is None
+
+
+# --- the payer phone is only noted ------------------------------------------------------------
+
+
+async def admin_item(client: httpx.AsyncClient, engine: AsyncEngine, pid: str) -> dict[str, Any]:
+    admin = await make_actor(engine, "admin")
+    r = await client.get("/api/admin/payments", headers=admin.headers(False))
+    [item] = [i for i in r.json()["items"] if i["id"] == pid]
+    return dict(item)
+
+
+@pytest.mark.parametrize(
+    ("phone", "flag", "shown"),
+    [
+        (254799999321, "different", "*********321"),
+        (None, "missing", None),
+        ("", "missing", None),
+        ("2547*****678", "masked", "*********678"),
+        ("2547XXXXXXXX", "masked", None),
+        ("a3f1" * 16, "hashed", None),
+        (254712345678, None, None),
+        ("0712345678", None, None),
+    ],
+)
+async def test_the_payer_phone_is_flagged_but_never_holds_a_payment(
+    phone: Any,
+    flag: str | None,
+    shown: str | None,
+    client: httpx.AsyncClient,
+    owner_engine: AsyncEngine,
+    daraja: Daraja,
+) -> None:
+    pid, rid, _, _ = await started(client, owner_engine)
+    assert await deliver(client, rid, phone=phone) == ["fulfilled"]
+    row = await payment_row(owner_engine, pid)
+    assert (row["status"], row["review_reason"]) == ("paid", None)
+    assert row["phone"] == "254712345678" and row["phone_flag"] == flag
+    if flag == "different":
+        assert row["reported_phone"] == str(phone)
+    item = await admin_item(client, owner_engine, pid)
+    assert (item["phone_flag"], item["reported_phone"]) == (flag, shown)
+    assert await count(owner_engine, "SELECT count(*) FROM unlocks") == 1
+
+
+async def test_a_wrong_amount_is_still_held_when_the_phone_differs_too(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    pid, rid, _, _ = await started(client, owner_engine)
+    assert await deliver(client, rid, amount=1, phone=254799999321) == ["needs_review"]
+    row = await held(owner_engine, pid, "amount_mismatch")
+    assert row["phone_flag"] == "different"
+
+
+# --- an HTTP 500 on the push is unclear -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "body",
+    [None, {"errorCode": "500.001.1001", "errorMessage": "Wrong credentials"}],
+)
+async def test_a_500_on_the_push_shows_checking_and_blocks_a_second_push(
+    body: dict[str, str] | None,
+    client: httpx.AsyncClient,
+    owner_engine: AsyncEngine,
+    daraja: Daraja,
+) -> None:
+    boss, cand = await employer(owner_engine), await candidate(owner_engine)
+    daraja.fake.push = [httpx.Response(500, json=body)]
+    first = await start(client, boss, cand)
+    assert first.status_code == 201
+    assert (first.json()["status"], first.json()["checking"]) == ("pending", True)
+    pid = first.json()["payment_id"]
+    seen = (await status(client, boss, pid)).json()
+    assert (seen["status"], seen["checking"], seen["failure_code"]) == ("pending", True, None)
+    again = await start(client, boss, cand)
+    assert again.status_code == 200 and again.json()["payment_id"] == pid
+    assert again.json()["checking"] is True
+    assert len(daraja.fake.push_bodies) == 1
+    # it times out: held for a person, still no second push
+    await backdate(owner_engine, pid, 16 * 60)
+    assert await unlock_status(client, boss, cand) == "pending"  # before the job runs
+    await expire_stale_job()
+    await held(owner_engine, pid, "push_unconfirmed")
+    assert (await status(client, boss, pid)).json()["checking"] is False
+    assert (await start(client, boss, cand)).status_code == 409
+    assert len(daraja.fake.push_bodies) == 1
+
+
+async def test_an_accepted_push_is_not_shown_as_checking(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    boss, cand = await employer(owner_engine), await candidate(owner_engine)
+    first = await start(client, boss, cand)
+    assert first.json()["checking"] is False
+    assert (await start(client, boss, cand)).json()["checking"] is False
+    pid = first.json()["payment_id"]
+    assert (await status(client, boss, pid)).json()["checking"] is False
+
+
+async def test_a_clear_refusal_allows_a_retry(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    boss, cand = await employer(owner_engine), await candidate(owner_engine)
+    daraja.fake.push = [httpx.Response(400, json={"errorCode": "400.002.02"})]
+    assert (await start(client, boss, cand)).status_code == 502
+    assert (await start(client, boss, cand)).status_code == 201
+    assert len(daraja.fake.push_bodies) == 2
+
+
+# --- a success callback that the query never settles ------------------------------------------
+
+
+def never_settles(kind: str) -> list[Any]:
+    answer: Any = httpx.ReadTimeout("slow") if kind == "unreachable" else None
+    if answer is None:
+        answer = httpx.Response(
+            500, json={"errorCode": "500.001.1001", "errorMessage": "being processed"}
+        )
+    return [answer] * 20
+
+
+@pytest.mark.parametrize("kind", ["unreachable", "processing"])
+async def test_a_success_callback_never_settled_for_24_hours_is_held_not_expired(
+    kind: str, client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    pid, rid, boss, cand = await started(client, owner_engine)
+    daraja.fake.query = never_settles(kind)
+    await deliver(client, rid)
+    # past the 15 minutes: still pending, shown as checking, and no second push
+    await backdate(owner_engine, pid, 16 * 60)
+    assert await expire_stale_job() == 0
+    await sweep_pending_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "pending"
+    seen = (await status(client, boss, pid)).json()
+    assert (seen["status"], seen["checking"]) == ("pending", True)
+    assert await unlock_status(client, boss, cand) == "pending"
+    again = await start(client, boss, cand)
+    assert again.status_code == 200 and again.json()["payment_id"] == pid
+    await backdate(owner_engine, pid, 23 * 3600)  # about 23 hours 16 minutes old
+    await expire_stale_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "pending"
+    await backdate(owner_engine, pid, 3600)
+    await expire_stale_job()
+    row = await held(owner_engine, pid, "query_unsettled")
+    assert row["reported_receipt"] == "SFT1234ABC" and row["reported_amount_kes"] == FEE
+    assert (await start(client, boss, cand)).status_code == 409
+    assert len(daraja.fake.push_bodies) == 1
+
+
+async def test_the_last_question_at_24_hours_can_still_unlock(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    pid, rid, _, _ = await started(client, owner_engine)
+    daraja.fake.query = [httpx.ReadTimeout("slow")]
+    await deliver(client, rid)
+    await backdate(owner_engine, pid, 25 * 3600)
+    await expire_stale_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "paid"
+
+
+async def test_a_callback_after_expiry_that_never_settles_is_held_too(
+    client: httpx.AsyncClient, owner_engine: AsyncEngine, daraja: Daraja
+) -> None:
+    pid, rid, _, _ = await started(client, owner_engine)
+    daraja.fake.query = never_settles("unreachable")
+    await backdate(owner_engine, pid, 16 * 60)
+    await expire_stale_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "expired"
+    await deliver(client, rid)
+    await backdate(owner_engine, pid, 25 * 3600)
+    await expire_stale_job()
+    await held(owner_engine, pid, "query_unsettled")
+
+
+@pytest.mark.parametrize("callback_result", [None, 1032])
+async def test_without_a_success_callback_an_unsettled_payment_still_expires(
+    callback_result: int | None,
+    client: httpx.AsyncClient,
+    owner_engine: AsyncEngine,
+    daraja: Daraja,
+) -> None:
+    pid, rid, _, _ = await started(client, owner_engine)
+    daraja.fake.query = never_settles("unreachable")
+    if callback_result is not None:
+        await deliver(client, rid, result=callback_result)
+    await backdate(owner_engine, pid, 25 * 3600)
+    await expire_stale_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "expired"
+    await expire_stale_job()
+    assert (await payment_row(owner_engine, pid))["status"] == "expired"
 
 
 # --- failures ---------------------------------------------------------------------------------

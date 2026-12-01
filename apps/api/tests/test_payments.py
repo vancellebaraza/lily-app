@@ -116,7 +116,8 @@ async def test_start_creates_one_pending_payment_and_one_push(
     r = await start(client, boss, cand, "0712 345 678")
     assert r.status_code == 201
     body = r.json()
-    assert set(body) == {"payment_id", "status", "amount_kes", "expires_at"}
+    assert set(body) == {"payment_id", "status", "checking", "amount_kes", "expires_at"}
+    assert body["checking"] is False
     assert body["status"] == "pending" and body["amount_kes"] == get_settings().unlock_fee_kes
     row = await payment_row(owner_engine, body["payment_id"])
     assert row["user_id"] == boss.user_id and row["target_id"] == cand.user_id
@@ -260,6 +261,7 @@ async def test_status_pending_then_succeeded_and_unlocked(
     assert r.status_code == 200
     assert r.json() == {
         "payment_id": pid, "status": "pending", "failure_code": None, "unlocked": False,
+        "checking": False,
         "expires_at": r.json()["expires_at"],
     }  # fmt: skip
     request_id = await request_id_of(owner_engine, pid)

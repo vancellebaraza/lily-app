@@ -18,7 +18,7 @@ from app.schemas.payments import (
     StartPaymentIn,
     UnlockPriceOut,
 )
-from app.services.payments import PaymentService
+from app.services.payments import PaymentService, is_checking
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ async def start_payment(
     return PaymentStarted(
         payment_id=payment.id,
         status="pending",
+        checking=is_checking(payment),
         amount_kes=payment.amount_kes,
         expires_at=payment.expires_at,
     )

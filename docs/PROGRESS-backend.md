@@ -553,6 +553,13 @@ about 10,000.
 - Open: admin cannot confirm a held payment that has no receipt; a callback that arrives before the
   request id is saved is dropped (ends as `missing_callback`).
 
+## Daraja fixes (2026-12-01): done
+- Migration `0013`: `payments.reported_phone`, `payments.phone_flag`,
+  `payment_callbacks.claims_success`. The phone check is information only.
+- A push refusal is only HTTP 400, 401, 403, or 404 `404.001.03`; everything else is unclear. API:
+  `checking` on the start and status responses (the frontend does not show it yet).
+- Success callback and no settled query: stays pending, `needs_review` / `query_unsettled` at 24 h.
+
 ## Not yet verified
 
 - The Daraja provider has never called Safaricom (no keys): run `scripts/daraja_sandbox_smoke`.

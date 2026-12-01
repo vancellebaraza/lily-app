@@ -165,6 +165,14 @@ async def test_wrong_keys_are_not_retried() -> None:
         httpx.RemoteProtocolError("cut off"),
         httpx.ReadError("reset"),
         httpx.Response(500),
+        httpx.Response(
+            500, json={"errorCode": "500.001.1001", "errorMessage": "Wrong credentials"}
+        ),
+        httpx.Response(500, json={"errorCode": "400.002.02", "errorMessage": "Bad Request"}),
+        httpx.Response(429),
+        httpx.Response(404),
+        httpx.Response(409),
+        httpx.Response(200, json={"ResponseCode": "1", "ResponseDescription": "no"}),
         httpx.Response(502, text="<html>bad gateway</html>"),
         httpx.Response(503, json={"errorCode": "503.001.01"}),
         httpx.Response(408),
@@ -185,10 +193,9 @@ async def test_an_unclear_push_is_unconfirmed_and_never_sent_again(answer: Any) 
         httpx.ConnectError("unreachable"),
         httpx.ConnectTimeout("unreachable"),
         httpx.Response(400, json={"errorCode": "400.002.02", "errorMessage": "Bad Request"}),
-        httpx.Response(
-            500, json={"errorCode": "500.001.1001", "errorMessage": "Wrong credentials"}
-        ),
-        httpx.Response(200, json={"ResponseCode": "1", "ResponseDescription": "no"}),
+        httpx.Response(401, json={"errorCode": "401.002.01"}),
+        httpx.Response(403),
+        httpx.Response(404, json={"errorCode": "404.001.03"}),
     ],
 )
 async def test_a_push_that_certainly_failed_is_a_plain_provider_error(answer: Any) -> None:
@@ -285,6 +292,13 @@ def test_a_success_callback_is_read() -> None:
     claim = provider.read_callback(raw)
     assert claim is not None and claim.success
     assert (claim.receipt, claim.amount_kes, claim.phone) == ("SFT1234ABC", 500, PHONE)
+
+
+def test_callback_text_is_made_safe_to_store() -> None:
+    raw = callback_body(CHECKOUT_ID, receipt="AB\x00C\ud800", phone="2547\x00" + "9" * 200)
+    claim = make_provider(FakeDaraja()).read_callback(raw)
+    assert claim is not None and claim.receipt == "ABC?"
+    assert claim.phone is not None and len(claim.phone) == 64 and "\x00" not in claim.phone
 
 
 def test_a_failure_callback_claims_no_money() -> None:

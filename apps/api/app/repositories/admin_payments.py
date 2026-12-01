@@ -19,7 +19,8 @@ from app.schemas.admin_payments import AdminPaymentItem, AdminPaymentPage, Admin
 _SELECT = """
 SELECT p.id, p.user_id, u.full_name, p.target_type, p.target_id, p.amount_kes,
        right(p.phone, 3) AS phone_last3, p.status, p.mpesa_receipt, p.failure_reason,
-       p.review_reason, p.reported_amount_kes, p.reported_receipt,
+       p.review_reason, p.reported_amount_kes, p.reported_receipt, p.phone_flag,
+       substring(p.reported_phone from '[0-9]{3}$') AS reported_phone_last3,
        p.created_at, p.expires_at, p.paid_at, p.last_queried_at,
        p.resolution, p.resolution_note, p.resolved_by, p.resolved_at,
        ru.full_name AS resolved_by_name
@@ -52,6 +53,12 @@ def _item(r: RowMapping) -> AdminPaymentItem:
         review_reason=r["review_reason"],
         reported_amount_kes=r["reported_amount_kes"],
         reported_receipt=r["reported_receipt"],
+        phone_flag=cast(Any, r["phone_flag"]),
+        reported_phone=(
+            None
+            if r["reported_phone_last3"] is None or r["phone_flag"] == "hashed"
+            else mask_phone_tail(r["reported_phone_last3"])
+        ),
         created_at=r["created_at"],
         expires_at=r["expires_at"],
         paid_at=r["paid_at"],

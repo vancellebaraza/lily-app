@@ -28,7 +28,12 @@ _SQL = text(
              WHEN EXISTS (SELECT 1 FROM payments p
                           WHERE p.user_id = :e AND p.target_type = 'unlock'
                             AND p.target_id = s.id AND p.status = 'pending'
-                            AND p.expires_at > now()) THEN 'pending'
+                            AND (p.expires_at > now()
+                                 -- still being checked: unclear push, or a success callback
+                                 OR starts_with(p.checkout_request_id, 'pending:')
+                                 OR EXISTS (SELECT 1 FROM payment_callbacks c
+                                            WHERE c.payment_id = p.id AND c.claims_success)))
+                  THEN 'pending'
              ELSE 'locked'
            END AS unlock_status
     FROM unnest(:ids) AS s(id)

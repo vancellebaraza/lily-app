@@ -186,9 +186,12 @@ sandbox script and Go Live: `deploy-api.md`.
 - The STK push is sent once. An unclear answer raises `PushUnconfirmed`: the payment stays pending
   (so no second push) and is held as `push_unconfirmed` when it runs out. Only the token call retries.
 - The STK query returns no receipt or amount. The provider sets `evidence_from_callback`, and
-  `reconcile()` reads them (and the phone) from the stored callback. **Owner's rule (2026-12-01):**
+  `reconcile()` reads them from the stored callback. **Owner's rule (2026-12-01):**
   query success plus a matching stored callback is paid; everything else about a success is
   `needs_review`; no callback after 10 minutes is `missing_callback`; the callback alone never unlocks.
+- **Owner's changes (2026-12-01):** the payer phone is only recorded and flagged (`phone_flag`);
+  every HTTP 500 on the push is unclear (`checking: true`, no second push); a success callback whose
+  query never settles keeps the payment from expiring and is held as `query_unsettled` at 24 hours.
 - Tests: `tests/test_daraja_provider.py` and `tests/test_daraja_payments.py`, over
   `httpx.MockTransport` (`tests/daraja_helpers.py`). No test calls Safaricom.
 

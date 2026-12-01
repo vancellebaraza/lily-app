@@ -121,11 +121,14 @@ class PaymentRepository:
             ),
             {"e": actor.user_id, "s": seeker_id, "prefix": PENDING_PREFIX},
         )
+        # One with a success callback stays pending until the provider's query settles it.
         await self.db.execute(
             text(
                 "UPDATE payments SET status = 'expired', updated_at = now() "
                 "WHERE user_id = :e AND target_type = 'unlock' AND target_id = :s "
-                "AND status = 'pending' AND expires_at <= now()"
+                "AND status = 'pending' AND expires_at <= now() "
+                "AND NOT EXISTS (SELECT 1 FROM payment_callbacks c "
+                "WHERE c.payment_id = payments.id AND c.claims_success)"
             ),
             {"e": actor.user_id, "s": seeker_id},
         )
@@ -228,18 +231,33 @@ class PaymentWorkerRepository:
         ).first()
         return None if row is None else _row(row)
 
-    async def record_callback(self, payment_id: uuid.UUID, request_id: str, raw_body: str) -> bool:
-        """Keep the first callback for a request. False for a repeat, which is not stored."""
+    async def record_callback(
+        self, payment_id: uuid.UUID, request_id: str, raw_body: str, claims_success: bool
+    ) -> bool:
+        """Keep the first callback for a request. False for a repeat, which is not stored.
+        `claims_success` only ever keeps a payment from expiring; it never delivers anything."""
         result = await self.db.execute(
             text(
                 "INSERT INTO payment_callbacks "
-                "(payment_id, checkout_request_id, raw_body, accepted) "
-                "VALUES (:p, :c, :b, true) "
+                "(payment_id, checkout_request_id, raw_body, accepted, claims_success) "
+                "VALUES (:p, :c, :b, true, :s) "
                 "ON CONFLICT (checkout_request_id) WHERE accepted DO NOTHING"
             ),
-            {"p": payment_id, "c": request_id, "b": raw_body},
+            {"p": payment_id, "c": request_id, "b": raw_body, "s": claims_success},
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def flag_payer_phone(
+        self, payment_id: uuid.UUID, reported_phone: str | None, flag: str
+    ) -> None:
+        """Note for the admin that the callback's payer phone is not the one we pushed to."""
+        await self.db.execute(
+            text(
+                "UPDATE payments SET reported_phone = :p, phone_flag = :f, updated_at = now() "
+                "WHERE id = :id"
+            ),
+            {"p": reported_phone, "f": flag, "id": payment_id},
+        )
 
     async def stored_callback(self, payment_id: uuid.UUID, request_id: str) -> str | None:
         """The body of the accepted callback for this payment's request, if one arrived."""
@@ -314,7 +332,9 @@ class PaymentWorkerRepository:
         result = await self.db.execute(
             text(
                 "UPDATE payments SET status = 'expired', updated_at = now() "
-                "WHERE id = :id AND status = 'pending' AND expires_at <= now()"
+                "WHERE id = :id AND status = 'pending' AND expires_at <= now() "
+                "AND NOT EXISTS (SELECT 1 FROM payment_callbacks c "
+                "WHERE c.payment_id = payments.id AND c.claims_success)"
             ),
             {"id": payment_id},
         )
@@ -383,8 +403,24 @@ class PaymentWorkerRepository:
         rows = await self.db.execute(
             text(
                 "SELECT id FROM payments WHERE status = 'pending' AND expires_at <= now() "
+                "AND NOT EXISTS (SELECT 1 FROM payment_callbacks c "
+                "WHERE c.payment_id = payments.id AND c.claims_success) "
                 "ORDER BY expires_at LIMIT :n"
             ),
             {"n": limit},
+        )
+        return [r[0] for r in rows]
+
+    async def unsettled_overdue_ids(self, window_seconds: int, limit: int = 200) -> list[uuid.UUID]:
+        """Payments older than the window that have a success callback and were never settled."""
+        rows = await self.db.execute(
+            text(
+                "SELECT id FROM payments WHERE status IN ('pending', 'expired') "
+                "AND created_at <= now() - make_interval(secs => :w) "
+                "AND EXISTS (SELECT 1 FROM payment_callbacks c "
+                "WHERE c.payment_id = payments.id AND c.claims_success) "
+                "ORDER BY created_at LIMIT :n"
+            ),
+            {"w": window_seconds, "n": limit},
         )
         return [r[0] for r in rows]

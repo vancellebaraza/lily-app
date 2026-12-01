@@ -40,6 +40,7 @@ class UnlockPriceOut(BaseModel):
 class PaymentStarted(BaseModel):
     payment_id: uuid.UUID
     status: Literal["pending"]
+    checking: bool  # true: show "checking your payment", not "approve the prompt"
     amount_kes: int
     expires_at: datetime
 
@@ -52,6 +53,7 @@ class PaymentStatusOut(BaseModel):
     status: PaymentStatusWord
     failure_code: str | None
     unlocked: bool
+    checking: bool  # true: a pending payment we cannot answer for yet
     expires_at: datetime
 
 

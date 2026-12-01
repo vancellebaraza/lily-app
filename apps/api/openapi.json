@@ -85,6 +85,23 @@
             "title": "Phone",
             "type": "string"
           },
+          "phone_flag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "missing",
+                  "masked",
+                  "hashed",
+                  "different"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Flag"
+          },
           "reported_amount_kes": {
             "anyOf": [
               {
@@ -95,6 +112,17 @@
               }
             ],
             "title": "Reported Amount Kes"
+          },
+          "reported_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported Phone"
           },
           "reported_receipt": {
             "anyOf": [
@@ -218,6 +246,8 @@
           "review_reason",
           "reported_amount_kes",
           "reported_receipt",
+          "phone_flag",
+          "reported_phone",
           "created_at",
           "expires_at",
           "paid_at",
@@ -2071,6 +2101,10 @@
             "title": "Amount Kes",
             "type": "integer"
           },
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -2090,6 +2124,7 @@
         "required": [
           "payment_id",
           "status",
+          "checking",
           "amount_kes",
           "expires_at"
         ],
@@ -2098,6 +2133,10 @@
       },
       "PaymentStatusOut": {
         "properties": {
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -2140,6 +2179,7 @@
           "status",
           "failure_code",
           "unlocked",
+          "checking",
           "expires_at"
         ],
         "title": "PaymentStatusOut",

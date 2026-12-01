@@ -2,8 +2,9 @@
 
 Rules this file keeps:
 
-* The STK push is sent exactly once. It is never retried, because a retry could charge twice. When
-  we cannot tell whether Safaricom received it, PushUnconfirmed is raised.
+* The STK push is sent exactly once. It is never retried, because a retry could charge twice. Only
+  a push that never left, or a documented refusal (bad credentials, invalid input), is a plain
+  failure. Every other answer, including any HTTP 500, raises PushUnconfirmed.
 * Only the OAuth token call is retried. The token is cached and replaced before it expires.
 * The status query returns a result code and no receipt or amount, so `evidence_from_callback` is
   set and the payment service checks those against the stored callback.
@@ -141,6 +142,11 @@ def _error_code(data: dict[str, Any]) -> str:
     return value if re.fullmatch(r"[0-9.]{1,20}", value) else ""
 
 
+def _storable(value: str) -> str:
+    """Callback text the database will take: no NUL or broken characters, and short."""
+    return value.replace("\x00", "").encode("utf-8", "replace").decode()[:64]
+
+
 class DarajaProvider(PaymentProvider):
     evidence_from_callback = True
 
@@ -261,14 +267,12 @@ class DarajaProvider(PaymentProvider):
             if str(data.get("ResponseCode")) == "0":
                 if isinstance(request_id, str) and 0 < len(request_id) <= 200:
                     return request_id
-            elif "ResponseCode" in data:
-                raise ProviderError("Daraja refused the push")
             raise PushUnconfirmed("unreadable answer to the push")
         self._forget_token_if_refused(status, code)
         log.warning("daraja push refused", extra={"ctx": {"http": status, "code": code}})
-        # A 4xx, or Safaricom's own 500 with an error code, is a refusal. A gateway error or a
-        # timeout status says nothing about whether the request got through.
-        if (400 <= status < 500 and status != 408) or (status == 500 and code):
+        # Only these say clearly that nothing was accepted: invalid input (400), bad credentials
+        # (401, 403, or the invalid access token code). A 500 never counts, whatever it says.
+        if status in (400, 401, 403) or (status == 404 and code == "404.001.03"):
             raise ProviderError(f"Daraja refused the push (HTTP {status} {code})".strip())
         raise PushUnconfirmed(f"Daraja answered HTTP {status} to the push")
 
@@ -344,9 +348,9 @@ class DarajaProvider(PaymentProvider):
         phone = items.get("PhoneNumber")
         return CallbackEvidence(
             success=True,
-            receipt=receipt[:64] if isinstance(receipt, str) else None,
+            receipt=_storable(receipt) if isinstance(receipt, str) else None,
             amount_kes=whole,
-            phone=str(phone) if type(phone) in (int, str) else None,
+            phone=_storable(str(phone)) if type(phone) in (int, str) else None,
         )
 
     def receipt_looks_valid(self, receipt: str) -> bool:

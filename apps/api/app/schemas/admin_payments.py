@@ -25,6 +25,9 @@ class AdminPaymentItem(BaseModel):
     review_reason: str | None
     reported_amount_kes: int | None
     reported_receipt: str | None
+    # Set when the callback's payer phone was not the one we pushed to. Information only.
+    phone_flag: Literal["missing", "masked", "hashed", "different"] | None
+    reported_phone: str | None  # masked like `phone`; null when there are no digits to show
     created_at: datetime
     expires_at: datetime
     paid_at: datetime | None
