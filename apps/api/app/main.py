@@ -101,6 +101,7 @@ def create_app() -> FastAPI:
         return response
 
     install_error_handlers(app)
+    app.include_router(health.root_router)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(seekers.router, prefix="/api")

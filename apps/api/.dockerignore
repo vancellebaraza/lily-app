@@ -1,0 +1,12 @@
+# Only what the image needs is sent to the build. Never an .env file.
+*
+!requirements.prod.lock
+!alembic.ini
+!alembic
+!app
+!scripts
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+**/.dev-outbox

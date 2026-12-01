@@ -359,6 +359,11 @@ Catalogue, enrollment on payment through `fulfil_payment`, outline, presigned pl
 ### Slice 8: chat and notifications
 WebSocket `/ws/chat` using the session cookie. Save, then publish to Redis. Conversation created by one function that checks the unlock. `notify()` writes the in-app row and queues email and SMS through the interfaces.
 
+### Deployment: done early (2026-12-01)
+`apps/api/Dockerfile`, `docker-compose.production.yml`, `.env.production.example`, `/healthz`:
+see `deploy-api.md`. A new setting goes in `config.py`, the compose file and the example (a test
+checks). A new runtime package goes in `requirements.txt` and both lock files.
+
 ### Slice 9 to 11
 Admin console routes, security pass (contact-leak scan, replay tests, `pip-audit`), Dockerfiles and compose, backups with a restore drill.
 

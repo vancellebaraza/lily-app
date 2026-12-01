@@ -1048,3 +1048,4 @@ Needs `X-CSRF-Token`. No body. Works for an employer in any approval state. Retu
 ## Other
 
 - `GET /api/health`: built. Public. `{"status", "database", "redis"}`, 200, or 503 when degraded.
+- `GET /healthz`: built. The same answer, for the container healthcheck.

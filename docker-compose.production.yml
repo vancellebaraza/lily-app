@@ -1,0 +1,133 @@
+# Lily backend for Coolify. Postgres and Redis are not here: Coolify provides them.
+# Every setting comes from environment variables (listed in .env.production.example). This file
+# holds no secrets. Setup: docs/deploy-api.md.
+
+# The app's settings, shared by all four services. ${NAME:?} must be set or nothing starts.
+# ${NAME:-} may be left out: the app ignores empty values and uses its own default.
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-production}
+  LOG_LEVEL: ${LOG_LEVEL:-}
+  DATABASE_URL: ${DATABASE_URL:?}
+  REDIS_URL: ${REDIS_URL:?}
+  SECRET_KEY: ${SECRET_KEY:?}
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-}
+  CORS_ORIGINS: ${CORS_ORIGINS:?}
+  FRONTEND_URL: ${FRONTEND_URL:?}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-r2}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?}
+  R2_BUCKET: ${R2_BUCKET:?}
+  PAYMENTS_PROVIDER: ${PAYMENTS_PROVIDER:-mpesa}
+  PAYMENT_CALLBACK_SECRET: ${PAYMENT_CALLBACK_SECRET:?}
+  UNLOCK_FEE_KES: ${UNLOCK_FEE_KES:?}
+  DARAJA_ENV: ${DARAJA_ENV:?}
+  DARAJA_CONSUMER_KEY: ${DARAJA_CONSUMER_KEY:?}
+  DARAJA_CONSUMER_SECRET: ${DARAJA_CONSUMER_SECRET:?}
+  DARAJA_MODE: ${DARAJA_MODE:?}
+  DARAJA_SHORTCODE: ${DARAJA_SHORTCODE:?}
+  DARAJA_HEAD_OFFICE_SHORTCODE: ${DARAJA_HEAD_OFFICE_SHORTCODE:-}
+  DARAJA_PASSKEY: ${DARAJA_PASSKEY:?}
+  DARAJA_CALLBACK_URL: ${DARAJA_CALLBACK_URL:?}
+  AI_ENABLED: ${AI_ENABLED:?}
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  AI_MODEL_SMALL: ${AI_MODEL_SMALL:-}
+  AI_MODEL_MID: ${AI_MODEL_MID:-}
+  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-}
+  AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
+  AI_LIMIT_CV_REVIEW_PER_MONTH: ${AI_LIMIT_CV_REVIEW_PER_MONTH:-}
+  AI_LIMIT_CV_REWRITE_PER_MONTH: ${AI_LIMIT_CV_REWRITE_PER_MONTH:-}
+  AI_LIMIT_CV_CREATE_PER_MONTH: ${AI_LIMIT_CV_CREATE_PER_MONTH:-}
+  AI_LIMIT_JOB_DRAFT_PER_MONTH: ${AI_LIMIT_JOB_DRAFT_PER_MONTH:-}
+  AI_LIMIT_CANDIDATE_SUMMARY_PER_MONTH: ${AI_LIMIT_CANDIDATE_SUMMARY_PER_MONTH:-}
+  AI_LIMIT_ADMIN_EMPLOYER_SUMMARY_PER_MONTH: ${AI_LIMIT_ADMIN_EMPLOYER_SUMMARY_PER_MONTH:-}
+  AI_PRICE_SMALL_INPUT_PER_MTOK: ${AI_PRICE_SMALL_INPUT_PER_MTOK:-}
+  AI_PRICE_SMALL_OUTPUT_PER_MTOK: ${AI_PRICE_SMALL_OUTPUT_PER_MTOK:-}
+  AI_PRICE_MID_INPUT_PER_MTOK: ${AI_PRICE_MID_INPUT_PER_MTOK:-}
+  AI_PRICE_MID_OUTPUT_PER_MTOK: ${AI_PRICE_MID_OUTPUT_PER_MTOK:-}
+
+# One image for everything, built once by the migrate service.
+x-app: &app
+  image: lily-api:${IMAGE_TAG:-production}
+  pull_policy: never
+
+# The long-running services start only after the migrations have finished successfully.
+x-after-migrate: &after-migrate
+  migrate:
+    condition: service_completed_successfully
+
+services:
+  migrate:
+    <<: *app
+    build:
+      context: ./apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *app-env
+      # Only this one-off service gets the login that owns the tables.
+      MIGRATOR_DATABASE_URL: ${MIGRATOR_DATABASE_URL:?}
+    restart: "no"
+    # Coolify: a finished one-off service must not mark the whole stack unhealthy.
+    exclude_from_hc: true
+
+  api:
+    <<: *app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
+    environment:
+      <<: *app-env
+      # Which proxy addresses uvicorn believes for the visitor's IP. See docs/deploy-api.md.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    depends_on: *after-migrate
+    expose: ["8010"] # no host port: Coolify's proxy reaches it on the internal network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz', timeout=8)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment: *app-env
+    depends_on: *after-migrate
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      # The worker answers a ping sent through Redis.
+      test:
+        - CMD-SHELL
+        - celery -A app.celery_app inspect ping -d "celery@$$HOSTNAME" --timeout 10
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+
+  scheduler:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - app.celery_app
+      - beat
+      - --loglevel=INFO
+      - --schedule
+      - .celerybeat-schedule
+    environment: *app-env
+    depends_on: *after-migrate
+    restart: unless-stopped
+    deploy:
+      replicas: 1 # exactly one scheduler; never scale this service
+    healthcheck:
+      # Healthy while a task was sent to Redis in the last 3 minutes (they are due every minute).
+      test: ["CMD-SHELL", 'test -n "$$(find /tmp/lily-beat-heartbeat -mmin -3)"']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 150s

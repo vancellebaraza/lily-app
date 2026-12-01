@@ -14,8 +14,81 @@ properly without the worker and the scheduler.
 
 Migrations `0012` and `0013` must be applied before the new code takes callbacks.
 
-There is no API Dockerfile yet, and the only email sender is the mock (no real email is sent). Both
-are outside the payment work but block a real launch.
+**Launch blocker:** the only email sender is the mock. No email is sent, so verification and
+password reset links never arrive.
+
+## Docker and Coolify
+
+| File | What it is |
+| --- | --- |
+| `apps/api/Dockerfile` | One image for all roles. Python 3.12 slim, user 10001, `requirements.prod.lock` only |
+| `docker-compose.production.yml` | `migrate` (runs once), then `api` (port 8010, not published), `worker`, `scheduler` |
+| `.env.production.example` | Every variable, with placeholders |
+
+Postgres 16 and Redis 7 are separate Coolify resources.
+
+The compose file is written for Coolify: `exclude_from_hc` on `migrate` is a Coolify key, and
+plain `docker compose` refuses the file because of it. To run it without Coolify, use a copy with
+that one line removed.
+
+### 1. Database logins (once)
+
+The migrations expect three logins and a database owned by `lily_migrator`. Connect to the new
+Postgres with `psql` as its admin and run this; `\password` asks for each password, so none is
+written to a file.
+
+```sql
+CREATE ROLE lily_migrator LOGIN;
+CREATE ROLE lily_app LOGIN;
+CREATE ROLE lily_readonly LOGIN;
+\password lily_migrator
+\password lily_app
+\password lily_readonly
+CREATE DATABASE lily OWNER lily_migrator;  -- if it exists: ALTER DATABASE lily OWNER TO lily_migrator;
+REVOKE ALL ON DATABASE lily FROM PUBLIC;
+GRANT CONNECT ON DATABASE lily TO lily_app, lily_readonly;
+\connect lily
+ALTER SCHEMA public OWNER TO lily_migrator;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO lily_app, lily_readonly;
+```
+
+### 2. The application in Coolify
+
+1. New resource from this repository, branch `backend`, build pack **Docker Compose**, base directory
+   `/`, compose file `/docker-compose.production.yml`.
+2. Enter the variables from `.env.production.example`. `DATABASE_URL` and `MIGRATOR_DATABASE_URL`
+   start with `postgresql+asyncpg://`.
+3. Turn on **Connect To Predefined Network** so the containers can reach Postgres and Redis, and use
+   their internal host names.
+4. Give the `api` service the public domain, pointing at port 8010.
+5. Deploy. `migrate` must exit successfully before the other three start; if it fails, read its log.
+6. First admin, on the server (it needs the table owner's address, which the `api` container does
+   not hold). Find the container name with `docker ps`:
+
+   ```sh
+   read -rs MIGRATOR_DATABASE_URL && export MIGRATOR_DATABASE_URL
+   docker exec -it -e MIGRATOR_DATABASE_URL <api container> python -m scripts.create_admin
+   unset MIGRATOR_DATABASE_URL
+   ```
+
+Never run a second `scheduler`.
+
+### Healthchecks
+
+| Service | Healthy when |
+| --- | --- |
+| `api` | `GET /healthz` is 200: database and Redis both answer within 3 seconds (503 otherwise) |
+| `worker` | it answers `celery inspect ping` through Redis. This does not test the database |
+| `scheduler` | it sent a task to Redis in the last 3 minutes. This does not show the task was run |
+
+Docker only marks a container unhealthy; it does not restart it. Alert on it.
+
+### The visitor's IP
+
+Per-IP rate limits use the address uvicorn sees. Behind a proxy that is the proxy's address, so all
+visitors share one limit until `FORWARDED_ALLOW_IPS` names the proxy's address or network. Use `*`
+only if nothing but the proxy can reach port 8010 and the proxy overwrites `X-Forwarded-For`.
 
 ## Environment variables
 

@@ -4,10 +4,12 @@ Run a worker and the scheduler as two processes (scripts/run-worker, scripts/run
 is the same Redis as the rest of the app. Task code lives in app/jobs/.
 """
 
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from celery import Celery
-from celery.signals import setup_logging
+from celery.signals import after_task_publish, setup_logging
 
 from app.config import get_settings
 from app.logging_setup import configure_logging
@@ -27,6 +29,16 @@ celery_app.conf.update(
         "payments-expire-stale": {"task": "payments.expire", "schedule": 60.0},
     },
 )
+
+
+# The scheduler's healthcheck reads this file's age (docker-compose.production.yml).
+HEARTBEAT_FILE = Path(tempfile.gettempdir()) / "lily-beat-heartbeat"
+
+
+@after_task_publish.connect
+def _mark_published(**_: Any) -> None:
+    """Runs in whichever process sent a task. In the scheduler it proves tasks reach Redis."""
+    HEARTBEAT_FILE.touch()
 
 
 @setup_logging.connect

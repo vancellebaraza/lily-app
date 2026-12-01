@@ -560,6 +560,13 @@ about 10,000.
   `checking` on the start and status responses (the frontend does not show it yet).
 - Success callback and no settled query: stays pending, `needs_review` / `query_unsettled` at 24 h.
 
+## Deployment files (2026-12-01): done
+- One image (API, worker, scheduler, migrations), `docker-compose.production.yml` for Coolify,
+  `.env.production.example`, `/healthz`, worker and scheduler healthchecks.
+- Empty environment variables now count as not set (`env_ignore_empty`).
+- Run locally against throwaway data in `lily-postgres` and `lily-redis`. Never deployed to Coolify.
+- Open: no real email sender, no backups.
+
 ## Not yet verified
 
 - The Daraja provider has never called Safaricom (no keys): run `scripts/daraja_sandbox_smoke`.

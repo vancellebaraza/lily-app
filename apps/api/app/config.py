@@ -18,7 +18,11 @@ PLACEHOLDER_UNLOCK_FEE_KES = 500
 
 class Settings(BaseSettings):
     # hide_input_in_errors: a refused start must never print keys or secrets.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    # env_ignore_empty: a variable passed through empty (docker compose does that for unset ones)
+    # counts as not set, so defaults apply and "must be set explicitly" checks still work.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_ignore_empty=True, extra="ignore", hide_input_in_errors=True
+    )
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"

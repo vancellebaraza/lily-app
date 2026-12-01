@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Literal
 
@@ -12,7 +13,10 @@ from app.redis_client import get_redis
 from app.route_check import LilyRouter
 
 log = logging.getLogger(__name__)
-router = LilyRouter()
+router = LilyRouter()  # under /api
+root_router = LilyRouter()  # no prefix: /healthz, for the container healthcheck
+
+CHECK_TIMEOUT_SECONDS = 3.0  # a hung dependency must answer "down", not hang the check
 
 
 class HealthOut(BaseModel):
@@ -23,8 +27,9 @@ class HealthOut(BaseModel):
 
 async def _database_ok() -> bool:
     try:
-        async with get_engine().connect() as conn:
-            await conn.execute(text("SELECT 1"))
+        async with asyncio.timeout(CHECK_TIMEOUT_SECONDS):
+            async with get_engine().connect() as conn:
+                await conn.execute(text("SELECT 1"))
         return True
     except Exception:
         log.warning("health: database check failed")
@@ -33,15 +38,17 @@ async def _database_ok() -> bool:
 
 async def _redis_ok() -> bool:
     try:
-        return bool(await get_redis().ping())
+        async with asyncio.timeout(CHECK_TIMEOUT_SECONDS):
+            return bool(await get_redis().ping())
     except Exception:
         log.warning("health: redis check failed")
         return False
 
 
+@root_router.get("/healthz", response_model=HealthOut, dependencies=[Depends(public)])
 @router.get("/health", response_model=HealthOut, dependencies=[Depends(public)])
 async def health() -> JSONResponse:
-    db_ok, redis_ok = await _database_ok(), await _redis_ok()
+    db_ok, redis_ok = await asyncio.gather(_database_ok(), _redis_ok())
     body = HealthOut(
         status="ok" if db_ok and redis_ok else "degraded",
         database="ok" if db_ok else "down",
