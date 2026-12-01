@@ -45,6 +45,7 @@ from app.integrations.payments.base import (
 from app.logging_setup import mask_phone
 from app.models import AuditLog
 from app.principal import Principal
+from app.repositories.accounts import AccountRepository
 from app.repositories.admin_payments import AdminPaymentRepository
 from app.repositories.payments import (
     PENDING_PREFIX,
@@ -324,6 +325,7 @@ class PaymentService:
             await self.db.rollback()
             return await self._hold(workers, row, "receipt_reused", reported)
         if result == "fulfilled":
+            await self._send_receipt(row.user_id, row.amount_kes, answer.receipt)
             log.info(
                 "payment fulfilled",
                 extra={"ctx": {"payment_id": str(row.id), "was": row.status}},
@@ -334,6 +336,28 @@ class PaymentService:
                     extra={"ctx": {"payment_id": str(row.id)}},
                 )
         return result
+
+    async def _send_receipt(self, user_id: uuid.UUID, amount_kes: int, receipt: str) -> None:
+        """Queue the "payment received" email. Called once, by whoever delivered the payment.
+        Nothing here may fail it: the money is already recorded."""
+        try:
+            from app.jobs.schedule import schedule_email
+
+            user = await AccountRepository(self.db).by_id(user_id)
+            if user is not None and user.email:
+                await schedule_email(
+                    user.email,
+                    "payment_received",
+                    {
+                        "amount_kes": str(amount_kes),
+                        "receipt": receipt,
+                        "paid_at": datetime.now(UTC).isoformat(),
+                    },
+                )
+        except Exception as exc:
+            log.warning(
+                "could not prepare the payment email", extra={"ctx": {"type": type(exc).__name__}}
+            )
 
     async def _evidence(
         self, workers: PaymentWorkerRepository, row: PaymentRow
@@ -498,7 +522,10 @@ class PaymentService:
             "held payment resolved",
             extra={"ctx": {"payment_id": str(payment_id), "resolution": wanted}},
         )
-        return await repo.get_item(actor, payment_id)
+        item = await repo.get_item(actor, payment_id)
+        if action == "confirm":  # amount_kes is the fee; the admin checked the statement
+            await self._send_receipt(row["user_id"], row["amount_kes"], row["reported_receipt"])
+        return item
 
     async def give_up(self, payment_id: uuid.UUID) -> str:
         """For a payment with a success callback that is a day old: ask one last time, and if the

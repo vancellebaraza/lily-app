@@ -22,6 +22,10 @@ from app.models import (
 )
 from app.principal import Principal
 
+# How long the one-time links in emails work. The email text is written from these.
+VERIFY_LINK_LIFETIME = timedelta(days=3)
+RESET_LINK_LIFETIME = timedelta(hours=1)
+
 
 class AccountRepository:
     def __init__(self, db: AsyncSession) -> None:
@@ -120,7 +124,7 @@ class AccountRepository:
             EmailVerification(
                 user_id=user_id,
                 token_hash=token_hash,
-                expires_at=datetime.now(UTC) + timedelta(days=3),
+                expires_at=datetime.now(UTC) + VERIFY_LINK_LIFETIME,
             )
         )
         await self.db.flush()
@@ -159,7 +163,7 @@ class AccountRepository:
                 PasswordReset(
                     user_id=user_id,
                     token_hash=token_hash,
-                    expires_at=datetime.now(UTC) + timedelta(hours=1),
+                    expires_at=datetime.now(UTC) + RESET_LINK_LIFETIME,
                 )
             )
         await self.db.flush()

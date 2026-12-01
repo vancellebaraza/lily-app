@@ -567,6 +567,12 @@ about 10,000.
 - Run locally against throwaway data in `lily-postgres` and `lily-redis`. Never deployed to Coolify.
 - Open: no real email sender, no backups.
 
+## Email through Resend (2026-12-01): done
+- `ResendEmailProvider`, mock still the default; six branded templates; Celery task `email.send`
+  with retries; `scripts/preview_emails`. `FRONTEND_URL` is now `APP_BASE_URL`.
+- Forgot-password checked end to end (same answer, limits, single use, 1 hour, all sessions ended).
+- Never sent through Resend for real: no key, domain not verified.
+
 ## Not yet verified
 
 - The Daraja provider has never called Safaricom (no keys): run `scripts/daraja_sandbox_smoke`.

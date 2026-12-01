@@ -15,6 +15,7 @@ Windows (PowerShell) first, because that is the owner's machine. Run from the re
 | Rebuild venv, start containers, migrate | `scripts\setup.ps1` (Linux/macOS: `scripts/setup`) |
 | Run the API on 8010 | `scripts\run-api.ps1` (`scripts/run-api`) |
 | Check R2 (needs keys) | `scripts\check_r2.ps1` (`scripts/check_r2`) |
+| Preview every email as HTML (sends nothing) | `scripts\preview_emails.ps1` (`scripts/preview_emails`) |
 | Lint | `ruff check .` (in `apps/api`) |
 | Types | `mypy .` (in `apps/api`) |
 | Tests | `pytest` (in `apps/api`). Use `pytest path::test` while working |
@@ -106,7 +107,12 @@ Layers: router (HTTP only) calls a service (rules) calls a repository (SQL). Rou
   reset request cancels older links. A reset ends every session and clears the failed-login
   counter and lockout (Redis, cleared just after the database commit).
 - Reset-request: same lookups, same write and commit for known and unknown emails. A test compares
-  the SQL on both paths. The email goes out in a background task.
+  the SQL on both paths. The email is queued after the response.
+- **Email** (2026-12-01): `integrations/email/` (`mock.py` default, `resend.py`), wording in
+  `app/email_templates.py`, sending in `jobs/emails.py` (worker, retries). Queue with
+  `jobs.schedule.schedule_email`, only after the commit; it never raises. `payment_received` is sent
+  by the payment service when it delivers. See them all: `scripts\preview_emails.ps1`
+  (`scripts/preview_emails`). A worker must be running for mock mail to reach `.dev-outbox/`.
 - Resend-verification: signed in, any role, CSRF. Already verified gives 202 and sends nothing.
 
 ## 6. Seeker profile and CV (built)

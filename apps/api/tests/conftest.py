@@ -94,6 +94,20 @@ def empty_outbox() -> None:
 
 
 @pytest.fixture(autouse=True)
+def deliver_emails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Instead of queueing an email, run the real job at once, into the mock outbox."""
+    import asyncio
+    from typing import Any
+
+    from app.jobs.emails import send_email_job
+
+    def run_now(payload: dict[str, Any]) -> None:
+        asyncio.run(send_email_job(payload))  # called from a thread, which has no event loop
+
+    monkeypatch.setattr("app.jobs.schedule.enqueue_email", run_now)
+
+
+@pytest.fixture(autouse=True)
 def fresh_payment_provider() -> None:
     from app.integrations.payments import get_payment_provider
     from app.integrations.payments.mock import MockPaymentProvider

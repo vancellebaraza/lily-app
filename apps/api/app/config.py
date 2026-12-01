@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     r2_bucket: str = DEV_BUCKET
     storage_provider: Literal["r2", "memory"] = "r2"
 
+    # --- Email. mock sends nothing; resend is the real provider. ---
+    email_provider: Literal["mock", "resend"] = "mock"
+    resend_api_key: str = ""
+    email_from: str = ""  # for example: Aptitude-Talent <no-reply@aptitude-talent.com>
+    email_reply_to: str = ""
+    logo_url: str = ""  # a public PNG or JPG shown at the top of emails; empty shows the name
+
     payments_provider: Literal["mock", "mpesa"] = "mock"
     payment_callback_secret: str = "dev-callback-secret"  # noqa: S105
     # --- M-Pesa Daraja (PAYMENTS_PROVIDER=mpesa). From the environment only; never logged. ---
@@ -95,7 +102,8 @@ class Settings(BaseSettings):
     ai_price_mid_output_per_mtok: float = Field(default=15.0, ge=0)
 
     session_ttl_hours: int = 24 * 14
-    frontend_url: str = "http://localhost:3010"
+    # The website's address: the links in emails start with it.
+    app_base_url: str = "http://localhost:3010"
     # Key for the keyed hash of emails (login lookup) and CSRF tokens.
     secret_key: str = "dev-secret-key-change-me"  # noqa: S105
 
@@ -134,6 +142,13 @@ class Settings(BaseSettings):
             raise ValueError("set UNLOCK_FEE_KES explicitly in production (the fee is not decided)")
         if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
             raise ValueError("set SECRET_KEY (32+ characters) in production")
+        if self.email_provider == "resend":
+            if not self.resend_api_key.strip() or "@" not in self.email_from:
+                raise ValueError(
+                    "EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM (a sender address)"
+                )
+            if "app_base_url" not in self.model_fields_set:
+                raise ValueError("set APP_BASE_URL in production: email links start with it")
         if self.ai_enabled:
             if self.ai_provider != "anthropic":
                 raise ValueError(

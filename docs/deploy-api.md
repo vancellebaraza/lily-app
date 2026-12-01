@@ -14,8 +14,33 @@ properly without the worker and the scheduler.
 
 Migrations `0012` and `0013` must be applied before the new code takes callbacks.
 
-**Launch blocker:** the only email sender is the mock. No email is sent, so verification and
-password reset links never arrive.
+The worker sends all email, so without it no verification or reset link arrives.
+
+## Email (Resend)
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `EMAIL_PROVIDER` | yes | `resend` (the compose default). `mock` sends nothing |
+| `RESEND_API_KEY` | yes with resend | an API key with sending access |
+| `EMAIL_FROM` | yes with resend | `Aptitude-Talent <no-reply@aptitude-talent.com>` |
+| `EMAIL_REPLY_TO` | no | where replies go. The rejection email asks people to reply, so set it |
+| `APP_BASE_URL` | yes | the website's address; links in emails start with it |
+| `LOGO_URL` | no | a public PNG or JPG (Gmail does not show SVG). Empty shows the name |
+
+In production the app refuses to start with `resend` and no key, sender or `APP_BASE_URL`.
+
+Before the first send: add the domain in Resend, put the DNS records it shows (SPF, DKIM, and a
+DMARC record) into Cloudflare, and wait until Resend says **Verified**. Until then Resend refuses
+the sender and the app gives the email up without retrying (`email refused, not retried`). Then
+sign up with a real address and request a password reset.
+
+- A send that fails for a passing reason is retried after 30 s, 1, 2, 5, 10 and 20 minutes, with the
+  same idempotency key. A refusal (bad key, unverified domain, used-up quota) is not retried.
+- If Redis cannot take the job when the action happens, that email is lost. The action still
+  succeeds. The person can ask for another verification or reset link.
+- A queued email, including its one-time link, is held in Redis until sent: keep Redis private.
+- Alert on `could not queue an email`, `email refused` and `email given up`. A `queueing an email
+  is slow` warning alone does not mean it was lost.
 
 ## Docker and Coolify
 
@@ -121,7 +146,7 @@ value is missing or malformed. The error names the variable, never its value.
 | `MIGRATOR_DATABASE_URL` | the `lily_migrator` login |
 | `REDIS_URL` | the production Redis |
 | `CORS_ORIGINS` | JSON list with the web address |
-| `FRONTEND_URL` | the web address |
+| `APP_BASE_URL` and the email variables | see Email above |
 | `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `r2` and the production bucket (see `R2-SETUP.md`) |
 | `AI_ENABLED` | `false`, or the AI variables listed in `backend.md` |
 

@@ -14,6 +14,9 @@ backups/
 # mock emails written in development
 apps/api/.dev-outbox/
 
+# rendered email previews
+apps/api/.email-preview/
+
 # Celery beat schedule file
 apps/api/.celerybeat-schedule*
 apps/api/celerybeat-schedule*

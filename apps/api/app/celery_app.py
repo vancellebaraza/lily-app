@@ -16,7 +16,9 @@ from app.logging_setup import configure_logging
 
 settings = get_settings()
 
-celery_app = Celery("lily", broker=settings.redis_url, include=["app.jobs.payments"])
+celery_app = Celery(
+    "lily", broker=settings.redis_url, include=["app.jobs.payments", "app.jobs.emails"]
+)
 celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,

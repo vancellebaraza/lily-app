@@ -1,9 +1,11 @@
-"""Queue payment jobs: the 30-second re-check of a new payment, and the reconcile that follows a
-provider callback."""
+"""Queue background jobs: the 30-second re-check of a new payment, the reconcile that follows a
+provider callback, and every email."""
 
 import asyncio
+import importlib
 import logging
 import uuid
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +26,42 @@ def enqueue_reconcile(payment_id: uuid.UUID) -> None:
         args=(str(payment_id),),
         retry_policy={"max_retries": 1, "interval_start": 0, "interval_max": 0.2},
     )
+
+
+def enqueue_email(payload: dict[str, Any]) -> None:
+    from app.jobs.emails import HIDDEN, send_email
+
+    send_email.apply_async(
+        args=(payload,),
+        retry_policy={"max_retries": 1, "interval_start": 0, "interval_max": 0.2},
+        **HIDDEN,
+    )
+
+
+async def schedule_email(to: str, template: str, data: dict[str, str] | None = None) -> bool:
+    """Queue one email. Never raises and never waits long: a failure here must not fail the request
+    or the payment that caused it. Returns whether it is known to be queued. After an error the
+    email is lost; after a timeout the publish carries on and may still succeed."""
+    payload = {"to": to, "template": template, "data": data or {}, "key": uuid.uuid4().hex}
+    try:
+        # Loading the task code is slow the first time, so it is not on the queue's time limit.
+        await asyncio.to_thread(importlib.import_module, "app.jobs.emails")
+        await asyncio.wait_for(
+            asyncio.to_thread(enqueue_email, payload), timeout=QUEUE_TIMEOUT_SECONDS
+        )
+    except TimeoutError:
+        log.warning(
+            "queueing an email is slow; it may still be sent",
+            extra={"ctx": {"template": template}},
+        )
+        return False
+    except Exception as exc:
+        log.warning(
+            "could not queue an email",
+            extra={"ctx": {"template": template, "type": type(exc).__name__}},
+        )
+        return False
+    return True
 
 
 async def schedule_reconcile(payment_id: uuid.UUID) -> bool:

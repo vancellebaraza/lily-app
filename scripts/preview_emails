@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Renders every email to apps/api/.email-preview/ so you can open them. Sends nothing.
+set -eu
+cd "$(dirname "$0")/../apps/api"
+if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=.venv/Scripts/python; fi
+exec "$PY" -m scripts.preview_emails "$@"

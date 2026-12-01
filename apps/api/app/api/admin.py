@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import BackgroundTasks, Depends, Query
 
 from app.access import DB, admin_only
 from app.integrations.payments import get_payment_provider
+from app.jobs.schedule import schedule_email
 from app.principal import Principal
 from app.repositories.admin_payments import AdminPaymentRepository
 from app.repositories.admin_stats import AdminStatsRepository
@@ -38,19 +39,31 @@ async def list_approvals(
 
 @router.post("/approvals/{user_id}/approve", response_model=ApprovalItem)
 async def approve(
-    user_id: uuid.UUID, me: Admin, db: DB, data: ApproveIn | None = None
+    user_id: uuid.UUID,
+    me: Admin,
+    db: DB,
+    background: BackgroundTasks,
+    data: ApproveIn | None = None,
 ) -> ApprovalItem:
     item = await ApprovalRepository(db).decide(
         me, user_id, "approved", data.reason if data else None
     )
     await db.commit()
+    if item.email:  # an approval note is for the admin records; it is not emailed
+        background.add_task(schedule_email, item.email, "employer_approved")
     return item
 
 
 @router.post("/approvals/{user_id}/reject", response_model=ApprovalItem)
-async def reject(user_id: uuid.UUID, data: RejectIn, me: Admin, db: DB) -> ApprovalItem:
+async def reject(
+    user_id: uuid.UUID, data: RejectIn, me: Admin, db: DB, background: BackgroundTasks
+) -> ApprovalItem:
     item = await ApprovalRepository(db).decide(me, user_id, "rejected", data.reason)
     await db.commit()
+    if item.email:
+        background.add_task(
+            schedule_email, item.email, "employer_rejected", {"reason": data.reason}
+        )
     return item
 
 

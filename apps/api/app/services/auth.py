@@ -11,7 +11,6 @@ from app import ratelimit
 from app.access import new_session_expiry
 from app.config import get_settings
 from app.errors import AppError, conflict, rate_limited, unauthenticated, validation_error
-from app.integrations.email import get_email
 from app.models import User
 from app.principal import Principal
 from app.repositories.accounts import AccountRepository
@@ -39,15 +38,18 @@ def email_taken() -> AppError:
 
 @dataclass(frozen=True)
 class Outgoing:
+    """An email for the route to queue after the response: see app/email_templates.py."""
+
     to: str
-    subject: str
-    body: str
+    template: str
+    data: dict[str, str]
 
 
 @dataclass(frozen=True)
 class NewSession:
     user: User
     token: str  # the raw cookie value; only its hash is stored
+    email: Outgoing | None = None  # to send afterwards (signup: confirm your email)
 
 
 class AuthService:
@@ -110,14 +112,7 @@ class AuthService:
         except IntegrityError:
             await self.db.rollback()
             raise email_taken() from None
-        await self._send_verification(email, verify_token)
-        return NewSession(user, token)
-
-    async def _send_verification(self, email: str, token: str) -> None:
-        link = f"{get_settings().frontend_url}/verify-email?token={token}"
-        await get_email().send(
-            email, "Confirm your Lily email", f"Welcome to Lily. Confirm your email:\n{link}"
-        )
+        return NewSession(user, token, Outgoing(email, "verify_email", {"token": verify_token}))
 
     async def resend_verification(self, actor: Principal) -> Outgoing | None:
         """A fresh verification link for the signed-in user; older links stop working.
@@ -137,9 +132,7 @@ class AuthService:
         token = new_token()
         await self.accounts.add_email_verification(user.id, hash_token(token))
         await self.db.commit()
-        link = f"{get_settings().frontend_url}/verify-email?token={token}"
-        body = f"Confirm your email:\n{link}"
-        return Outgoing(address, "Confirm your Lily email", body)
+        return Outgoing(address, "verify_email", {"token": token})
 
     async def verify_email(self, token: str) -> None:
         user_id = await self.accounts.consume_email_verification(hash_token(token))
@@ -189,22 +182,26 @@ class AuthService:
         await self.db.commit()
         if not known or not address:
             return None
-        link = f"{get_settings().frontend_url}/reset-password?token={token}"
-        body = f"Reset your password (valid for 1 hour):\n{link}"
-        return Outgoing(address, "Reset your Lily password", body)
+        return Outgoing(address, "reset_password", {"token": token})
 
-    async def reset_password(self, data: ResetIn) -> None:
+    async def reset_password(self, data: ResetIn) -> Outgoing | None:
+        """Change the password and end every session. Returns the "password changed" notice."""
         user_id = await self.accounts.consume_password_reset(hash_token(data.token))
         if user_id is None:
             raise validation_error("This link is invalid or has expired.", {"token": "invalid"})
         await self.accounts.set_password(user_id, hash_password(data.new_password))
         await self.accounts.delete_all_sessions(user_id)  # everyone is signed out
         user = await self.accounts.by_id(user_id)
+        address = user.email if user is not None else None
+        if user is not None and user.role == "seeker":
+            contact = await self.contacts.get_for_user_id(user_id)
+            address = contact.email if contact else None
         await self.db.commit()
         # The lockout lives in Redis, so it cannot share the database transaction. It is
         # cleared right after the commit, so a person who just reset is not locked out.
         if user is not None:
             await ratelimit.clear_lockout(user.email_hash)
+        return Outgoing(address, "password_changed", {}) if address else None
 
 
 __all__ = ["AppError", "AuthService", "NewSession", "Outgoing"]

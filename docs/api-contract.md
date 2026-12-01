@@ -100,6 +100,12 @@ has an account (the response and its timing do not reveal which). If it does, a 
 `<frontend>/reset-password?token=...` is emailed. Asking again cancels the earlier link. Limits:
 5 per hour per address and 3 per hour per email.
 
+Emails (sent in the background; a failed send never changes a response): confirm your email
+(signup and resend), reset your password, password changed (after a reset), employer approved,
+employer rejected (with the reason), payment received. Their links start with `APP_BASE_URL` and
+point at `/verify-email?token=`, `/reset-password?token=`, `/forgot-password`, `/login` and
+`/employer`.
+
 ### POST /api/auth/reset: built
 Public. Body `{token, new_password}` (at least 10 characters). Returns **200**
 `{"status": "password_changed"}`. The token is valid for 1 hour and works once. Every session of
