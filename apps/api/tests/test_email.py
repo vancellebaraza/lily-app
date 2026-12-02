@@ -32,7 +32,7 @@ MESSAGE = EmailMessage(
 RESEND = {
     "email_provider": "resend",
     "resend_api_key": KEY,
-    "email_from": "Aptitude-Talent <no-reply@aptitude-talent.com>",
+    "email_from": "Aptitude-Talent <no-reply@your-domain>",
     "app_base_url": "https://app.example.com",
 }
 

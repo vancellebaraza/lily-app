@@ -22,7 +22,7 @@ The worker sends all email, so without it no verification or reset link arrives.
 | --- | --- | --- |
 | `EMAIL_PROVIDER` | yes | `resend` (the compose default). `mock` sends nothing |
 | `RESEND_API_KEY` | yes with resend | an API key with sending access |
-| `EMAIL_FROM` | yes with resend | `Aptitude-Talent <no-reply@aptitude-talent.com>` |
+| `EMAIL_FROM` | yes with resend | `Aptitude-Talent <no-reply@your-domain>` |
 | `EMAIL_REPLY_TO` | no | where replies go. The rejection email asks people to reply, so set it |
 | `APP_BASE_URL` | yes | the website's address; links in emails start with it |
 | `LOGO_URL` | no | a public PNG or JPG (Gmail does not show SVG). Empty shows the name |

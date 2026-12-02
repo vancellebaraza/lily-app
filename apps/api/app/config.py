@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # --- Email. mock sends nothing; resend is the real provider. ---
     email_provider: Literal["mock", "resend"] = "mock"
     resend_api_key: str = ""
-    email_from: str = ""  # for example: Aptitude-Talent <no-reply@aptitude-talent.com>
+    email_from: str = ""  # for example: Aptitude-Talent <no-reply@your-domain>
     email_reply_to: str = ""
     logo_url: str = ""  # a public PNG or JPG shown at the top of emails; empty shows the name
 
