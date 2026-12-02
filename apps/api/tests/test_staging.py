@@ -206,6 +206,7 @@ ENV_USES = {
     ("app/config.py", "if not self.is_production:"),
     ("app/config.py", "env = self.app_env"),
     ("app/api/auth.py", "secure=settings.is_production,"),
+    ("app/main.py", "docs_on = not settings.is_production"),
     ("app/api/health.py", "environment=get_settings().app_env,"),
     (
         "app/integrations/email/mock.py",
@@ -280,3 +281,21 @@ def test_check_r2_refuses_staging_like_production(
     monkeypatch.setattr(check_r2, "get_settings", lambda: make(env))
     assert check_r2.main() == 2
     assert f"against {env}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("env", "status"), [("production", 404), ("staging", 404), ("development", 200)]
+)
+async def test_api_docs_are_off_in_production_and_staging(
+    env: str, status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import main
+
+    settings = make(env) if env != "development" else Settings(_env_file=None, app_env=env)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    built = main.create_app()
+    transport = httpx.ASGITransport(app=built)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert (await c.get(path)).status_code == status, path
+    assert "/healthz" in built.openapi()["paths"]  # the schema itself is still built

@@ -49,7 +49,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     settings = get_settings()  # fails fast on unsafe production settings
     configure_logging(settings.log_level)
-    app = FastAPI(title="Lily API", version="0.1.0", lifespan=lifespan)
+    # No /docs, /redoc or /openapi.json in production and staging. app.openapi() still builds the
+    # schema in every environment: the route check and scripts.export_openapi read it from there.
+    docs_on = not settings.is_production
+    app = FastAPI(
+        title="Lily API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs_on else None,
+        redoc_url="/redoc" if docs_on else None,
+        openapi_url="/openapi.json" if docs_on else None,
+    )
 
     app.add_middleware(
         CORSMiddleware,
