@@ -52,9 +52,12 @@ x-app-env: &app-env
   AI_PRICE_MID_INPUT_PER_MTOK: ${AI_PRICE_MID_INPUT_PER_MTOK:-}
   AI_PRICE_MID_OUTPUT_PER_MTOK: ${AI_PRICE_MID_OUTPUT_PER_MTOK:-}
 
-# One image for everything, built once by the migrate service.
+# One image for everything. Every service has the same build and the same image name, so each one
+# builds on its own (nothing waits for another service's image) and the build is shared.
 x-app: &app
   image: lily-api:${IMAGE_TAG:-production}
+  build:
+    context: ./apps/api
   pull_policy: never
 
 # The long-running services start only after the migrations have finished successfully.
@@ -65,8 +68,6 @@ x-after-migrate: &after-migrate
 services:
   migrate:
     <<: *app
-    build:
-      context: ./apps/api
     command: ["alembic", "upgrade", "head"]
     environment:
       <<: *app-env
