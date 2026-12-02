@@ -24,7 +24,9 @@ class Settings(BaseSettings):
         env_file=".env", env_ignore_empty=True, extra="ignore", hide_input_in_errors=True
     )
 
-    app_env: Literal["development", "test", "production"] = "development"
+    # staging is a public test server: every production safety rule applies, except that it may
+    # use mock payments, the Daraja sandbox and the mock AI provider. It never reaches real money.
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     log_level: str = "INFO"
     api_port: int = 8010
 
@@ -109,7 +111,16 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.app_env == "production"
+        """True in production AND staging: every safety switch follows production in both.
+
+        Only the three staging allowances in this file (mock payments, the Daraja sandbox, mock
+        AI) check for real production, APP_ENV=production.
+        """
+        return self.app_env in ("production", "staging")
+
+    @property
+    def is_staging(self) -> bool:
+        return self.app_env == "staging"
 
     @property
     def r2_endpoint(self) -> str:
@@ -120,42 +131,58 @@ class Settings(BaseSettings):
         if self.payments_provider != "mpesa":
             return self
         problems = daraja_problems(self)
-        if self.is_production and self.daraja_env == "sandbox":
+        if self.app_env == "production" and self.daraja_env == "sandbox":
             problems.append("DARAJA_ENV=sandbox is not allowed when APP_ENV=production")
         if problems:
             raise ValueError("M-Pesa is not set up: " + "; ".join(problems))
         return self
 
     @model_validator(mode="after")
+    def _refuse_real_money_in_staging(self) -> "Settings":
+        """Staging never reaches real money, whichever payments provider is on."""
+        if not self.is_staging:
+            return self
+        if self.daraja_env == "production":
+            raise ValueError("DARAJA_ENV=production is not allowed when APP_ENV=staging")
+        if self.payments_provider == "mpesa" and self.daraja_env != "sandbox":
+            raise ValueError(
+                "APP_ENV=staging with PAYMENTS_PROVIDER=mpesa needs DARAJA_ENV=sandbox"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _refuse_unsafe_production(self) -> "Settings":
+        """Production and staging. Messages name the environment: "production" or "staging"."""
         if not self.is_production:
             return self
-        if self.payments_provider == "mock":
+        env = self.app_env
+        if self.payments_provider == "mock" and env == "production":
             raise ValueError("PAYMENTS_PROVIDER=mock is not allowed when APP_ENV=production")
         if self.storage_provider != "r2":
-            raise ValueError("production must use STORAGE_PROVIDER=r2")
+            raise ValueError(f"{env} must use STORAGE_PROVIDER=r2")
         if not self.r2_bucket or self.r2_bucket == DEV_BUCKET or "dev" in self.r2_bucket:
-            raise ValueError("production cannot use the development bucket; set R2_BUCKET")
+            raise ValueError(f"{env} cannot use the development bucket; set R2_BUCKET")
         if self.payment_callback_secret == "dev-callback-secret":  # noqa: S105
-            raise ValueError("set PAYMENT_CALLBACK_SECRET in production")
+            raise ValueError(f"set PAYMENT_CALLBACK_SECRET in {env}")
         if "unlock_fee_kes" not in self.model_fields_set:
-            raise ValueError("set UNLOCK_FEE_KES explicitly in production (the fee is not decided)")
+            raise ValueError(f"set UNLOCK_FEE_KES explicitly in {env} (the fee is not decided)")
         if self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32:  # noqa: S105
-            raise ValueError("set SECRET_KEY (32+ characters) in production")
+            raise ValueError(f"set SECRET_KEY (32+ characters) in {env}")
         if self.email_provider == "resend":
             if not self.resend_api_key.strip() or "@" not in self.email_from:
                 raise ValueError(
                     "EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM (a sender address)"
                 )
             if "app_base_url" not in self.model_fields_set:
-                raise ValueError("set APP_BASE_URL in production: email links start with it")
-        if self.ai_enabled:
+                raise ValueError(f"set APP_BASE_URL in {env}: email links start with it")
+        # Staging may use the mock AI provider; with the real one it needs the key and prices.
+        if self.ai_enabled and not (env == "staging" and self.ai_provider == "mock"):
             if self.ai_provider != "anthropic":
                 raise ValueError(
-                    "production needs AI_PROVIDER=anthropic (or AI_ENABLED=false to run without AI)"
+                    f"{env} needs AI_PROVIDER=anthropic (or AI_ENABLED=false to run without AI)"
                 )
             if not self.anthropic_api_key:
-                raise ValueError("set ANTHROPIC_API_KEY in production (or AI_ENABLED=false)")
+                raise ValueError(f"set ANTHROPIC_API_KEY in {env} (or AI_ENABLED=false)")
             prices = (
                 "ai_price_small_input_per_mtok",
                 "ai_price_small_output_per_mtok",
@@ -163,7 +190,7 @@ class Settings(BaseSettings):
                 "ai_price_mid_output_per_mtok",
             )
             if any(name not in self.model_fields_set for name in prices):
-                raise ValueError("set the four AI_PRICE_*_PER_MTOK values in production")
+                raise ValueError(f"set the four AI_PRICE_*_PER_MTOK values in {env}")
         return self
 
 

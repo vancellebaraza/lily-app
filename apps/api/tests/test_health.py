@@ -9,13 +9,13 @@ from app.api import health
 async def test_health_reports_database_and_redis(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "database": "ok", "redis": "ok"}
+    assert r.json() == {"status": "ok", "database": "ok", "redis": "ok", "environment": "test"}
 
 
 async def test_healthz_reports_database_and_redis(client: httpx.AsyncClient) -> None:
     r = await client.get("/healthz")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "database": "ok", "redis": "ok"}
+    assert r.json() == {"status": "ok", "database": "ok", "redis": "ok", "environment": "test"}
 
 
 @pytest.mark.parametrize("failure", ["error", "hang"])
@@ -32,7 +32,7 @@ async def test_healthz_is_503_when_redis_fails_or_hangs(
     monkeypatch.setattr(health, "CHECK_TIMEOUT_SECONDS", 0.5)
     r = await client.get("/healthz")
     assert r.status_code == 503
-    assert r.json() == {"status": "degraded", "database": "ok", "redis": "down"}
+    assert r.json() == {"status": "degraded", "database": "ok", "redis": "down", "environment": "test"}
 
 
 async def test_unknown_route_uses_contract_error_shape(client: httpx.AsyncClient) -> None:

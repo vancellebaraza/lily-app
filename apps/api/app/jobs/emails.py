@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from app.celery_app import celery_app
+from app.config import get_settings
 from app.email_templates import render
 from app.integrations.email import get_email
 from app.integrations.email.base import EmailError, EmailMessage, EmailRejected
@@ -19,6 +20,12 @@ log = logging.getLogger(__name__)
 # Seconds before each further attempt: about 40 minutes in all, inside a reset link's hour.
 RETRY_DELAYS = (30, 60, 120, 300, 600, 1200)
 HIDDEN: dict[str, Any] = {"argsrepr": "(hidden)", "kwargsrepr": "{}"}
+STAGING_SUBJECT_PREFIX = "[STAGING] "
+
+
+def outgoing_subject(subject: str) -> str:
+    """Every email from staging says so in its subject, so nobody takes it for a real one."""
+    return STAGING_SUBJECT_PREFIX + subject if get_settings().is_staging else subject
 
 
 async def send_email_job(payload: dict[str, Any]) -> None:
@@ -26,7 +33,7 @@ async def send_email_job(payload: dict[str, Any]) -> None:
     await get_email().send(
         EmailMessage(
             to=payload["to"],
-            subject=rendered.subject,
+            subject=outgoing_subject(rendered.subject),
             text=rendered.text,
             html=rendered.html,
             idempotency_key=payload["key"],

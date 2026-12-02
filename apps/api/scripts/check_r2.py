@@ -15,8 +15,8 @@ from app.integrations.storage.real import R2Storage
 
 def main() -> int:
     s = get_settings()
-    if s.app_env == "production":
-        print("Refusing to run the check against production.")
+    if s.is_production:  # production and staging
+        print(f"Refusing to run the check against {s.app_env}.")
         return 2
     if s.r2_bucket != "lily-dev":
         print(f"R2_BUCKET is '{s.r2_bucket}'. This check only runs against lily-dev.")

@@ -103,7 +103,7 @@ Never run a second `scheduler`.
 
 | Service | Healthy when |
 | --- | --- |
-| `api` | `GET /healthz` is 200: database and Redis both answer within 3 seconds (503 otherwise) |
+| `api` | `GET /healthz` is 200: database and Redis both answer within 3 seconds (503 otherwise). The body also names `APP_ENV` as `environment` |
 | `worker` | it answers `celery inspect ping` through Redis. This does not test the database |
 | `scheduler` | it sent a task to Redis in the last 3 minutes. This does not show the task was run |
 
@@ -139,7 +139,7 @@ value is missing or malformed. The error names the variable, never its value.
 
 | Variable | Value |
 | --- | --- |
-| `APP_ENV` | `production` |
+| `APP_ENV` | `production` (`staging` for the test server: see Staging) |
 | `UNLOCK_FEE_KES` | the real fee, whole shillings (required; the dev value 500 is a placeholder) |
 | `SECRET_KEY` | 32 or more random characters |
 | `DATABASE_URL` | the `lily_app` login |
@@ -149,6 +149,26 @@ value is missing or malformed. The error names the variable, never its value.
 | `APP_BASE_URL` and the email variables | see Email above |
 | `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `r2` and the production bucket (see `R2-SETUP.md`) |
 | `AI_ENABLED` | `false`, or the AI variables listed in `backend.md` |
+
+## Staging
+
+`APP_ENV=staging` is for the public test server. It runs every production check (R2 and no `dev`
+bucket, `SECRET_KEY`, `PAYMENT_CALLBACK_SECRET`, an explicit `UNLOCK_FEE_KES`, `APP_BASE_URL` with
+Resend, the AI key and four prices with `AI_PROVIDER=anthropic`) and every production switch
+(secure cookie, no development outbox, `seed_dev` and `check_r2` refuse to run). Only these differ:
+
+| Variable | Staging allows | Production |
+| --- | --- | --- |
+| `PAYMENTS_PROVIDER` | `mock` or `mpesa` | `mpesa` only |
+| `DARAJA_ENV` | `sandbox` only; `production` is refused even with mock payments | `production` only |
+| `AI_PROVIDER` | `mock`, or `anthropic` with the key and prices | `anthropic` (or `AI_ENABLED=false`) |
+
+Staging never reaches real money: it refuses to start with `DARAJA_ENV=production`, or with
+`PAYMENTS_PROVIDER=mpesa` and any `DARAJA_ENV` but `sandbox`.
+
+It says what it is: `GET /healthz` (and `/api/health`) returns `"environment": "staging"`, and
+every email subject starts with `[STAGING] `. Give staging its own database, Redis, R2 bucket (not
+the production one, and without `dev` in the name), `SECRET_KEY` and callback secret.
 
 ## The callback address
 

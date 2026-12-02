@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.access import public
+from app.config import get_settings
 from app.db import get_engine
 from app.redis_client import get_redis
 from app.route_check import LilyRouter
@@ -23,6 +24,8 @@ class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     database: Literal["ok", "down"]
     redis: Literal["ok", "down"]
+    # APP_ENV, so a tester can see at a glance that a server is staging and not production.
+    environment: str
 
 
 async def _database_ok() -> bool:
@@ -53,5 +56,6 @@ async def health() -> JSONResponse:
         status="ok" if db_ok and redis_ok else "degraded",
         database="ok" if db_ok else "down",
         redis="ok" if redis_ok else "down",
+        environment=get_settings().app_env,
     )
     return JSONResponse(body.model_dump(), 200 if body.status == "ok" else 503)
