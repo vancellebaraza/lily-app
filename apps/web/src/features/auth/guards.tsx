@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { VerifyNotice } from "@/features/account/VerifyNotice";
 import { useAccountPhoto } from "@/features/profile/useProfile";
+import { SeekerAnnouncementsPanel } from "@/features/announcements/SeekerAnnouncements";
+import { useUnreadAnnouncements } from "@/features/announcements/useAnnouncements";
 import { useToast } from "@/components/ui/Toast";
 import type { Role } from "@/lib/api";
 import { employerRedirect, homeFor, LOGIN_PATH } from "./routes";
@@ -70,6 +72,7 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
   const toast = useToast();
   const [loggingOut, setLoggingOut] = useState(false);
   const photoUrl = useAccountPhoto(loading || failed ? null : (user?.role ?? null));
+  const unreadNotices = useUnreadAnnouncements(loading || failed ? null : (user?.role ?? null));
 
   if (loading) return <Waiting />;
   if (failed) return <CannotReach onRetry={retry} />;
@@ -91,6 +94,8 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
       onLogout={handleLogout}
       loggingOut={loggingOut}
       photoUrl={user.role === "seeker" ? photoUrl : null}
+      unreadNotifications={user.role === "seeker" ? unreadNotices : 0}
+      notificationsPanel={user.role === "seeker" ? <SeekerAnnouncementsPanel /> : undefined}
       notice={user.email_verified ? null : <VerifyNotice email={user.email} />}
     >
       {children}

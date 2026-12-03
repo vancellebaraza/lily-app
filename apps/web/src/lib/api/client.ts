@@ -1,5 +1,9 @@
 import type {
   AdminStats,
+  Announcement,
+  AnnouncementInput,
+  AnnouncementPage,
+  SeekerAnnouncementPage,
   AuditPage,
   SignupDay,
   AdminAccount,
@@ -392,6 +396,23 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
       const page = await request<PublicJobPage>("GET", "/jobs?limit=100");
       return { count: page.items.length, capped: page.next_cursor !== null };
     },
+    /** Admin or superadmin: live announcements, newest first, 20 a page. */
+    listAnnouncements: (cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "20" });
+      if (cursor) query.set("cursor", cursor);
+      return request<AnnouncementPage>("GET", `/admin/announcements?${query}`);
+    },
+    /** Admin or superadmin: send one to every job seeker. 429 after 10 in a day (retryAfter is set). */
+    createAnnouncement: (input: AnnouncementInput) => request<Announcement>("POST", "/admin/announcements", input),
+    removeAnnouncement: (id: string) => request<void>("DELETE", `/admin/announcements/${encodeURIComponent(id)}`),
+    /** Job seeker: announcements newest first, each with read true or false, plus the unread total. */
+    listMyAnnouncements: (cursor?: string | null, limit = 20) => {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor) query.set("cursor", cursor);
+      return request<SeekerAnnouncementPage>("GET", `/seekers/me/announcements?${query}`);
+    },
+    readAnnouncement: (id: string) => request<void>("POST", `/seekers/me/announcements/${encodeURIComponent(id)}/read`),
+    readAllAnnouncements: () => request<void>("POST", "/seekers/me/announcements/read-all"),
     getSeekerProfile: () => request<SeekerProfile>("GET", "/seekers/me"),
     saveSeekerProfile: (profile: SeekerProfileInput) =>
       request<SeekerProfile>("PUT", "/seekers/me", profile),

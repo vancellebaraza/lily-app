@@ -1,0 +1,25 @@
+/*
+ * Announcements motion. Short ease-out entrances only: a new row or a result line rises 6px and fades in.
+ * Removing a row has no exit animation on purpose: it leaves at once, as asked.
+ */
+@keyframes ann-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.ann-in,
+.ann-note {
+  animation: ann-rise 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* The body of an opened announcement in the bell panel and the page. */
+.ann-open {
+  animation: ann-rise 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ann-in,
+  .ann-note,
+  .ann-open {
+    animation: none;
+  }
+}

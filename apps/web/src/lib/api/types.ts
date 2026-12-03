@@ -552,3 +552,22 @@ export type EmployerSummary = {
   advisory: true;
   usage: AiUsage;
 };
+
+/** Announcements: admins and superadmins write them, every job seeker reads them. See docs/api-contract.md. */
+export const ANNOUNCEMENT_LIMITS = { title: 120, body: 2000 } as const;
+export type AnnouncementInput = { title: string; body: string };
+/** What staff see. `read_count` is how many job seekers have opened it. */
+export type Announcement = {
+  id: string;
+  title: string;
+  body: string;
+  author_id: string;
+  author_name: string;
+  created_at: string;
+  read_count: number;
+};
+export type AnnouncementPage = { items: Announcement[]; next_cursor: string | null };
+/** What a job seeker sees: no author. */
+export type SeekerAnnouncement = { id: string; title: string; body: string; created_at: string; read: boolean };
+/** `unread_count` covers every announcement, not just this page. */
+export type SeekerAnnouncementPage = { items: SeekerAnnouncement[]; next_cursor: string | null; unread_count: number };

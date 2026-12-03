@@ -39,6 +39,7 @@ export function TopBar({
   loggingOut,
   unread,
   photoUrl,
+  notificationsPanel,
 }: {
   role: Role;
   name: string;
@@ -48,8 +49,10 @@ export function TopBar({
   roleLabel: string;
   onLogout: () => void;
   loggingOut: boolean;
-  /** Unread counts for the two buttons. There is no data yet, so nothing passes this and no badge shows. */
+  /** Unread counts for the two buttons. Job seekers get their unread announcements on the bell. */
   unread?: { messages?: number; notifications?: number };
+  /** What the bell opens. Job seekers get their announcements; everyone else the empty notifications panel. */
+  notificationsPanel?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState<Which | null>(null);
@@ -133,7 +136,7 @@ export function TopBar({
 
         <div className="flex items-center gap-3">
           {role !== "admin" && role !== "superadmin" ? slot("messages", "Messages", <MessagesIcon />, <MessagesPanel role={role} />) : null}
-          {slot("notifications", "Notifications", <NotificationsIcon />, <NotificationsPanel />)}
+          {slot("notifications", "Notifications", <NotificationsIcon />, notificationsPanel ?? <NotificationsPanel />)}
           {slot(
             "account",
             "Account menu",

@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 import {
+  BellIcon,
   BriefcaseIcon,
   BuildingIcon,
   CapIcon,
@@ -44,12 +45,14 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     { id: "home", label: "Home", Icon: HomeIcon, href: "/admin" },
     { id: "approvals", label: "Approvals", Icon: ShieldIcon, href: "/admin/approvals" },
     { id: "payments", label: "Payments", Icon: CardIcon, href: "/admin/payments" },
+    { id: "announcements", label: "Announcements", Icon: BellIcon, href: "/admin/announcements" },
     { id: "content", label: "Content", Icon: LayersIcon },
   ],
   superadmin: [
     { id: "home", label: "Overview", Icon: HomeIcon, href: "/superadmin" },
     { id: "admins", label: "Admins", Icon: ShieldIcon, href: "/superadmin/admins" },
     { id: "employers", label: "Employers", Icon: BuildingIcon, href: "/superadmin/employers" },
+    { id: "announcements", label: "Announcements", Icon: BellIcon, href: "/superadmin/announcements" },
     { id: "payments", label: "Payments", Icon: CardIcon, href: "/superadmin/payments" },
     { id: "audit", label: "Audit log", Icon: ClipboardIcon, href: "/superadmin/audit-log" },
   ],
@@ -68,6 +71,9 @@ export function isActive(item: NavItem, pathname: string): boolean {
 }
 
 /** The title in the top bar: the label of the item the page belongs to. */
+/** Pages that are not in the menu but still need their own title. */
+const OTHER_TITLES: Record<string, string> = { "/seeker/announcements": "Announcements" };
+
 export function titleFor(role: Role, pathname: string): string {
-  return NAV[role].find((item) => isActive(item, pathname))?.label ?? "Home";
+  return NAV[role].find((item) => isActive(item, pathname))?.label ?? OTHER_TITLES[pathname] ?? "Home";
 }

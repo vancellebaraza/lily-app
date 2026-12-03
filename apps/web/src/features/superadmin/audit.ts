@@ -16,6 +16,8 @@ export const AUDIT_ACTIONS: { value: string; label: string; verb: string; tone: 
   { value: "admin.disable", label: "Admin disabled", verb: "disabled the admin", tone: "gold" },
   { value: "admin.enable", label: "Admin enabled", verb: "enabled the admin", tone: "brand" },
   { value: "admin.remove", label: "Admin removed", verb: "removed the admin", tone: "danger" },
+  { value: "announcement.create", label: "Announcement sent", verb: "sent an announcement", tone: "brand" },
+  { value: "announcement.remove", label: "Announcement removed", verb: "removed an announcement", tone: "danger" },
 ];
 const BY_ACTION = new Map(AUDIT_ACTIONS.map((a) => [a.value, a]));
 
@@ -23,7 +25,7 @@ export function actionInfo(action: string): { label: string; verb: string; tone:
   return BY_ACTION.get(action) ?? { label: action, verb: "made a change", tone: "neutral" };
 }
 
-const NOUNS: Record<string, string> = { user: "an account", payment: "a payment", application: "an application" };
+const NOUNS: Record<string, string> = { user: "an account", payment: "a payment", application: "an application", announcement: "an announcement" };
 
 /** Who it was done to, in words: their email when the server gives it, otherwise the kind of thing. */
 export function targetLabel(entry: AuditEntry): string {

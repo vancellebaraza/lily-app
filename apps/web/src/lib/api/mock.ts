@@ -1,4 +1,4 @@
-import { COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PHOTO_MAX_BYTES, PROFILE_LIMITS, REASON_MAX } from "./types";
+import { ANNOUNCEMENT_LIMITS, COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PHOTO_MAX_BYTES, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
   AdminPayment,
   AiJobDraft,
@@ -74,7 +74,14 @@ export type MockStore = {
   /** The fake applications table, oldest first. Seekers and employers read the same one. */
   loadApplications(): MockApplication[];
   saveApplications(applications: MockApplication[]): void;
+  /** The fake announcements table and who has read what (seeker id to announcement ids). */
+  loadAnnouncements(): MockAnnouncements;
+  saveAnnouncements(state: MockAnnouncements): void;
 };
+
+export type MockAnnouncement = { id: string; author_id: string; title: string; body: string; created_at: string; removed_at: string | null };
+export type MockAnnouncements = { items: MockAnnouncement[]; reads: Record<string, string[]>; seeded?: boolean };
+const EMPTY_ANNOUNCEMENTS: MockAnnouncements = { items: [], reads: {} };
 
 export type AiState = {
   consent: Record<string, { version: string; at: string }>;
@@ -1307,6 +1314,128 @@ export function createMockFetch(
     });
   }
 
+  // ----- Announcements: staff write them, job seekers read them (docs/api-contract.md) -----
+
+  const ANNOUNCEMENTS_PER_DAY = 10;
+  const DAY_MS = 24 * HOUR_MS;
+
+  /** The browser demo starts with a few notices, once; tests start empty. */
+  function announcementsState(): MockAnnouncements {
+    const state = store.loadAnnouncements();
+    if (!options.seedHistory || state.seeded) return state;
+    const seeded: MockAnnouncements = {
+      ...state,
+      seeded: true,
+      items: [
+        ...state.items,
+        { id: uid(901), author_id: uid(3), title: "Welcome to Apptitude", body: "Thank you for joining. Finish your profile and upload your CV so employers can find you. A complete profile is shown higher in searches.", created_at: "2026-11-18T07:30:00.000Z", removed_at: null },
+        { id: uid(902), author_id: uid(4), title: "Short courses start in January", body: "Free short courses in customer care, basic computer skills and bookkeeping start on 12 January. Places are limited, so watch this space for how to sign up.", created_at: "2026-11-27T09:00:00.000Z", removed_at: null },
+        { id: uid(903), author_id: uid(3), title: "Site maintenance on Sunday", body: "Apptitude will be offline on Sunday from 2 am to 4 am for maintenance. Your profile and applications are safe.", created_at: "2026-12-02T15:45:00.000Z", removed_at: null },
+      ],
+    };
+    store.saveAnnouncements(seeded);
+    return seeded;
+  }
+
+  const noticeOrder = (a: MockAnnouncement, b: MockAnnouncement) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id);
+
+  /** One page after `cursor` (the id of the last item shown), or a 422 for a cursor we never gave out. */
+  function noticePage<T extends { id: string }>(rows: T[], query: URLSearchParams): { items: T[]; next_cursor: string | null } | Response {
+    const limit = Number(query.get("limit") ?? "20");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, "validation_error", "Some fields are invalid.", { limit: "Use a number from 1 to 100." });
+    const cursor = query.get("cursor");
+    let start = 0;
+    if (cursor) {
+      const at = rows.findIndex((row) => row.id === cursor);
+      if (at < 0) return fail(422, "validation_error", "Some fields are invalid.", { cursor: "Invalid cursor." });
+      start = at + 1;
+    }
+    const items = rows.slice(start, start + limit);
+    return { items, next_cursor: start + limit < rows.length ? items[items.length - 1].id : null };
+  }
+
+  function announcementInput(body: Record<string, unknown>): { title: string; body: string } | Response {
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(body)) if (key !== "title" && key !== "body") fields[key] = "Extra inputs are not permitted";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const text = typeof body.body === "string" ? body.body.trim() : "";
+    if (!title) fields.title = "Write a title.";
+    else if (title.length > ANNOUNCEMENT_LIMITS.title) fields.title = `Keep the title to ${ANNOUNCEMENT_LIMITS.title} characters.`;
+    if (!text) fields.body = "Write a message.";
+    else if (text.length > ANNOUNCEMENT_LIMITS.body) fields.body = `Keep the message to ${ANNOUNCEMENT_LIMITS.body} characters.`;
+    if (Object.keys(fields).length) return fail(422, "validation_error", "Some fields are invalid.", fields);
+    return { title, body: text };
+  }
+
+  function announcementRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    const staffPath = path === "/admin/announcements" || path.startsWith("/admin/announcements/");
+    const seekerPath = path === "/seekers/me/announcements" || path.startsWith("/seekers/me/announcements/");
+    if (!staffPath && !seekerPath) return null;
+
+    if (staffPath) {
+      if (user.role !== "admin" && user.role !== "superadmin") return fail(403, "forbidden", "Only admins can use this.");
+      const state = announcementsState();
+      const readCount = (id: string) => Object.values(state.reads).filter((ids) => ids.includes(id)).length;
+      const names = new Map(users().map((u) => [u.id, u.full_name]));
+      const out = (a: MockAnnouncement) => ({ id: a.id, title: a.title, body: a.body, author_id: a.author_id, author_name: names.get(a.author_id) ?? "Apptitude team", created_at: a.created_at, read_count: readCount(a.id) });
+
+      if (path === "/admin/announcements" && method === "GET") {
+        const page = noticePage(state.items.filter((a) => !a.removed_at).sort(noticeOrder), query);
+        return page instanceof Response ? page : json(200, { items: page.items.map(out), next_cursor: page.next_cursor });
+      }
+      if (path === "/admin/announcements" && method === "POST") {
+        const input = announcementInput(body);
+        if (input instanceof Response) return input;
+        const mine = state.items.filter((a) => a.author_id === user.id && now() - Date.parse(a.created_at) < DAY_MS).sort((a, b) => a.created_at.localeCompare(b.created_at));
+        if (mine.length >= ANNOUNCEMENTS_PER_DAY) {
+          const wait = Math.max(1, Math.ceil((Date.parse(mine[0].created_at) + DAY_MS - now()) / 1000));
+          return tooMany(`You can post ${ANNOUNCEMENTS_PER_DAY} announcements a day. Try again later.`, wait);
+        }
+        const made: MockAnnouncement = { id: crypto.randomUUID(), author_id: user.id, title: input.title, body: input.body, created_at: new Date(now()).toISOString(), removed_at: null };
+        store.saveAnnouncements({ ...state, items: [...state.items, made] });
+        auditRows().push({ action: "announcement.create", actor: user.id, target: made.id, targetType: "announcement", at: made.created_at });
+        return json(201, out(made));
+      }
+      const one = path.match(/^\/admin\/announcements\/([^/]+)$/);
+      if (one && method === "DELETE") {
+        const id = decodeURIComponent(one[1]);
+        const found = state.items.find((a) => a.id === id && !a.removed_at);
+        if (!found) return fail(404, "not_found", "Announcement not found.");
+        const at = new Date(now()).toISOString();
+        store.saveAnnouncements({ ...state, items: state.items.map((a) => (a.id === id ? { ...a, removed_at: at } : a)) });
+        auditRows().push({ action: "announcement.remove", actor: user.id, target: id, targetType: "announcement", at });
+        return new Response(null, { status: 204 });
+      }
+      return fail(404, "not_found", "We couldn't find that.");
+    }
+
+    if (user.role !== "seeker") return fail(403, "forbidden", "Only job seekers can use this.");
+    const state = announcementsState();
+    const live = state.items.filter((a) => !a.removed_at).sort(noticeOrder);
+    const read = new Set(state.reads[user.id] ?? []);
+    if (path === "/seekers/me/announcements" && method === "GET") {
+      const page = noticePage(live, query);
+      if (page instanceof Response) return page;
+      return json(200, {
+        items: page.items.map((a) => ({ id: a.id, title: a.title, body: a.body, created_at: a.created_at, read: read.has(a.id) })),
+        next_cursor: page.next_cursor,
+        unread_count: live.filter((a) => !read.has(a.id)).length,
+      });
+    }
+    if (path === "/seekers/me/announcements/read-all" && method === "POST") {
+      store.saveAnnouncements({ ...state, reads: { ...state.reads, [user.id]: [...new Set([...read, ...live.map((a) => a.id)])] } });
+      return new Response(null, { status: 204 });
+    }
+    const one = path.match(/^\/seekers\/me\/announcements\/([^/]+)\/read$/);
+    if (one && method === "POST") {
+      const id = decodeURIComponent(one[1]);
+      if (!live.some((a) => a.id === id)) return fail(404, "not_found", "Announcement not found.");
+      if (!read.has(id)) store.saveAnnouncements({ ...state, reads: { ...state.reads, [user.id]: [...read, id] } });
+      return new Response(null, { status: 204 });
+    }
+    return fail(404, "not_found", "We couldn't find that.");
+  }
+
 
   /** The provider answers when its time comes, whoever is looking: so a late success still unlocks. */
   function settle(payment: MockPayment): MockPayment {
@@ -2015,6 +2144,9 @@ export function createMockFetch(
       return fail(403, "forbidden", "Your session check failed. Refresh the page and try again.");
     }
 
+    const notices = announcementRoutes(user, method, path, query, body);
+    if (notices) return notices;
+
     if (path.startsWith("/superadmin/")) {
       if (user.role !== "superadmin") return fail(403, "forbidden", "Only superadmins can use this.");
       const answer = superadminRoutes(user.id, method, path, query, body);
@@ -2190,7 +2322,12 @@ export function createMemoryStore(): MockStore {
   let ai: AiState = EMPTY_AI;
   let jobs: Record<string, Job[]> = {};
   let applications: MockApplication[] = [];
+  let announcements: MockAnnouncements = EMPTY_ANNOUNCEMENTS;
   return {
+    loadAnnouncements: () => announcements,
+    saveAnnouncements: (next) => {
+      announcements = next;
+    },
     loadApplications: () => applications,
     saveApplications: (next) => {
       applications = next;
@@ -2239,6 +2376,7 @@ const UNLOCKS_KEY = "lily_mock_unlocks";
 const AI_KEY = "lily_mock_ai";
 const JOBS_KEY = "lily_mock_jobs";
 const APPLICATIONS_KEY = "lily_mock_applications";
+const ANNOUNCEMENTS_KEY = "lily_mock_announcements";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
@@ -2269,6 +2407,8 @@ export function createBrowserStore(): MockStore {
     saveJobs: (next) => write(JOBS_KEY, next),
     loadApplications: () => read<MockApplication[]>(APPLICATIONS_KEY, []),
     saveApplications: (next) => write(APPLICATIONS_KEY, next),
+    loadAnnouncements: () => ({ ...EMPTY_ANNOUNCEMENTS, ...read<Partial<MockAnnouncements>>(ANNOUNCEMENTS_KEY, {}) }),
+    saveAnnouncements: (next) => write(ANNOUNCEMENTS_KEY, next),
     loadAi: () => ({ ...EMPTY_AI, ...read<Partial<AiState>>(AI_KEY, {}) }),
     saveAi: (next) => write(AI_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.

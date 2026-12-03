@@ -18,6 +18,10 @@ type AppLayoutProps = {
   notice?: React.ReactNode;
   /** The person's profile photo for the sidebar and top bar avatars. Null or missing: initials. */
   photoUrl?: string | null;
+  /** The number on the bell (job seekers: unread announcements). */
+  unreadNotifications?: number;
+  /** What the bell opens, when it is more than the empty notifications panel. */
+  notificationsPanel?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -71,7 +75,7 @@ export function AppLayout(props: AppLayoutProps) {
   return <MemberLayout {...props} />;
 }
 
-function MemberLayout({ user, onLogout, loggingOut = false, notice, photoUrl, children }: AppLayoutProps) {
+function MemberLayout({ user, onLogout, loggingOut = false, notice, photoUrl, unreadNotifications, notificationsPanel, children }: AppLayoutProps) {
   const roleLabel = roleLabels[user.role];
   const [collapsed, setCollapsed] = useState(readCollapsed);
   function toggle() {
@@ -93,6 +97,8 @@ function MemberLayout({ user, onLogout, loggingOut = false, notice, photoUrl, ch
           name={user.full_name}
           email={user.email}
           photoUrl={photoUrl}
+          unread={{ notifications: unreadNotifications }}
+          notificationsPanel={notificationsPanel}
           roleLabel={roleLabel}
           onLogout={onLogout}
           loggingOut={loggingOut}
