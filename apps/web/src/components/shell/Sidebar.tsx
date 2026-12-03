@@ -95,10 +95,12 @@ export function Sidebar({
   onToggle,
   onLogout,
   loggingOut,
+  photoUrl,
 }: {
   role: Role;
   roleLabel: string;
   name: string;
+  photoUrl?: string | null;
   collapsed: boolean;
   onToggle: () => void;
   onLogout: () => void;
@@ -173,7 +175,7 @@ export function Sidebar({
 
         {/* The person: avatar, truncated name and role, and an icon-only Log out. In the rail the button drops under the avatar. */}
         <div className="sb-user relative mt-3 shrink-0">
-          <Avatar name={name} className="sb-avatar absolute top-0.5 left-2 size-10 ring-2 ring-on-sidebar/30" />
+          <Avatar name={name} src={photoUrl} className="sb-avatar absolute top-0.5 left-2 size-10 ring-2 ring-on-sidebar/30" />
           <div className="sb-fade absolute top-0 left-[3.75rem] flex h-11 w-[7.75rem] flex-col justify-center">
             <p dir="auto" title={name} className="truncate font-semibold">
               {name}

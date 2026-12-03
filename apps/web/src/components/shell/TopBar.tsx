@@ -38,9 +38,12 @@ export function TopBar({
   onLogout,
   loggingOut,
   unread,
+  photoUrl,
 }: {
   role: Role;
   name: string;
+  /** The person's profile photo, if they have one (job seekers only for now). */
+  photoUrl?: string | null;
   email: string;
   roleLabel: string;
   onLogout: () => void;
@@ -134,10 +137,10 @@ export function TopBar({
           {slot(
             "account",
             "Account menu",
-            <Avatar name={name} className="size-9" />,
+            <Avatar name={name} src={photoUrl} className="size-9" />,
             <div className="flex flex-col gap-4 p-5">
               <div className="flex items-center gap-3">
-                <Avatar name={name} className="size-11" />
+                <Avatar name={name} src={photoUrl} className="size-11" />
                 <div className="min-w-0 flex-1">
                   <p dir="auto" className="truncate font-bold">
                     {name}

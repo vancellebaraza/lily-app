@@ -57,7 +57,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient, router]);
 
   const setUser = useCallback(
-    (user: User) => queryClient.setQueryData(SESSION_KEY, user),
+    (user: User) => {
+      // A different person (for example after a session ran out and someone else signed in on this
+      // tab) must never see the last person's cached data, such as their profile or photo.
+      const previous = queryClient.getQueryData<User | null>(SESSION_KEY);
+      if (previous?.id !== user.id) queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+      queryClient.setQueryData(SESSION_KEY, user);
+    },
     [queryClient],
   );
 

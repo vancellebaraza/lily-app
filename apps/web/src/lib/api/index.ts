@@ -75,6 +75,8 @@ const backends = chooseBackends();
 export const api = createApi(backends.send);
 /** Sends a CV file to storage with progress. Live it is a real PUT to the link from the API. */
 export const uploadCv = backends.upload;
+/** The same direct-to-storage upload, for any file with a ticket (the profile photo too). */
+export const uploadFile = backends.upload;
 
 /** Mock mode only: makes the pretend AI fail on purpose, for demos. Null with a real backend. */
 export const aiDemo = backends.aiDemo;

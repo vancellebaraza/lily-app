@@ -32,6 +32,7 @@ import type {
   Decision,
   CvDownload,
   CvUploadRequest,
+  PhotoUploadRequest,
   CvUploadTicket,
   ErrorBody,
   ErrorCode,
@@ -402,6 +403,15 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
     cvDownloadUrl: () => request<CvDownload>("GET", "/seekers/me/cv/download-url"),
     /** 204 when done, also when there was no CV. */
     deleteCv: () => request<void>("DELETE", "/seekers/me/cv"),
+    /**
+     * Profile photo, same three steps as the CV. The backend does not have these yet: mock mode has
+     * them, and live they answer 404 until they are built (the photo card then says so).
+     */
+    requestPhotoUpload: (input: PhotoUploadRequest) =>
+      request<CvUploadTicket>("POST", "/seekers/me/photo/upload-url", input),
+    confirmPhoto: () => request<SeekerProfile>("POST", "/seekers/me/photo/confirm"),
+    /** 204 when done, also when there was no photo. */
+    deletePhoto: () => request<void>("DELETE", "/seekers/me/photo"),
     /** Forget the CSRF token without calling the server, for when the server ended the session. */
     forgetSession() {
       csrfToken = null;

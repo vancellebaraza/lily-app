@@ -67,3 +67,26 @@ describe("sidebar collapse memory", () => {
     expect(aside).toHaveAttribute("data-collapsed", "true");
   });
 });
+
+describe("profile photo in the shell", () => {
+  it("shows the photo in the sidebar and in the phone top bar's account button", async () => {
+    render(
+      <AppLayout user={user} onLogout={() => {}} photoUrl="data:image/jpeg;base64,DDDD">
+        <p>page</p>
+      </AppLayout>,
+    );
+    const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
+    expect(sidebar.querySelector("[data-testid=avatar-photo]")).toHaveAttribute("src", "data:image/jpeg;base64,DDDD");
+    const account = screen.getByRole("button", { name: "Account menu" });
+    expect(account.querySelector("[data-testid=avatar-photo]")).toHaveAttribute("src", "data:image/jpeg;base64,DDDD");
+    // Opening the menu shows it there too.
+    await userEvent.click(account);
+    expect(document.querySelectorAll("[data-testid=avatar-photo]").length).toBe(3);
+  });
+
+  it("keeps the initials without a photo", () => {
+    show();
+    expect(document.querySelector("[data-testid=avatar-photo]")).toBeNull();
+    expect(screen.getAllByText("WK").length).toBeGreaterThan(0);
+  });
+});

@@ -20,6 +20,9 @@ const skill = z.object({
     .refine((value) => Number(value) <= L.yearsMax, yearsMessage),
 });
 
+/** One skill, as the tag input checks it before adding a chip. */
+export const skillSchema = skill;
+
 const endAfterStart = (row: { start?: string; end?: string }) =>
   !row.start || !row.end || row.end >= row.start;
 const endMessage = { path: ["end"], message: "The end date must be after the start." };

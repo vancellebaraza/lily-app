@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { GlossTile } from "@/components/ui/GlossTile";
+import { FileIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiError, uploadCv } from "@/lib/api";
 import { UploadAborted, UploadFailed } from "@/lib/api/upload";
@@ -164,7 +165,7 @@ export function CvCard({
   const percent = upload ? Math.round(upload.progress * 100) : 0;
 
   return (
-    <Card
+    <section
       id="cv"
       role="group"
       aria-labelledby="cv-title"
@@ -174,22 +175,27 @@ export function CvCard({
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className={`flex flex-col gap-4 border-2 border-dashed transition-colors duration-(--motion-duration) ease-calm ${
-        dragging ? "border-accent" : "border-transparent"
+      className={`flex scroll-mt-6 flex-col gap-4 rounded-card-lg border bg-card-warm p-5 shadow-card-soft outline-2 outline-offset-[-6px] transition-[outline-color] duration-(--motion-duration) ease-calm sm:p-6 ${
+        dragging ? "border-accent outline-accent outline-dashed" : "border-card-edge outline-transparent"
       }`}
     >
-      <div className="flex flex-col gap-1">
-        <h2 id="cv-title" className="text-headline font-semibold">
-          Your CV
-        </h2>
-        <p className="text-small text-ink-soft">
-          PDF or Word (.docx), up to 5 MB.
-          <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"> You can also drop a file here.</span>
-        </p>
+      <div className="flex items-center gap-3">
+        <GlossTile tone="teal" className="size-10 rounded-[0.875rem]">
+          <FileIcon width={20} height={20} strokeWidth={2} />
+        </GlossTile>
+        <div className="min-w-0">
+          <h2 id="cv-title" className="font-editorial text-[1.5rem] leading-tight">
+            Your CV
+          </h2>
+          <p className="text-small text-ink-soft">
+            PDF or Word (.docx), up to 5 MB.
+            <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"> Or drop it here.</span>
+          </p>
+        </div>
       </div>
 
       {cv ? (
-        <div className="rise-in flex items-center gap-3 rounded-control bg-canvas p-4">
+        <div className="rise-in flex items-center gap-3 rounded-[1.25rem] border border-card-edge bg-surface p-4">
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium" title={cv.filename}>
               {cv.filename}
@@ -298,6 +304,6 @@ export function CvCard({
         tabIndex={-1}
         aria-label="Choose a CV file"
       />
-    </Card>
+    </section>
   );
 }

@@ -42,6 +42,8 @@
 }
 
 .sb-toggle {
+  /* Above the nav, so the tooltip under the button is never painted over by the first item. */
+  z-index: 20;
   transform: translateX(180px);
   transition: transform var(--motion-collapse) var(--ease-press);
 }
@@ -140,6 +142,51 @@
   .sb-tip-host:hover > .sb-tip {
     opacity: 1;
     transform: translate(0, -50%);
+  }
+}
+
+/* The collapse button's tooltip opens under the button, never beside it: beside it, it lay over the
+   page title. Open, it lines up with the button's right edge and stays inside the sidebar; in the
+   84px rail it is centred under the button and wraps to two short lines so it fits the rail. */
+.sb-toggle > .sb-tip {
+  /* Inside the dark sidebar the usual dark tooltip would vanish, so this one is light. */
+  background: var(--color-on-sidebar);
+  color: var(--color-sidebar);
+  top: 100%;
+  right: 0;
+  left: auto;
+  margin: 0.5rem 0 0;
+  transform: translateY(-4px);
+  transform-origin: top right;
+}
+
+.sb[data-collapsed="true"] .sb-toggle > .sb-tip {
+  right: auto;
+  left: 50%;
+  width: max-content;
+  max-width: 4.75rem;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  transform: translate(-50%, -4px);
+  transform-origin: top center;
+}
+
+.sb-toggle.sb-tip-host:has(:focus-visible) > .sb-tip {
+  transform: translateY(0);
+}
+
+.sb[data-collapsed="true"] .sb-toggle.sb-tip-host:has(:focus-visible) > .sb-tip {
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-toggle.sb-tip-host:hover > .sb-tip {
+    transform: translateY(0);
+  }
+
+  .sb[data-collapsed="true"] .sb-toggle.sb-tip-host:hover > .sb-tip {
+    transform: translate(-50%, 0);
   }
 }
 
@@ -458,5 +505,52 @@
 
   .shell-lift:hover {
     transform: none;
+  }
+}
+
+/* ---- My profile ---------------------------------------------------------------------------- */
+
+/* The save bar floats at the bottom of the form column. Scroll padding keeps a focused field (and
+   anything scrolled to) clear of it, and of the phone's sticky top bar and tab bar. */
+html:has([data-savebar]) {
+  scroll-padding-top: 5.5rem;
+  scroll-padding-bottom: calc(var(--shell-tabbar) + 6.5rem);
+}
+
+@media (min-width: 1024px) {
+  html:has([data-savebar]) {
+    scroll-padding-top: 1.5rem;
+    scroll-padding-bottom: 7rem;
+  }
+}
+
+/* The left column stays in view while the long form scrolls. --aside-h is its measured height: when it
+   is taller than the window, `top` goes negative, so it scrolls until its bottom shows, then sticks. */
+@container (min-width: 56rem) {
+  .profile-aside {
+    position: sticky;
+    top: min(1.5rem, calc(100dvh - var(--aside-h, 0px) - 1.5rem));
+  }
+}
+
+/* A skill chip that was just added grows in; chips already there, and removals, do not animate. */
+.chip-in {
+  transition:
+    opacity 160ms var(--ease-press),
+    transform 160ms var(--ease-press);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-in {
+    transition: opacity 160ms linear;
+
+    @starting-style {
+      transform: none;
+    }
   }
 }

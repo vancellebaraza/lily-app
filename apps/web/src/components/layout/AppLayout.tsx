@@ -16,6 +16,8 @@ type AppLayoutProps = {
   loggingOut?: boolean;
   /** Optional strip shown at the top of the page area, such as a reminder. */
   notice?: React.ReactNode;
+  /** The person's profile photo for the sidebar and top bar avatars. Null or missing: initials. */
+  photoUrl?: string | null;
   children: React.ReactNode;
 };
 
@@ -69,7 +71,7 @@ export function AppLayout(props: AppLayoutProps) {
   return <MemberLayout {...props} />;
 }
 
-function MemberLayout({ user, onLogout, loggingOut = false, notice, children }: AppLayoutProps) {
+function MemberLayout({ user, onLogout, loggingOut = false, notice, photoUrl, children }: AppLayoutProps) {
   const roleLabel = roleLabels[user.role];
   const [collapsed, setCollapsed] = useState(readCollapsed);
   function toggle() {
@@ -79,6 +81,7 @@ function MemberLayout({ user, onLogout, loggingOut = false, notice, children }: 
   return (
     <div className="min-h-dvh bg-cream lg:flex">
       <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name}
+        photoUrl={photoUrl}
         collapsed={collapsed}
         onToggle={toggle}
         onLogout={onLogout}
@@ -89,6 +92,7 @@ function MemberLayout({ user, onLogout, loggingOut = false, notice, children }: 
           role={user.role}
           name={user.full_name}
           email={user.email}
+          photoUrl={photoUrl}
           roleLabel={roleLabel}
           onLogout={onLogout}
           loggingOut={loggingOut}

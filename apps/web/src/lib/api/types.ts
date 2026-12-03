@@ -89,7 +89,22 @@ export type Cv = { filename: string; size: number; uploaded_at: string };
  * What the server sends back. `completeness` and `cv` are read only: saving the profile never
  * sends them, and the CV is changed only through the CV calls.
  */
-export type SeekerProfile = SeekerProfileInput & { completeness: number; cv: Cv | null };
+/**
+ * The profile photo. `url` is a short-lived signed link to the stored image (live: an R2 GET link),
+ * so it may stop working while the page is open; the avatar then falls back to initials.
+ */
+export type ProfilePhoto = { url: string; uploaded_at: string };
+
+/**
+ * `photo` is optional because the backend does not send it yet (see the photo calls in client.ts).
+ * Missing and null both mean "no photo".
+ */
+export type SeekerProfile = SeekerProfileInput & { completeness: number; cv: Cv | null; photo?: ProfilePhoto | null };
+
+export const PHOTO_TYPES = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
+/** The chosen file may be up to 5 MB. What is uploaded is the cropped 512 x 512 JPEG, far smaller. */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export type PhotoUploadRequest = { content_type: string; size: number };
 
 export const CV_TYPES = {
   pdf: "application/pdf",

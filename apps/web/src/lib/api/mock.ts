@@ -1,4 +1,4 @@
-import { COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PROFILE_LIMITS, REASON_MAX } from "./types";
+import { COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PHOTO_MAX_BYTES, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
   AdminPayment,
   AiJobDraft,
@@ -545,6 +545,18 @@ const MOCK_UPLOAD_PREFIX = "mock-upload://cv/";
 export const MOCK_DOWNLOAD_URL = "/mock/sample-cv.pdf";
 const CV_UPLOADS_PER_HOUR = 10;
 const CV_TYPE_VALUES: string[] = Object.values(CV_TYPES);
+const MOCK_PHOTO_PREFIX = "mock-upload://photo/";
+/** The browser crops and re-encodes before sending, so the stored photo is always one of these. */
+const PHOTO_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/** What the mock keeps for a photo: the image itself, so it shows after a reload. Live it is an R2 object. */
+type PendingPhoto = { userId: string; contentType: string; size: number; dataUrl: string | null };
+
+async function toDataUrl(blob: Blob, contentType: string): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${contentType};base64,${btoa(text)}`;
+}
 
 type PendingUpload = {
   userId: string;
@@ -605,6 +617,9 @@ export function createMockFetch(
   const cvAsks = new Map<string, number[]>();
   // The fake storage: only what the contract needs to check. File bytes are never kept.
   const pendingUploads = new Map<string, PendingUpload>();
+  const pendingPhotos = new Map<string, PendingPhoto>();
+  const photoAsks = new Map<string, number[]>();
+
   /** A disabled or removed account has no working session, like the real server. */
   const canSignIn = (user: StoredUser) => user.is_active !== false && !user.removed_at;
 
@@ -726,6 +741,63 @@ export function createMockFetch(
     }
     pending.received = { size, contentType: pending.contentType };
     return new Response(null, { status: 200 });
+  }
+
+  /** The photo PUT: same rules as R2 (type and exact size must match the ticket). */
+  async function photoPut(url: string, headers: Headers, payload: BodyInit | null | undefined): Promise<Response> {
+    const pending = pendingPhotos.get(url.slice(MOCK_PHOTO_PREFIX.length));
+    if (!pending || !(payload instanceof Blob) || headers.get("Content-Type") !== pending.contentType || payload.size !== pending.size) {
+      return new Response(null, { status: 403 });
+    }
+    pending.dataUrl = await toDataUrl(payload, pending.contentType);
+    return new Response(null, { status: 200 });
+  }
+
+  function photoUploadUrl(user: StoredUser, body: Record<string, unknown>): Response {
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(body)) {
+      if (!["content_type", "size"].includes(key)) fields[key] = "This field is not allowed.";
+    }
+    if (typeof body.content_type !== "string" || !PHOTO_UPLOAD_TYPES.includes(body.content_type)) {
+      fields.content_type = "Use a JPG, PNG or WebP image.";
+    }
+    const size = body.size;
+    if (typeof size !== "number" || !Number.isInteger(size)) fields.size = "Enter the size in bytes.";
+    else if (size < 1) fields.size = "The image is empty.";
+    else if (size > PHOTO_MAX_BYTES) fields.size = "The image must be 5 MB or smaller.";
+    if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+
+    const recent = (photoAsks.get(user.id) ?? []).filter((time) => now() - time < HOUR_MS);
+    if (recent.length >= CV_UPLOADS_PER_HOUR) return fail(429, "rate_limited", "Too many attempts. Try again later.");
+    photoAsks.set(user.id, [...recent, now()]);
+
+    for (const [id, item] of pendingPhotos) if (item.userId === user.id) pendingPhotos.delete(id);
+    const id = crypto.randomUUID();
+    pendingPhotos.set(id, { userId: user.id, contentType: body.content_type as string, size: size as number, dataUrl: null });
+    return json(200, { upload_url: `${MOCK_PHOTO_PREFIX}${id}`, method: "PUT", headers: { "Content-Type": body.content_type }, expires_in: 600 });
+  }
+
+  function photoConfirm(user: StoredUser): Response {
+    const entry = [...pendingPhotos].find(([, item]) => item.userId === user.id);
+    if (!entry || !entry[1].dataUrl) {
+      return fail(422, "validation_error", "Please fix the highlighted fields.", {
+        file: entry ? "We could not find your photo yet. Upload it and try again." : "There is no upload waiting. Choose your photo again.",
+      });
+    }
+    pendingPhotos.delete(entry[0]);
+    const profiles = store.loadProfiles();
+    const current = profiles[user.id] ?? { ...EMPTY_PROFILE, completeness: 0, cv: null };
+    // The photo does not count towards completeness (the eight scored items stay the same).
+    const next: SeekerProfile = { ...current, cv: current.cv ?? null, photo: { url: entry[1].dataUrl, uploaded_at: new Date(now()).toISOString() } };
+    store.saveProfiles({ ...profiles, [user.id]: next });
+    return json(200, next);
+  }
+
+  function photoDelete(user: StoredUser): Response {
+    for (const [id, item] of pendingPhotos) if (item.userId === user.id) pendingPhotos.delete(id);
+    const profiles = store.loadProfiles();
+    if (profiles[user.id]?.photo) store.saveProfiles({ ...profiles, [user.id]: { ...profiles[user.id], photo: null } });
+    return new Response(null, { status: 204 });
   }
 
   function cvUploadUrl(user: StoredUser, body: Record<string, unknown>): Response {
@@ -1920,6 +1992,9 @@ export function createMockFetch(
     if (method === "PUT" && input.startsWith(MOCK_UPLOAD_PREFIX)) {
       return storePut(input, headers, init.body);
     }
+    if (method === "PUT" && input.startsWith(MOCK_PHOTO_PREFIX)) {
+      return photoPut(input, headers, init.body);
+    }
 
     if (method === "POST" && path === "/auth/signup") return signup(body);
     if (method === "POST" && path === "/auth/login") return login(body);
@@ -2002,6 +2077,13 @@ export function createMockFetch(
       if (method === "DELETE" && path === "/seekers/me/cv") return cvDelete(user);
     }
 
+    if (path.startsWith("/seekers/me/photo")) {
+      if (user.role !== "seeker") return fail(403, "forbidden", "Only job seekers can use this.");
+      if (method === "POST" && path === "/seekers/me/photo/upload-url") return photoUploadUrl(user, body);
+      if (method === "POST" && path === "/seekers/me/photo/confirm") return photoConfirm(user);
+      if (method === "DELETE" && path === "/seekers/me/photo") return photoDelete(user);
+    }
+
     if (path === "/employers/me") {
       // Any approval status: a pending employer can fill the profile in while waiting.
       if (user.role !== "employer") return fail(403, "forbidden", "Only employers can use this.");
@@ -2035,8 +2117,8 @@ export function createMockFetch(
       if (method === "GET") {
         const saved = profiles[user.id];
         // Profiles saved before the CV existed have no `cv` key.
-        if (saved) return json(200, { ...saved, cv: saved.cv ?? null });
-        return json(200, { ...EMPTY_PROFILE, completeness: 0, cv: null });
+        if (saved) return json(200, { ...saved, cv: saved.cv ?? null, photo: saved.photo ?? null });
+        return json(200, { ...EMPTY_PROFILE, completeness: 0, cv: null, photo: null });
       }
       if (method === "PUT") {
         const fields = checkProfile(body);
@@ -2076,6 +2158,8 @@ export function createMockFetch(
           completeness: 0,
           // Neither completeness nor cv can be set here: the CV only changes through the CV calls.
           cv: profiles[user.id]?.cv ?? null,
+          // Nor the photo: it only changes through the photo calls.
+          photo: profiles[user.id]?.photo ?? null,
         };
         built.completeness = mockCompleteness(built, built.cv !== null);
         const saved = sortProfile(built);
