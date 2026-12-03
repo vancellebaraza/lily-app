@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { ADMIN_NAV, isActiveAdmin, type AdminNavItem, type AdminRole } from "./adminNav";
+import { ChatButton } from "@/features/staffchat/ChatButton";
 import { AccountMenu, RoundBell } from "./HeaderTools";
 import { BrandTile } from "@/components/brand/Brand";
 import { Icon3D } from "./Icon3D";
@@ -87,8 +88,8 @@ export function AdminShell({ role, name, roleLabel, onLogout, loggingOut, notice
   const all = groups.flatMap((g) => g.items);
   const current = all.find((item) => isActiveAdmin(item, pathname, home));
   const title = current?.label ?? "";
-  // The dashboard draws its own bell in its header row on wide screens.
-  const onDashboard = pathname === home;
+  // The superadmin dashboard draws its own chat icon and bell in its header row on wide screens.
+  const onDashboard = role === "superadmin" && pathname === home;
 
   const [choice, setChoice] = useState<boolean | null>(readChoice);
   const wide = useWide();
@@ -150,12 +151,18 @@ export function AdminShell({ role, name, roleLabel, onLogout, loggingOut, notice
             <BrandTile size={36} />
           </Link>
           <p className="min-w-0 flex-1 truncate pl-1 text-ac-lead font-semibold">{title}</p>
+          <ChatButton role={role} />
           <RoundBell />
           <AccountMenu name={name} roleLabel={roleLabel} onLogout={onLogout} loggingOut={loggingOut} placement="down" />
         </div>
         <div className="mx-auto hidden h-ac-topbar max-w-[1680px] items-center gap-6 px-10 lg:flex xl:px-14">
           <p className="min-w-0 flex-1 truncate text-ac-heading font-semibold">{title}</p>
-          {onDashboard ? null : <RoundBell />}
+          {onDashboard ? null : (
+            <div className="flex items-center gap-1">
+              <ChatButton role={role} />
+              <RoundBell />
+            </div>
+          )}
         </div>
       </header>
 

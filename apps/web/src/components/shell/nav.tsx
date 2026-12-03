@@ -5,6 +5,7 @@ import {
   BuildingIcon,
   CapIcon,
   CardIcon,
+  ChatIcon,
   ClipboardIcon,
   FileIcon,
   HomeIcon,
@@ -46,6 +47,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     { id: "approvals", label: "Approvals", Icon: ShieldIcon, href: "/admin/approvals" },
     { id: "payments", label: "Payments", Icon: CardIcon, href: "/admin/payments" },
     { id: "announcements", label: "Announcements", Icon: BellIcon, href: "/admin/announcements" },
+    { id: "messages", label: "Messages", Icon: ChatIcon, href: "/admin/messages" },
     { id: "content", label: "Content", Icon: LayersIcon },
   ],
   superadmin: [
@@ -53,6 +55,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     { id: "admins", label: "Admins", Icon: ShieldIcon, href: "/superadmin/admins" },
     { id: "employers", label: "Employers", Icon: BuildingIcon, href: "/superadmin/employers" },
     { id: "announcements", label: "Announcements", Icon: BellIcon, href: "/superadmin/announcements" },
+    { id: "messages", label: "Messages", Icon: ChatIcon, href: "/superadmin/messages" },
     { id: "payments", label: "Payments", Icon: CardIcon, href: "/superadmin/payments" },
     { id: "audit", label: "Audit log", Icon: ClipboardIcon, href: "/superadmin/audit-log" },
   ],

@@ -1,4 +1,4 @@
-import { Building2, CreditCard, House, Layers, LayoutGrid, Megaphone, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Building2, CreditCard, House, Layers, LayoutGrid, Megaphone, MessagesSquare, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export type AdminRole = "admin" | "superadmin";
 export type AdminNavItem = { id: string; label: string; icon: LucideIcon; href?: string };
@@ -15,6 +15,7 @@ export const ADMIN_NAV: Record<AdminRole, AdminNavGroup[]> = {
         { id: "admins", label: "Admins", icon: UserCog, href: "/superadmin/admins" },
         { id: "employers", label: "Employers", icon: Building2, href: "/superadmin/employers" },
         { id: "announcements", label: "Announcements", icon: Megaphone, href: "/superadmin/announcements" },
+        { id: "messages", label: "Messages", icon: MessagesSquare, href: "/superadmin/messages" },
       ],
     },
     {
@@ -35,6 +36,7 @@ export const ADMIN_NAV: Record<AdminRole, AdminNavGroup[]> = {
         { id: "approvals", label: "Approvals", icon: ShieldCheck, href: "/admin/approvals" },
         { id: "payments", label: "Payments", icon: CreditCard, href: "/admin/payments" },
         { id: "announcements", label: "Announcements", icon: Megaphone, href: "/admin/announcements" },
+        { id: "messages", label: "Messages", icon: MessagesSquare, href: "/admin/messages" },
       ],
     },
     { key: "soon", title: "Coming soon", items: [{ id: "content", label: "Content", icon: Layers }] },

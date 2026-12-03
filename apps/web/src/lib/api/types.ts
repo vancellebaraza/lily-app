@@ -571,3 +571,21 @@ export type AnnouncementPage = { items: Announcement[]; next_cursor: string | nu
 export type SeekerAnnouncement = { id: string; title: string; body: string; created_at: string; read: boolean };
 /** `unread_count` covers every announcement, not just this page. */
 export type SeekerAnnouncementPage = { items: SeekerAnnouncement[]; next_cursor: string | null; unread_count: number };
+
+/** Staff chat: the superadmin writes to one admin (direct) or to every admin (all_admins). See docs/api-contract.md. */
+export const CHAT_MESSAGE_MAX = 2000;
+export type ChatThreadKind = "direct" | "all_admins";
+/** `id` is null for an admin the superadmin has not written to yet: send through the direct route to start it. */
+export type ChatThread = {
+  id: string | null;
+  kind: ChatThreadKind;
+  admin_id: string | null;
+  admin_name: string | null;
+  last_message_preview: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+};
+export type ChatThreadList = { items: ChatThread[] };
+export type ChatMessage = { id: string; thread_id: string; sender_id: string; sender_name: string; body: string; created_at: string };
+/** Newest first. */
+export type ChatMessagePage = { items: ChatMessage[]; next_cursor: string | null };

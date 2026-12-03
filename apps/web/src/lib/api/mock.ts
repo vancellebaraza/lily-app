@@ -1,4 +1,4 @@
-import { ANNOUNCEMENT_LIMITS, COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PHOTO_MAX_BYTES, PROFILE_LIMITS, REASON_MAX } from "./types";
+import { ANNOUNCEMENT_LIMITS, CHAT_MESSAGE_MAX, COMPANY_LIMITS, CV_MAX_BYTES, JOB_BROWSE_LIMITS, CV_TYPES, FIELD_LIMITS, PHOTO_MAX_BYTES, PROFILE_LIMITS, REASON_MAX } from "./types";
 import type {
   AdminPayment,
   AiJobDraft,
@@ -77,7 +77,15 @@ export type MockStore = {
   /** The fake announcements table and who has read what (seeker id to announcement ids). */
   loadAnnouncements(): MockAnnouncements;
   saveAnnouncements(state: MockAnnouncements): void;
+  /** The fake staff chat: threads, messages (oldest first) and when each person last read each thread. */
+  loadChat(): MockChat;
+  saveChat(state: MockChat): void;
 };
+
+export type MockChatThread = { id: string; kind: "direct" | "all_admins"; admin_id: string | null };
+export type MockChatMessage = { id: string; thread_id: string; sender_id: string; body: string; created_at: string };
+export type MockChat = { threads: MockChatThread[]; messages: MockChatMessage[]; reads: Record<string, Record<string, string>>; seeded?: boolean };
+const EMPTY_CHAT: MockChat = { threads: [], messages: [], reads: {} };
 
 export type MockAnnouncement = { id: string; author_id: string; title: string; body: string; created_at: string; removed_at: string | null };
 export type MockAnnouncements = { items: MockAnnouncement[]; reads: Record<string, string[]>; seeded?: boolean };
@@ -1314,6 +1322,151 @@ export function createMockFetch(
     });
   }
 
+
+  // ----- Staff chat: the superadmin and the admins (docs/api-contract.md, "Staff chat") -----
+
+  const CHAT_LIMIT = 30;
+  const CHAT_WINDOW_MS = 10 * 60 * 1000;
+  const CHAT_PREVIEW = 120;
+
+  /** The all_admins thread always exists; the browser demo also starts with a short conversation, once. */
+  function chatState(): MockChat {
+    let state = store.loadChat();
+    if (!state.threads.some((t) => t.kind === "all_admins")) {
+      state = { ...state, threads: [{ id: uid(950), kind: "all_admins", admin_id: null }, ...state.threads] };
+      store.saveChat(state);
+    }
+    if (options.seedHistory && !state.seeded) {
+      const direct = { id: uid(951), kind: "direct" as const, admin_id: uid(3) };
+      const at = (iso: string) => iso;
+      state = {
+        ...state,
+        seeded: true,
+        threads: [...state.threads, direct],
+        messages: [
+          ...state.messages,
+          { id: uid(960), thread_id: uid(950), sender_id: uid(4), body: "Hello everyone. From today, please clear the approvals queue before noon.", created_at: at("2026-12-01T06:30:00.000Z") },
+          { id: uid(961), thread_id: uid(951), sender_id: uid(4), body: "Could you look at the held payments from last week?", created_at: at("2026-12-02T07:10:00.000Z") },
+          { id: uid(962), thread_id: uid(951), sender_id: uid(3), body: "Yes, I will go through them this morning.", created_at: at("2026-12-02T07:25:00.000Z") },
+          { id: uid(963), thread_id: uid(951), sender_id: uid(4), body: "Thank you.", created_at: at("2026-12-02T07:26:00.000Z") },
+        ],
+      };
+      store.saveChat(state);
+    }
+    return state;
+  }
+
+  const activeAdmin = (id: string | null) => users().find((u) => u.id === id && u.role === "admin" && (u.is_active ?? true) && !u.removed_at);
+
+  /** The thread if this person may read it, else null (the caller answers 404). */
+  function visibleThread(user: StoredUser, state: MockChat, id: string): MockChatThread | null {
+    const thread = state.threads.find((t) => t.id === id);
+    if (!thread) return null;
+    if (thread.kind === "all_admins") return thread;
+    if (user.role === "admin" && thread.admin_id !== user.id) return null;
+    return activeAdmin(thread.admin_id) ? thread : null;
+  }
+
+  function chatUnread(user: StoredUser, state: MockChat, threadId: string): number {
+    const since = state.reads[threadId]?.[user.id];
+    return state.messages.filter((m) => m.thread_id === threadId && m.sender_id !== user.id && (!since || m.created_at > since)).length;
+  }
+
+  function chatMessageOut(m: MockChatMessage) {
+    const sender = users().find((u) => u.id === m.sender_id);
+    return { id: m.id, thread_id: m.thread_id, sender_id: m.sender_id, sender_name: sender?.full_name ?? "Former admin", body: m.body, created_at: m.created_at };
+  }
+
+  /** Every thread this person sees, newest activity first; quiet ones last (all_admins first, then by name). */
+  function chatThreads(user: StoredUser, state: MockChat) {
+    const out: { id: string | null; kind: "direct" | "all_admins"; admin_id: string | null; admin_name: string | null; last_message_preview: string | null; last_message_at: string | null; unread_count: number }[] = [];
+    const everyone = state.threads.find((t) => t.kind === "all_admins")!;
+    out.push({ id: everyone.id, kind: "all_admins", admin_id: null, admin_name: null, last_message_preview: null, last_message_at: null, unread_count: 0 });
+    const admins = users().filter((u) => u.role === "admin" && (u.is_active ?? true) && !u.removed_at && (user.role === "superadmin" || u.id === user.id));
+    for (const admin of admins) {
+      const thread = state.threads.find((t) => t.kind === "direct" && t.admin_id === admin.id);
+      if (!thread && user.role === "admin") continue;
+      out.push({ id: thread?.id ?? null, kind: "direct", admin_id: admin.id, admin_name: admin.full_name, last_message_preview: null, last_message_at: null, unread_count: 0 });
+    }
+    for (const t of out) {
+      if (!t.id) continue;
+      const mine = state.messages.filter((m) => m.thread_id === t.id);
+      const last = mine[mine.length - 1];
+      if (last) {
+        t.last_message_preview = last.body.length <= CHAT_PREVIEW ? last.body : `${last.body.slice(0, CHAT_PREVIEW - 1).trimEnd()}…`;
+        t.last_message_at = last.created_at;
+      }
+      t.unread_count = chatUnread(user, state, t.id);
+    }
+    const started = out.filter((t) => t.last_message_at).sort((a, b) => b.last_message_at!.localeCompare(a.last_message_at!));
+    const quiet = out
+      .filter((t) => !t.last_message_at)
+      .sort((a, b) => Number(a.kind !== "all_admins") - Number(b.kind !== "all_admins") || (a.admin_name ?? "").toLowerCase().localeCompare((b.admin_name ?? "").toLowerCase()));
+    return [...started, ...quiet];
+  }
+
+  function chatPost(user: StoredUser, state: MockChat, thread: MockChatThread, body: Record<string, unknown>): Response {
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(body)) if (key !== "body") fields[key] = "Extra inputs are not permitted";
+    const text = typeof body.body === "string" ? body.body.trim() : "";
+    if (!text) fields.body = "Write a message.";
+    else if (text.length > CHAT_MESSAGE_MAX) fields.body = `Keep the message to ${CHAT_MESSAGE_MAX} characters.`;
+    if (Object.keys(fields).length) return fail(422, "validation_error", "Some fields are invalid.", fields);
+    const recent = state.messages.filter((m) => m.sender_id === user.id && now() - Date.parse(m.created_at) < CHAT_WINDOW_MS);
+    if (recent.length >= CHAT_LIMIT) {
+      const wait = Math.max(1, Math.ceil((Date.parse(recent[0].created_at) + CHAT_WINDOW_MS - now()) / 1000));
+      return tooMany("You are sending messages too quickly. Try again in a few minutes.", wait);
+    }
+    const message: MockChatMessage = { id: crypto.randomUUID(), thread_id: thread.id, sender_id: user.id, body: text, created_at: new Date(now()).toISOString() };
+    const threads = state.threads.some((t) => t.id === thread.id) ? state.threads : [...state.threads, thread];
+    store.saveChat({ ...state, threads, messages: [...state.messages, message] });
+    auditRows().push({ action: "chat.send", actor: user.id, target: thread.id, targetType: "chat_thread", at: message.created_at });
+    return json(201, chatMessageOut(message));
+  }
+
+  function staffChatRoutes(user: StoredUser, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    if (path !== "/staff-chat" && !path.startsWith("/staff-chat/")) return null;
+    if (user.role !== "admin" && user.role !== "superadmin") return fail(403, "forbidden", "Only admins can use this.");
+    const state = chatState();
+    const missing = () => fail(404, "not_found", "Conversation not found.");
+
+    if (path === "/staff-chat/threads" && method === "GET") return json(200, { items: chatThreads(user, state) });
+    if (path === "/staff-chat/unread-count" && method === "GET") {
+      return json(200, { unread_count: chatThreads(user, state).reduce((sum, t) => sum + t.unread_count, 0) });
+    }
+
+    const direct = path.match(/^\/staff-chat\/direct\/([^/]+)\/messages$/);
+    if (direct && method === "POST") {
+      if (user.role !== "superadmin") return fail(403, "forbidden", "Only the superadmin can start a conversation.");
+      const adminId = decodeURIComponent(direct[1]);
+      if (!activeAdmin(adminId)) return fail(404, "not_found", "Admin not found.");
+      const thread = state.threads.find((t) => t.kind === "direct" && t.admin_id === adminId) ?? { id: crypto.randomUUID(), kind: "direct" as const, admin_id: adminId };
+      return chatPost(user, state, thread, body);
+    }
+
+    const one = path.match(/^\/staff-chat\/threads\/([^/]+)\/(messages|read)$/);
+    if (!one) return fail(404, "not_found", "We couldn't find that.");
+    const thread = visibleThread(user, state, decodeURIComponent(one[1]));
+    if (!thread) return missing();
+
+    if (one[2] === "read" && method === "POST") {
+      const at = new Date(now()).toISOString();
+      const before = state.reads[thread.id]?.[user.id];
+      store.saveChat({ ...state, reads: { ...state.reads, [thread.id]: { ...state.reads[thread.id], [user.id]: before && before > at ? before : at } } });
+      return new Response(null, { status: 204 });
+    }
+    if (one[2] === "messages" && method === "POST") {
+      if (thread.kind === "all_admins" && user.role !== "superadmin") return fail(403, "forbidden", "Only the superadmin writes to all admins.");
+      return chatPost(user, state, thread, body);
+    }
+    if (one[2] === "messages" && method === "GET") {
+      const newest = state.messages.filter((m) => m.thread_id === thread.id).reverse();
+      const page = noticePage(newest, query);
+      return page instanceof Response ? page : json(200, { items: page.items.map(chatMessageOut), next_cursor: page.next_cursor });
+    }
+    return fail(404, "not_found", "We couldn't find that.");
+  }
+
   // ----- Announcements: staff write them, job seekers read them (docs/api-contract.md) -----
 
   const ANNOUNCEMENTS_PER_DAY = 10;
@@ -2147,6 +2300,9 @@ export function createMockFetch(
     const notices = announcementRoutes(user, method, path, query, body);
     if (notices) return notices;
 
+    const chat = staffChatRoutes(user, method, path, query, body);
+    if (chat) return chat;
+
     if (path.startsWith("/superadmin/")) {
       if (user.role !== "superadmin") return fail(403, "forbidden", "Only superadmins can use this.");
       const answer = superadminRoutes(user.id, method, path, query, body);
@@ -2323,7 +2479,12 @@ export function createMemoryStore(): MockStore {
   let jobs: Record<string, Job[]> = {};
   let applications: MockApplication[] = [];
   let announcements: MockAnnouncements = EMPTY_ANNOUNCEMENTS;
+  let chat: MockChat = EMPTY_CHAT;
   return {
+    loadChat: () => chat,
+    saveChat: (next) => {
+      chat = next;
+    },
     loadAnnouncements: () => announcements,
     saveAnnouncements: (next) => {
       announcements = next;
@@ -2377,6 +2538,7 @@ const AI_KEY = "lily_mock_ai";
 const JOBS_KEY = "lily_mock_jobs";
 const APPLICATIONS_KEY = "lily_mock_applications";
 const ANNOUNCEMENTS_KEY = "lily_mock_announcements";
+const CHAT_KEY = "lily_mock_staff_chat";
 
 /** Browser store: accounts in localStorage, the fake session in a cookie. */
 export function createBrowserStore(): MockStore {
@@ -2409,6 +2571,8 @@ export function createBrowserStore(): MockStore {
     saveApplications: (next) => write(APPLICATIONS_KEY, next),
     loadAnnouncements: () => ({ ...EMPTY_ANNOUNCEMENTS, ...read<Partial<MockAnnouncements>>(ANNOUNCEMENTS_KEY, {}) }),
     saveAnnouncements: (next) => write(ANNOUNCEMENTS_KEY, next),
+    loadChat: () => ({ ...EMPTY_CHAT, ...read<Partial<MockChat>>(CHAT_KEY, {}) }),
+    saveChat: (next) => write(CHAT_KEY, next),
     loadAi: () => ({ ...EMPTY_AI, ...read<Partial<AiState>>(AI_KEY, {}) }),
     saveAi: (next) => write(AI_KEY, next),
     // The pretend server database again: company profiles survive a reload in mock mode.

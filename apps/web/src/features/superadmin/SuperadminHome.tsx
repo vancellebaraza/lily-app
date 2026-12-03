@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RoundBell } from "@/components/admin-shell/HeaderTools";
+import { ChatButton } from "@/features/staffchat/ChatButton";
 import { useSession } from "@/features/auth/session";
 import { api, apiMode } from "@/lib/api";
 import {
@@ -288,6 +289,7 @@ export function SuperadminHome() {
         <SearchField />
         <ScopeSelect value={scope} onChange={setScope} />
         <div className="hidden items-center gap-1 lg:flex">
+          <ChatButton role="superadmin" />
           <RoundBell />
         </div>
         <Link href={`/superadmin/report?period=${period}&scope=${scope}`} className={button.light}>

@@ -1,5 +1,8 @@
 import type {
   AdminStats,
+  ChatMessage,
+  ChatMessagePage,
+  ChatThreadList,
   Announcement,
   AnnouncementInput,
   AnnouncementPage,
@@ -396,6 +399,22 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
       const page = await request<PublicJobPage>("GET", "/jobs?limit=100");
       return { count: page.items.length, capped: page.next_cursor !== null };
     },
+    /** Staff chat (admin and superadmin). Every thread the caller sees. */
+    listChatThreads: () => request<ChatThreadList>("GET", "/staff-chat/threads"),
+    /** Newest first, 50 a page; pass `next_cursor` for earlier ones. */
+    listChatMessages: (threadId: string, cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "50" });
+      if (cursor) query.set("cursor", cursor);
+      return request<ChatMessagePage>("GET", `/staff-chat/threads/${encodeURIComponent(threadId)}/messages?${query}`);
+    },
+    /** 429 after 30 in 10 minutes (retryAfter is set). */
+    sendChatMessage: (threadId: string, body: string) =>
+      request<ChatMessage>("POST", `/staff-chat/threads/${encodeURIComponent(threadId)}/messages`, { body }),
+    /** Superadmin only: writes to that admin, starting the thread if needed. */
+    sendDirectChatMessage: (adminId: string, body: string) =>
+      request<ChatMessage>("POST", `/staff-chat/direct/${encodeURIComponent(adminId)}/messages`, { body }),
+    readChatThread: (threadId: string) => request<void>("POST", `/staff-chat/threads/${encodeURIComponent(threadId)}/read`),
+    getChatUnreadCount: () => request<{ unread_count: number }>("GET", "/staff-chat/unread-count"),
     /** Admin or superadmin: live announcements, newest first, 20 a page. */
     listAnnouncements: (cursor?: string | null) => {
       const query = new URLSearchParams({ limit: "20" });

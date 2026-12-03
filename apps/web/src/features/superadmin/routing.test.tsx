@@ -54,11 +54,13 @@ describe("superadmin routing", () => {
     expect(replace).toHaveBeenCalledWith("/superadmin");
   });
 
-  it("the superadmin sidebar has the five items, each a link", () => {
+  it("the superadmin sidebar has the seven items, each a link", () => {
     expect(NAV.superadmin.map((item) => [item.label, item.href])).toEqual([
       ["Overview", "/superadmin"],
       ["Admins", "/superadmin/admins"],
       ["Employers", "/superadmin/employers"],
+      ["Announcements", "/superadmin/announcements"],
+      ["Messages", "/superadmin/messages"],
       ["Payments", "/superadmin/payments"],
       ["Audit log", "/superadmin/audit-log"],
     ]);

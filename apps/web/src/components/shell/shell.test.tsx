@@ -28,10 +28,10 @@ describe("nav config", () => {
   it("gives each role the destinations from the brief, and Home, profile, CV helper, Jobs and Applications are real for a seeker", () => {
     expect(NAV.seeker.map((i) => i.label)).toEqual(["Home", "My profile", "CV helper", "Jobs", "Applications", "Courses"]);
     expect(NAV.employer.map((i) => i.label)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
-    expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Announcements", "Content"]);
+    expect(NAV.admin.map((i) => i.label)).toEqual(["Home", "Approvals", "Payments", "Announcements", "Messages", "Content"]);
     expect(realItems("seeker").map((i) => i.href)).toEqual(["/seeker", "/seeker/profile", "/seeker/cv-helper", "/seeker/jobs", "/seeker/applications"]);
     expect(realItems("employer").map((i) => i.href)).toEqual(["/employer", "/employer/company", "/employer/jobs", "/employer/talent"]);
-    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals", "/admin/payments", "/admin/announcements"]);
+    expect(realItems("admin").map((i) => i.href)).toEqual(["/admin", "/admin/approvals", "/admin/payments", "/admin/announcements", "/admin/messages"]);
   });
 
   it("marks Home active only on the home page, the profile item on the profile page, and the waiting screen counts as the employer's Home", () => {
@@ -159,7 +159,7 @@ describe("TabBar", () => {
     rerender(<TabBar role="employer" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Company profile", "Jobs", "Find talent"]);
     rerender(<TabBar role="admin" />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals", "Payments", "Announcements"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Approvals", "Payments", "Announcements", "Messages"]);
     expect(container).not.toBeEmptyDOMElement();
   });
 });
