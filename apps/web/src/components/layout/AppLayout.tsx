@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { roleLabels } from "@/features/auth/routes";
 import type { User } from "@/lib/api/types";
@@ -48,6 +49,15 @@ function saveCollapsed(value: boolean) {
  */
 export function AppLayout(props: AppLayoutProps) {
   const { user } = props;
+  const pathname = usePathname() ?? "";
+  // A printable report has no frame at all: just the A4 sheet.
+  if ((user.role === "admin" || user.role === "superadmin") && pathname.endsWith("/report")) {
+    return (
+      <div data-area="admin" className="ac-report-desk min-h-dvh bg-ac-sunken">
+        {props.children}
+      </div>
+    );
+  }
   // Admins and superadmins get the admin console frame; job seekers and employers keep theirs.
   if (user.role === "admin" || user.role === "superadmin") {
     return (

@@ -14,6 +14,7 @@ vi.mock("@/lib/api", async (original) => {
 });
 
 import { EmployersPage } from "./EmployersPage";
+import { EmployersReport } from "./reports";
 
 afterEach(() => {
   cleanup();
@@ -135,6 +136,16 @@ describe("superadmin: employers page", () => {
     const after = screen.getByRole("dialog");
     await waitFor(() => expect(within(after).getByText("Rejected", { selector: "span" })).toBeInTheDocument());
     expect(after).toHaveTextContent("We could not confirm the business registration.");
+  });
+
+  it("the report has the logo, the numbers and every employer in the view", async () => {
+    await signIn();
+    wrap(<EmployersReport tab="all" query="" />);
+    await waitFor(() => expect(screen.getByRole("article", { name: "Employers report" })).toHaveAttribute("data-report-ready", "true"));
+    expect(screen.getByRole("img", { name: "Apptitude" })).toBeInTheDocument();
+    expect(screen.getByText("All employers")).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: /employers/i })).getAllByRole("row")).toHaveLength(7);
+    expect(screen.getByText("6 employers, newest sign-up first.")).toBeInTheDocument();
   });
 
   it("the Download PDF link carries the tab and search", async () => {

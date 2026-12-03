@@ -14,6 +14,7 @@ vi.mock("@/lib/api", async (original) => {
 
 import { PaymentsPage } from "./PaymentsPage";
 import { paymentTotals } from "./records";
+import { PaymentsReport } from "./reports";
 
 afterEach(() => {
   cleanup();
@@ -106,5 +107,26 @@ describe("superadmin: payments page", () => {
     rows()[1].focus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("the report has the logo, period, totals and every entry", { timeout: 30_000 }, async () => {
+    const api = await signIn();
+    const items = (await api.listAdminPaymentsSince(since(30))).items;
+    wrap(<PaymentsReport period={30} status="all" query="" />);
+    await waitFor(() => expect(screen.getByRole("article", { name: "Payments report" })).toHaveAttribute("data-report-ready", "true"), { timeout: 10_000 });
+    expect(screen.getByRole("img", { name: "Apptitude" })).toBeInTheDocument();
+    expect(screen.getByText("30 days (the last 30 days)")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Payment totals" })).getAllByRole("listitem")[0]).toHaveTextContent(paymentTotals(items).paidKes.toLocaleString("en-KE"));
+    expect(rows()).toHaveLength(items.length);
+    // Plain rows in print: nothing to click.
+    expect(rows()[0]).not.toHaveAttribute("tabindex");
+  });
+
+  it("the report keeps the status filter", { timeout: 20_000 }, async () => {
+    await signIn();
+    wrap(<PaymentsReport period={365} status="needs_review" query="" />);
+    await waitFor(() => expect(screen.getByRole("article", { name: "Payments report" })).toHaveAttribute("data-report-ready", "true"), { timeout: 10_000 });
+    expect(screen.getByText("Held for review", { selector: "dd" })).toBeInTheDocument();
+    for (const row of rows()) expect(row).toHaveTextContent("Held for review");
   });
 });
