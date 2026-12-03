@@ -22,6 +22,7 @@ from app.api import (
     payments,
     search,
     seekers,
+    staff_chat,
     superadmin,
 )
 from app.config import get_settings
@@ -128,6 +129,7 @@ def create_app() -> FastAPI:
     app.include_router(superadmin.router, prefix="/api")
     app.include_router(announcements.staff_router, prefix="/api")
     app.include_router(announcements.seeker_router, prefix="/api")
+    app.include_router(staff_chat.router, prefix="/api")
     declare_and_check_routes(app)
     return app
 

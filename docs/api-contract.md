@@ -922,6 +922,58 @@ Role `seeker`. **204**. Reading one twice is fine. **404** for an unknown or rem
 ### POST /api/seekers/me/announcements/read-all: built
 Role `seeker`. Marks every live announcement read. **204**, also when there is nothing to mark.
 
+## Staff chat: built
+
+The superadmin writes to one admin (a direct thread) or to every admin at once (the all_admins
+thread). Polling only: there is no websocket, so poll `GET /api/staff-chat/unread-count` for the
+chat icon and the open thread's messages while it is on screen. Roles `admin` and `superadmin`
+only: seekers and employers get **403** on every route, signed-out **401**. A disabled or removed
+admin has no session, and the superadmin no longer sees or reaches their direct thread (**404**).
+
+- **Direct thread:** only the superadmin and that admin read and write it. Anyone else gets **404**,
+  as if it did not exist. It is made on the superadmin's first message to that admin.
+- **all_admins thread:** every active admin reads it; only the superadmin writes to it.
+- Message text is never written to the audit log or the server logs. Each message adds one
+  `chat.send` audit row with the thread id (target type `chat_thread`) and the sender.
+
+```
+chat_thread = {id: null|string, kind: "direct"|"all_admins", admin_id: null|string,
+               admin_name: null|string, last_message_preview: null|string,
+               last_message_at: null|time, unread_count}
+chat_message = {id, thread_id, sender_id, sender_name, body, created_at}
+```
+
+`last_message_preview` is the start of the last message (at most 120 characters). `unread_count`
+counts messages from others sent after you last marked the thread read; your own never count.
+
+### GET /api/staff-chat/threads: built
+Returns `{items: [chat_thread]}`, newest activity first; threads with no messages yet come last
+(all_admins first, then by admin name). The superadmin gets the all_admins thread plus one direct
+entry per active admin; an admin it has not written to yet has `id: null` (start it with
+`POST /api/staff-chat/direct/{admin_id}/messages`). An admin gets the all_admins thread plus their
+own direct thread once the superadmin has started it.
+
+### GET /api/staff-chat/threads/{id}/messages: built
+`?limit=50&cursor=`, limit 1 to 100. Newest first, keyset paged by `(created_at, id)`. Returns
+`{items: [chat_message], next_cursor}`. **404** for a thread the caller may not see.
+
+### POST /api/staff-chat/threads/{id}/messages: built
+Body `{body}` (1 to 2000 characters, trimmed; any other field is a **422**). **201** with the
+`chat_message`. An admin writing to the all_admins thread gets **403**. **404** for a thread the
+caller may not see. At most 30 messages per sender in any 10 minutes, then **429** `rate_limited`
+with `Retry-After` in seconds.
+
+### POST /api/staff-chat/threads/{id}/read: built
+**204**. Marks the thread read up to now. **404** for a thread the caller may not see.
+
+### POST /api/staff-chat/direct/{admin_id}/messages: built
+Role `superadmin` only (an admin gets **403**). Body `{body}` as above. Finds or makes that admin's
+direct thread and posts to it. **201** with the `chat_message` (its `thread_id` is the thread).
+**404** unless `admin_id` is an active admin. Same rate limit.
+
+### GET /api/staff-chat/unread-count: built
+Returns `{unread_count}`: the total over every thread the caller sees.
+
 ## Courses: planned
 
 - `GET /api/courses`
