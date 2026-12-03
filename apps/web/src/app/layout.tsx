@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { isStaging } from "@/lib/siteEnv";
+import { isStaging, siteUrl } from "@/lib/siteEnv";
 import { Providers } from "./providers";
 
 // Self-hosted at build time by Next. No request to Google when a visitor opens the app.
@@ -18,9 +18,40 @@ const heading = Plus_Jakarta_Sans({
   variable: "--font-heading-face",
 });
 
+const SITE_TITLE = "Apptitude · Find jobs. Grow your career.";
+const SITE_DESCRIPTION =
+  "Apptitude connects job seekers and employers across Kenya: find work, hire people, and build skills with short courses.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Apptitude",
-  description: "Find work and find people to hire in Kenya.",
+  description: SITE_DESCRIPTION,
+  applicationName: "Apptitude",
+  // The brand files live in public/ under their own names. The manifest comes from app/manifest.ts.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Apptitude",
+    locale: "en_KE",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Apptitude. Find jobs. Grow your career." }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og-image.png", alt: "Apptitude. Find jobs. Grow your career." }],
+  },
   // Staging is a demo site. The header and robots.txt say the same.
   ...(isStaging ? { robots: { index: false, follow: false } } : {}),
 };

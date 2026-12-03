@@ -105,10 +105,10 @@ describe("CompanyEditor", () => {
   });
 
   it("shows an unknown API error at the top of the form", async () => {
-    save.mockRejectedValue(new ApiError(500, "network_error", "We couldn’t reach Lily.", {}));
+    save.mockRejectedValue(new ApiError(500, "network_error", "We couldn’t reach Apptitude.", {}));
     showPage();
     await userEvent.click(screen.getByRole("button", { name: "Save company profile" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t reach Lily.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t reach Apptitude.");
   });
 
   it("takes a very long name, an emoji description and non-Latin text without trouble", async () => {

@@ -28,7 +28,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
         <main id="main" className="mx-auto flex w-full max-w-narrow min-w-0 flex-col px-1 pb-8 lg:max-w-none lg:px-12 lg:pt-8 lg:pb-12 xl:px-16">
           <div className="pt-4 lg:pt-0">
-            <Wordmark />
+            <Wordmark size="lg" priority />
           </div>
           <div className="flex flex-1 items-center justify-center py-6 lg:py-10">
             <div className="w-full max-w-narrow">{children}</div>

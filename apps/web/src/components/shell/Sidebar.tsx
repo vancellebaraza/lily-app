@@ -6,6 +6,7 @@ import { LogOutIcon, PanelLeftIcon } from "@/components/ui/icons";
 import type { Role } from "@/lib/api/types";
 import { Avatar } from "./Avatar";
 import { isActive, NAV, type NavItem } from "./nav";
+import { BrandTile } from "@/components/brand/Brand";
 
 /** A row is 56px tall with a 10px gap, so the active pill sits at index x 66px. */
 const PITCH = 66;
@@ -119,11 +120,8 @@ export function Sidebar({
       <div className="sb-panel flex h-full w-full flex-col rounded-shell bg-sidebar p-3.5 text-on-sidebar">
         {/* Header: glossy monogram and wordmark; the collapse button slides to the monogram's place in the rail. */}
         <div className="relative h-14 shrink-0">
-          <span
-            aria-hidden="true"
-            className="sb-mono absolute top-2 left-2 flex size-10 items-center justify-center rounded-squircle bg-linear-to-b from-surface to-hairline font-editorial text-[1.5rem] leading-none text-hero shadow-tile-dark"
-          >
-            A
+          <span aria-hidden="true" className="sb-mono absolute top-2 left-2 flex size-10">
+            <BrandTile size={40} />
           </span>
           <span className="sb-fade absolute top-2 left-[3.75rem] flex h-10 items-center">
             <span className="text-headline font-semibold tracking-tight">Apptitude</span>

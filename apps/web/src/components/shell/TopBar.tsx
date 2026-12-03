@@ -2,7 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Wordmark } from "@/components/layout/Wordmark";
+import Link from "next/link";
+import { BrandTile } from "@/components/brand/Brand";
 import { LogOutIcon } from "@/components/ui/icons";
 import type { Role } from "@/lib/api/types";
 import { Avatar } from "./Avatar";
@@ -123,9 +124,9 @@ export function TopBar({
     <header className="sticky top-0 z-30 bg-cream pt-[env(safe-area-inset-top)] lg:static lg:bg-transparent">
       <div className="mx-auto flex h-(--shell-topbar) w-full max-w-shell items-center justify-between gap-3 px-4 md:px-6 lg:h-auto lg:px-10 lg:pt-6 lg:pb-2">
         <p className="hidden min-w-0 truncate text-headline font-bold lg:block">{titleFor(role, pathname)}</p>
-        <div className="lg:hidden">
-          <Wordmark />
-        </div>
+        <Link href="/" aria-label="Apptitude home" className="flex min-h-touch items-center lg:hidden">
+          <BrandTile size={36} />
+        </Link>
 
         <div className="flex items-center gap-3">
           {role !== "admin" ? slot("messages", "Messages", <MessagesIcon />, <MessagesPanel role={role} />) : null}

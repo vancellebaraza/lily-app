@@ -18,7 +18,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("@/features/auth/session", () => ({ useSession: () => ({ user: { full_name: "Lily Admin", role: "admin" } }) }));
+vi.mock("@/features/auth/session", () => ({ useSession: () => ({ user: { full_name: "Apptitude Admin", role: "admin" } }) }));
 
 import { AdminHome } from "./AdminHome";
 
