@@ -31,7 +31,7 @@ class AdminStatsRepository:
         self.db = db
 
     async def totals(self, actor: Principal) -> AdminStats:
-        if actor.role != "admin":
+        if not actor.can_read_admin_data:
             raise forbidden()
         row = (await self.db.execute(_SQL)).mappings().one()
         return AdminStats(**{key: int(value) for key, value in row.items()})

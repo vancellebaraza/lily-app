@@ -1,15 +1,19 @@
-"""Creates the first admin. This is the only way an admin account is made.
+"""Creates the first admin. After that a superadmin can also add admins through the API.
 
 Run from apps/api:  python -m scripts.create_admin
 It asks for the email, name, phone and password (typed, not shown). For automation set
 ADMIN_EMAIL, ADMIN_NAME, ADMIN_PHONE and ADMIN_PASSWORD instead. It connects as
 lily_migrator, so it needs MIGRATOR_DATABASE_URL.
+
+scripts.create_superadmin uses the same code with role "superadmin": that script is the only way
+a superadmin is made.
 """
 
 import asyncio
 import getpass
 import os
 import sys
+from typing import Literal
 
 from pydantic import EmailStr, TypeAdapter
 from sqlalchemy import text
@@ -27,8 +31,15 @@ def _ask(name: str, prompt: str, secret: bool = False) -> str:
     return getpass.getpass(prompt) if secret else input(prompt)
 
 
-async def create_admin(email: str, full_name: str, phone: str, password: str) -> str:
+Role = Literal["admin", "superadmin"]
+
+
+async def create_admin(
+    email: str, full_name: str, phone: str, password: str, role: Role = "admin"
+) -> str:
     """Returns "created", or "exists" when the email already has an account."""
+    if role not in ("admin", "superadmin"):
+        raise ValueError("The role must be admin or superadmin.")
     email = normalise_email(TypeAdapter(EmailStr).validate_python(email.strip()))
     full_name = full_name.strip()
     if not full_name:
@@ -48,7 +59,7 @@ async def create_admin(email: str, full_name: str, phone: str, password: str) ->
                 await conn.execute(
                     text(
                         "INSERT INTO users (email_hash, email, phone, password_hash, full_name, "
-                        "role, email_verified) VALUES (:h, :e, :p, :pw, :n, 'admin', true) "
+                        "role, email_verified) VALUES (:h, :e, :p, :pw, :n, :r, true) "
                         "RETURNING id"
                     ),
                     {
@@ -57,15 +68,16 @@ async def create_admin(email: str, full_name: str, phone: str, password: str) ->
                         "p": phone,
                         "pw": hash_password(password),
                         "n": full_name,
+                        "r": role,
                     },
                 )
             ).scalar_one()
             await conn.execute(
                 text(
                     "INSERT INTO audit_log (actor_id, action, target_type, target_id) "
-                    "VALUES (:id, 'admin.create', 'user', :tid)"
+                    "VALUES (:id, :action, 'user', :tid)"
                 ),
-                {"id": admin_id, "tid": str(admin_id)},
+                {"id": admin_id, "action": f"{role}.create", "tid": str(admin_id)},
             )
         return "created"
     finally:

@@ -15,7 +15,7 @@ from app.main import app
 from tests.actors import Actor, make_actor
 
 METHODS = {"get", "post", "put", "patch", "delete"}
-ACTORS = ["anonymous", "seeker", "employer_pending", "employer_approved", "admin"]
+ACTORS = ["anonymous", "seeker", "employer_pending", "employer_approved", "admin", "superadmin"]
 
 
 def operations() -> list[tuple[str, str, dict]]:  # type: ignore[type-arg]
@@ -45,6 +45,7 @@ async def build_actor(engine: AsyncEngine, kind: str) -> Actor | None:
             await make_actor(engine, "employer") if kind == "employer_approved" else None
         ),
         "admin": await make_actor(engine, "admin") if kind == "admin" else None,
+        "superadmin": await make_actor(engine, "superadmin") if kind == "superadmin" else None,
     }[kind]
 
 

@@ -120,7 +120,10 @@ any_user = Access()
 seeker_only = Access("seeker")
 employer_any = Access("employer")  # employers still waiting for approval may call these
 employer_approved = Access("employer", approved=True)
-admin_only = Access("admin")
+admin_only = Access("admin")  # resolve payments, AI employer summaries
+# What admins read, and employer approvals: superadmin may do these too.
+admin_read = Access("admin", "superadmin")
+superadmin_only = Access("superadmin")  # managing admin accounts
 seeker_or_employer = Access("seeker", "employer", approved=False)
 
 

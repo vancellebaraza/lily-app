@@ -24,6 +24,20 @@ def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         raise validation_error("Some fields are invalid.", {"cursor": "Invalid cursor."}) from None
 
 
+def encode_id_cursor(item_id: int) -> str:
+    return base64.urlsafe_b64encode(str(item_id).encode()).decode().rstrip("=")
+
+
+def decode_id_cursor(cursor: str) -> int:
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        if not raw.isdigit():
+            raise ValueError("id")
+        return int(raw)
+    except ValueError:
+        raise validation_error("Some fields are invalid.", {"cursor": "Invalid cursor."}) from None
+
+
 def encode_score_cursor(score: int, item_id: uuid.UUID) -> str:
     return base64.urlsafe_b64encode(f"{score}|{item_id}".encode()).decode().rstrip("=")
 

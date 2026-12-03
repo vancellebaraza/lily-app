@@ -38,6 +38,7 @@ class User(Base):
     approval_decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     approval_decided_at: Mapped[datetime | None]
     is_active: Mapped[bool] = mapped_column(default=True)
+    removed_at: Mapped[datetime | None]  # an admin removed by a superadmin (row kept)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

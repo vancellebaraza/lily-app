@@ -25,7 +25,8 @@ class Actor:
 
 
 async def make_actor(engine: AsyncEngine, role: str, approval: str | None = None) -> Actor:
-    """role is seeker, employer or admin; approval applies to employers (default approved)."""
+    """role is seeker, employer, admin or superadmin; approval applies to employers (default
+    approved). Made through the owner login, which the superadmin guard allows."""
     async with engine.begin() as conn:
         if role == "seeker":
             uid = await make_seeker_with_contact(

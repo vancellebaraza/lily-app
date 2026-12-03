@@ -1,7 +1,8 @@
 """The admin approval queue: employer accounts waiting for, or given, a decision.
 
 Every method takes the acting user and refuses anyone who is not an admin, on top of the route's
-own role check. A decision and its audit row are written in the caller's transaction.
+own role check. A superadmin may read and decide too. A decision and its audit row (naming
+who decided) are written in the caller's transaction.
 """
 
 import uuid
@@ -27,8 +28,8 @@ class ApprovalRepository:
         self.db = db
 
     @staticmethod
-    def _require_admin(actor: Principal) -> None:
-        if actor.role != "admin":
+    def _require_reader(actor: Principal) -> None:
+        if not actor.can_read_admin_data:
             raise forbidden()
 
     @staticmethod
@@ -59,7 +60,7 @@ class ApprovalRepository:
 
     async def get_employer(self, actor: Principal, user_id: uuid.UUID) -> ApprovalItem:
         """One employer account with its company profile, in any approval state (read only)."""
-        self._require_admin(actor)
+        self._require_reader(actor)
         row = (
             await self.db.execute(
                 select(User, EmployerProfile)
@@ -75,7 +76,7 @@ class ApprovalRepository:
         self, actor: Principal, status: ApprovalStatus, limit: int, cursor: str | None
     ) -> ApprovalPage:
         """Pending: oldest signup first. Decided: newest decision first. Keyset paged."""
-        self._require_admin(actor)
+        self._require_reader(actor)
         query = (
             select(User, EmployerProfile)
             .outerjoin(EmployerProfile, EmployerProfile.user_id == User.id)
@@ -115,7 +116,7 @@ class ApprovalRepository:
         self, actor: Principal, user_id: uuid.UUID, decision: Decision, reason: str | None
     ) -> ApprovalItem:
         """Record a decision and its audit row (the caller commits)."""
-        self._require_admin(actor)
+        self._require_reader(actor)
         user = (
             await self.db.execute(
                 select(User)

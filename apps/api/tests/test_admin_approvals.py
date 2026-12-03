@@ -507,7 +507,8 @@ def test_matrix_lists_the_approval_routes_as_admin_only() -> None:
         ("POST", "/api/admin/approvals/{user_id}/approve"),
         ("POST", "/api/admin/approvals/{user_id}/reject"),
     }
-    assert all(op["x-roles"] == ["admin"] for op in found.values())
+    # A superadmin may read the queue and decide, like an admin.
+    assert all(op["x-roles"] == ["admin", "superadmin"] for op in found.values())
 
 
 # --- the decision actually changes what the employer may do -----------------------------

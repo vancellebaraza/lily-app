@@ -1,6 +1,97 @@
 {
   "components": {
     "schemas": {
+      "AdminCreateIn": {
+        "additionalProperties": false,
+        "description": "No role field: this always makes an admin. Unknown fields (role included) are a 422.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "full_name",
+          "phone",
+          "password"
+        ],
+        "title": "AdminCreateIn",
+        "type": "object"
+      },
+      "AdminList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdminList",
+        "type": "object"
+      },
+      "AdminOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "phone",
+          "is_active",
+          "created_at"
+        ],
+        "title": "AdminOut",
+        "type": "object"
+      },
       "AdminPaymentItem": {
         "properties": {
           "amount_kes": {
@@ -672,6 +763,120 @@
           }
         },
         "title": "ApproveIn",
+        "type": "object"
+      },
+      "AuditEntryOut": {
+        "description": "No meta: it can hold free text (approval reasons). Seekers' emails are not on users, so\na seeker shows as null.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Email"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "target_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Email"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Type"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "actor_id",
+          "actor_email",
+          "target_type",
+          "target_id",
+          "target_email",
+          "created_at"
+        ],
+        "title": "AuditEntryOut",
+        "type": "object"
+      },
+      "AuditPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AuditPage",
         "type": "object"
       },
       "CallbackAck": {
@@ -3103,7 +3308,8 @@
             "enum": [
               "seeker",
               "employer",
-              "admin"
+              "admin",
+              "superadmin"
             ],
             "title": "Role",
             "type": "string"
@@ -3602,7 +3808,8 @@
         ],
         "x-requires-approval": false,
         "x-roles": [
-          "admin"
+          "admin",
+          "superadmin"
         ]
       }
     },
@@ -3666,7 +3873,8 @@
         ],
         "x-requires-approval": false,
         "x-roles": [
-          "admin"
+          "admin",
+          "superadmin"
         ]
       }
     },
@@ -3723,7 +3931,8 @@
         ],
         "x-requires-approval": false,
         "x-roles": [
-          "admin"
+          "admin",
+          "superadmin"
         ]
       }
     },
@@ -3813,7 +4022,8 @@
         ],
         "x-requires-approval": false,
         "x-roles": [
-          "admin"
+          "admin",
+          "superadmin"
         ]
       }
     },
@@ -3897,7 +4107,8 @@
         ],
         "x-requires-approval": false,
         "x-roles": [
-          "admin"
+          "admin",
+          "superadmin"
         ]
       }
     },
@@ -5972,6 +6183,328 @@
         "x-requires-approval": false,
         "x-roles": [
           "seeker"
+        ]
+      }
+    },
+    "/api/superadmin/admins": {
+      "get": {
+        "operationId": "list_admins_api_superadmin_admins_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Admins",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
+        ]
+      },
+      "post": {
+        "description": "Always an admin, already verified. 409 when the email has an account.",
+        "operationId": "create_admin_api_superadmin_admins_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Admin",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
+        ]
+      }
+    },
+    "/api/superadmin/admins/{admin_id}": {
+      "delete": {
+        "operationId": "remove_admin_api_superadmin_admins__admin_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "admin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Admin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Admin",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
+        ]
+      }
+    },
+    "/api/superadmin/admins/{admin_id}/disable": {
+      "post": {
+        "description": "The admin cannot log in, and their open sessions stop working at once.",
+        "operationId": "disable_admin_api_superadmin_admins__admin_id__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "admin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Admin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Admin",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
+        ]
+      }
+    },
+    "/api/superadmin/admins/{admin_id}/enable": {
+      "post": {
+        "operationId": "enable_admin_api_superadmin_admins__admin_id__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "admin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Admin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Admin",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
+        ]
+      }
+    },
+    "/api/superadmin/audit-log": {
+      "get": {
+        "description": "Who did what to whom, newest first. Filters: actor_id, target_id, action (exact).",
+        "operationId": "audit_log_api_superadmin_audit_log_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Audit Log",
+        "tags": [
+          "superadmin"
+        ],
+        "x-requires-approval": false,
+        "x-roles": [
+          "superadmin"
         ]
       }
     },

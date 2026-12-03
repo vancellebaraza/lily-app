@@ -81,8 +81,14 @@ class AdminPaymentRepository:
         if actor.role != "admin":
             raise forbidden()
 
+    @staticmethod
+    def _require_reader(actor: Principal) -> None:
+        """Reading: admins and superadmins. Resolving stays with admins."""
+        if not actor.can_read_admin_data:
+            raise forbidden()
+
     async def get_item(self, actor: Principal, payment_id: uuid.UUID) -> AdminPaymentItem:
-        self._require_admin(actor)
+        self._require_reader(actor)
         row = (
             (await self.db.execute(text(f"{_SELECT} WHERE p.id = :id"), {"id": payment_id}))  # noqa: S608
             .mappings()
@@ -136,7 +142,7 @@ class AdminPaymentRepository:
         self, actor: Principal, status: AdminPaymentStatus | None, limit: int, cursor: str | None
     ) -> AdminPaymentPage:
         """Newest first, keyset paged on (created_at, id), optionally one status."""
-        self._require_admin(actor)
+        self._require_reader(actor)
         where: list[str] = []
         params: dict[str, Any] = {"n": limit + 1}
         if status is not None:

@@ -21,6 +21,7 @@ from app.api import (
     payments,
     search,
     seekers,
+    superadmin,
 )
 from app.config import get_settings
 from app.db import dispose_engine
@@ -123,6 +124,7 @@ def create_app() -> FastAPI:
     app.include_router(payments.router, prefix="/api")
     app.include_router(ai.router, prefix="/api")
     app.include_router(admin_ai.router, prefix="/api")
+    app.include_router(superadmin.router, prefix="/api")
     declare_and_check_routes(app)
     return app
 
