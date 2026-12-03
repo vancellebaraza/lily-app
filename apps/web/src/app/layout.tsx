@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { isStaging } from "@/lib/siteEnv";
 import { Providers } from "./providers";
 
 // Self-hosted at build time by Next. No request to Google when a visitor opens the app.
@@ -20,6 +21,8 @@ const heading = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Apptitude",
   description: "Find work and find people to hire in Kenya.",
+  // Staging is a demo site. The header and robots.txt say the same.
+  ...(isStaging ? { robots: { index: false, follow: false } } : {}),
 };
 
 export const viewport: Viewport = {
