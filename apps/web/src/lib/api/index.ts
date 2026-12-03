@@ -35,7 +35,7 @@ function chooseBackends(): Backends {
   let mock: Promise<FetchLike> | null = null;
   const loadMock = () =>
     (mock ??= import("./mock").then(({ createBrowserStore, createMockFetch }) =>
-      createMockFetch(createBrowserStore(), Date.now, { seedApplicants: true }),
+      createMockFetch(createBrowserStore(), Date.now, { seedApplicants: true, seedHistory: true }),
     ));
 
   const demo = async () => {

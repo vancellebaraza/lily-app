@@ -502,6 +502,14 @@ export type AdminPayment = {
   expires_at: string;
   paid_at: string | null;
   last_queried_at: string | null;
+  /** Sent by the backend; optional here because the older screens and the mock do not use them. */
+  phone_flag?: "missing" | "masked" | "hashed" | "different" | null;
+  reported_phone?: string | null;
+  resolution?: "confirmed" | "rejected" | null;
+  resolution_note?: string | null;
+  resolved_by_name?: string | null;
+  resolved_at?: string | null;
+  money_may_need_returning?: boolean;
 };
 export type AdminPaymentPage = { items: AdminPayment[]; next_cursor: string | null; needs_review_count: number };
 export const ADMIN_PAYMENT_FILTERS = ["pending", "paid", "failed", "expired", "needs_review"] as const;

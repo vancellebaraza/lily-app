@@ -23,6 +23,7 @@ import { normalisePhone } from "../format";
 import { AI_LIMITS, AI_TEXT, AI_VERSION, buildCreate, buildJobDraft, buildReview, buildRewrite, findContact } from "./mockAi";
 import { checkDraftNotes, checkJob, normaliseJob } from "./mockJobs";
 import { buildEmployerSummary, maskPhone, SEED_ADMIN_PAYMENTS } from "./mockAdmin";
+import { historyEmployers, historyPayments } from "./mockHistory";
 import { buildAiSummary, buildWhy, fingerprint, SEED_NOT_AGREED } from "./mockMatch";
 import { matchesBrowse, newestFirst, SEED_BOARD_JOBS, toPublic } from "./mockBoard";
 import type { BoardJob, MockApplication } from "./mockBoard";
@@ -571,16 +572,33 @@ export function createMockFetch(
   store: MockStore,
   now: () => number = Date.now,
   /** How long the pretend AI "thinks", in ms. The real one takes several seconds; tests pass 0. */
-  options: { aiDelay?: number; seedApplicants?: boolean } = {},
+  options: { aiDelay?: number; seedApplicants?: boolean; seedHistory?: boolean } = {},
 ): FetchLike {
   assertMockMode();
+  // The browser demo's year of history (see mockHistory.ts): more employers, and ~1,300 payments.
+  const history = options.seedHistory ? historyEmployers() : [];
+  const historyUsers: StoredUser[] = history.map((e) => ({
+    ...seed(e.id, e.email, e.full_name, e.phone, "employer", e.status, e.created_at),
+    approval_reason: e.reason,
+    approval_decided_at: e.decided_at,
+  }));
+  const historyCompanies: Record<string, CompanyProfile> = Object.fromEntries(history.map((e) => [e.id, e.company]));
+  const seedUsers = [...SEED, ...historyUsers];
+  let historyRows: AdminPayment[] | null = null;
+  const paymentHistory = () =>
+    (historyRows ??= options.seedHistory
+      ? historyPayments(
+          now(),
+          history.filter((e) => e.status === "approved").map((e) => ({ id: e.id, name: e.company.company_name })),
+        )
+      : []);
   // Saved accounts first. Seeded accounts the browser has not saved yet are added, so a browser that
   // kept its old accounts still gets the admin demo data.
   const users = () => {
     const saved = store.loadUsers();
-    if (!saved) return SEED;
+    if (!saved) return seedUsers;
     const known = new Set(saved.map((user) => user.id));
-    return [...saved, ...SEED.filter((user) => !known.has(user.id))].map(withDefaults);
+    return [...saved, ...seedUsers.filter((user) => !known.has(user.id))].map(withDefaults);
   };
   const resetAsks = new Map<string, number[]>();
   const resendAsks = new Map<string, number[]>();
@@ -799,7 +817,7 @@ export function createMockFetch(
   }
 
   const companyOf = (userId: string): CompanyProfile =>
-    store.loadCompanies()[userId] ?? SEED_COMPANIES[userId] ?? EMPTY_COMPANY;
+    store.loadCompanies()[userId] ?? SEED_COMPANIES[userId] ?? historyCompanies[userId] ?? EMPTY_COMPANY;
 
   function approvalOf(user: StoredUser): Approval {
     return {
@@ -906,7 +924,7 @@ export function createMockFetch(
           last_queried_at: held && p.settle_at !== null ? new Date(p.settle_at).toISOString() : null,
         };
       });
-    return [...SEED_ADMIN_PAYMENTS, ...real].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return [...SEED_ADMIN_PAYMENTS, ...paymentHistory(), ...real].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
   }
 
   type AuditSeed = { action: string; actor: string; target: string | null; targetType: string | null; at: string };
