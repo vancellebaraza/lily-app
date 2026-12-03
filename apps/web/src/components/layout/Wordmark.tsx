@@ -8,9 +8,9 @@ export function Wordmark({ href = "/", tone = "default" }: { href?: string; tone
       className={`inline-flex min-h-touch min-w-touch items-center text-headline font-semibold tracking-tight ${
         tone === "light" ? "text-on-hero" : "text-ink"
       }`}
-      aria-label="Lily home"
+      aria-label="Apptitude home"
     >
-      Lily
+      Apptitude
     </Link>
   );
 }

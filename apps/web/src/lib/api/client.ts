@@ -84,7 +84,7 @@ const OWN_ERROR_PATHS = new Set(["/auth/login", "/auth/signup", "/auth/me", "/au
 export const PAGE_SIZE = 100;
 export const MAX_PAGES = 10;
 
-const NETWORK_MESSAGE = "We can't reach Lily right now. Check your connection and try again.";
+const NETWORK_MESSAGE = "We can't reach Apptitude right now. Check your connection and try again.";
 
 function readError(status: number, body: unknown, retryAfter: number | null = null): ApiError {
   const error = (body as Partial<ErrorBody> | null)?.error;

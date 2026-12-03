@@ -197,7 +197,7 @@ describe("jobs list", () => {
     const u = userEvent.setup();
     await u.click(await screen.findByRole("button", { name: "Close Cashier" }));
     await u.click(screen.getByRole("button", { name: "Yes, close it" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn’t reach Lily, so we didn’t close this job/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn’t reach Apptitude, so we didn’t close this job/);
     expect(screen.getByText("Published")).toBeInTheDocument();
   });
 

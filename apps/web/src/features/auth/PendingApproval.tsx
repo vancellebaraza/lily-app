@@ -41,8 +41,8 @@ export function PendingApproval() {
       </h1>
       <p className="text-ink-soft">
         {rejected
-          ? "We couldn’t approve this employer account. Please contact Lily support if you think this is a mistake."
-          : "A Lily admin looks at every new employer. You’ll be able to post jobs as soon as you’re approved."}
+          ? "We couldn’t approve this employer account. Please contact Apptitude support if you think this is a mistake."
+          : "A Apptitude admin looks at every new employer. You’ll be able to post jobs as soon as you’re approved."}
       </p>
       {rejected ? null : (
         <Link href={COMPANY_PATH} className={buttonClass("secondary", "mt-2 rounded-pill")}>

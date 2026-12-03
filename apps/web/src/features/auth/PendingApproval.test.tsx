@@ -22,7 +22,7 @@ describe("PendingApproval", () => {
     render(<PendingApproval />);
     expect(screen.getByRole("heading", { level: 1, name: "We’re checking your account" })).toBeInTheDocument();
     expect(
-      screen.getByText("A Lily admin looks at every new employer. You’ll be able to post jobs as soon as you’re approved."),
+      screen.getByText("A Apptitude admin looks at every new employer. You’ll be able to post jobs as soon as you’re approved."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Complete your company profile" })).toHaveAttribute("href", "/employer/company");
   });
@@ -32,7 +32,7 @@ describe("PendingApproval", () => {
     render(<PendingApproval />);
     expect(screen.getByRole("heading", { level: 1, name: "Your account was not approved" })).toBeInTheDocument();
     expect(
-      screen.getByText("We couldn’t approve this employer account. Please contact Lily support if you think this is a mistake."),
+      screen.getByText("We couldn’t approve this employer account. Please contact Apptitude support if you think this is a mistake."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

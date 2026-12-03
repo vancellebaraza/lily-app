@@ -75,7 +75,7 @@ test("the narrowest phone keeps the wordmark and both pills on one row with no s
   await page.goto("/");
   const row = await page.evaluate(() => {
     const top = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
-    const logo = top('header a[aria-label="Lily home"]');
+    const logo = top('header a[aria-label="Apptitude home"]');
     const nav = top('header nav[aria-label="Account"]');
     return { logoTop: logo?.top, navTop: nav?.top, right: nav?.right, width: window.innerWidth, hidden: getComputedStyle(document.querySelector('nav[aria-label="Sections"]')!).display };
   });

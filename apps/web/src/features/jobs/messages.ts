@@ -36,7 +36,7 @@ export function describeDraftError(error: unknown): JobProblem {
       default:
     }
     if (error.status === 0) {
-      return { kind: "retry", title: "No connection", text: "We couldn’t reach Lily. Check your internet and try again.", canRetry: true };
+      return { kind: "retry", title: "No connection", text: "We couldn’t reach Apptitude. Check your internet and try again.", canRetry: true };
     }
   }
   return { kind: "other", title: "Something went wrong on our side", text: `Please try again in a moment. ${NOT_COUNTED}`, canRetry: true };
@@ -63,7 +63,7 @@ export function describeActionError(error: unknown, action: ActionKind): { text:
       };
     }
     if (error.status === 404) return { text: "We couldn’t find this job. It may have been removed. Go back to your jobs and look again.", stale: false };
-    if (error.status === 0) return { text: `We couldn’t reach Lily, so we didn’t ${verb}. Check your connection and try again.`, stale: false };
+    if (error.status === 0) return { text: `We couldn’t reach Apptitude, so we didn’t ${verb}. Check your connection and try again.`, stale: false };
     if (error.status === 429) {
       return { text: error.retryAfter ? `Too many requests. Please wait ${waitInWords(error.retryAfter)} and try again.` : "Too many requests. Please wait a moment and try again.", stale: false };
     }

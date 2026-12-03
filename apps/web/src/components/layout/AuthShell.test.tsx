@@ -36,7 +36,7 @@ describe("AuthShell", () => {
       </AuthShell>,
     );
     const main = screen.getByRole("main");
-    expect(main).toContainElement(screen.getByRole("link", { name: "Lily home" }));
+    expect(main).toContainElement(screen.getByRole("link", { name: "Apptitude home" }));
     expect(main).toContainElement(screen.getByText("form here"));
   });
 });

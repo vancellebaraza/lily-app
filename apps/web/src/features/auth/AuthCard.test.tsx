@@ -85,7 +85,7 @@ describe("AuthCard tabs", () => {
     expect(screen.getByRole("tab", { name: "Sign Up" })).toHaveAttribute("aria-selected", "true");
     expect(pushState).toHaveBeenCalledWith(null, "", "/signup");
     expect(window.location.pathname).toBe("/signup");
-    expect(document.title).toBe("Create account · Lily");
+    expect(document.title).toBe("Create account · Apptitude");
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument();
   });

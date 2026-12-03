@@ -35,7 +35,7 @@ A hiring marketplace for Kenya, built for the client **Cranford Resource Group**
 - **Extras:** paid courses with video, live classes, chat between an employer and an unlocked
   seeker, in-app notifications. An Android app comes later.
 
-Builder: Vance Baraza, Vancelle Tech Hub (Nairobi). The product name "Lily" and the domain are
+Builder: Vance Baraza, Vancelle Tech Hub (Nairobi). The product name "Apptitude" (it was "Lily") and the domain are
 not final (see section 13).
 
 ## 2. Roles and who may do what

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { JobsBoardPage } from "@/features/seekerjobs/JobsBoardPage";
 
-export const metadata: Metadata = { title: "Jobs · Lily" };
+export const metadata: Metadata = { title: "Jobs · Apptitude" };
 
 export default function SeekerJobsPage() {
   return (

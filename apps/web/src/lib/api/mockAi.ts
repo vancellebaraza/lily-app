@@ -9,7 +9,7 @@ import type { AiCv, AiJobDraft, CreateCvInput, CvSuggestion, JobDraftInput, Seek
 
 export const AI_VERSION = "2026-11-v2";
 export const AI_TEXT =
-  "Lily can use an AI helper to read your CV and suggest improvements, rewrite it, or write one for you. " +
+  "Apptitude can use an AI helper to read your CV and suggest improvements, rewrite it, or write one for you. " +
   "Before anything is sent, phone numbers, email addresses and links are taken out. The result is only shown to you: " +
   "it is not saved and not shared with employers by this step. From this version, your profile may also be used to write " +
   "short summaries that employers see. You can stop using the helper at any time.";

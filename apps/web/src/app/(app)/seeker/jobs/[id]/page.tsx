@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { JobDetailPage } from "@/features/seekerjobs/JobDetailPage";
 
-export const metadata: Metadata = { title: "Job · Lily" };
+export const metadata: Metadata = { title: "Job · Apptitude" };
 
 export default async function SeekerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

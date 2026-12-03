@@ -66,7 +66,7 @@ describe("signupSchema", () => {
   it("makes the person choose seeker or employer", () => {
     const withoutRole: Partial<typeof goodSignup> = { ...goodSignup };
     delete withoutRole.role;
-    expect(messages(signupSchema.safeParse(withoutRole)).role).toBe("Choose how you will use Lily.");
+    expect(messages(signupSchema.safeParse(withoutRole)).role).toBe("Choose how you will use Apptitude.");
     expect(signupSchema.safeParse({ ...goodSignup, role: "admin" }).success).toBe(false);
   });
 });

@@ -162,6 +162,6 @@ test.describe("company profile (phone)", () => {
     await expect(page.getByRole("heading", { name: "Your account was not approved" })).toBeVisible();
     await page.goto("/employer/company");
     await expect(page).toHaveURL(/\/pending-approval$/);
-    await expect(page.getByText("We couldn’t approve this employer account. Please contact Lily support if you think this is a mistake.")).toBeVisible();
+    await expect(page.getByText("We couldn’t approve this employer account. Please contact Apptitude support if you think this is a mistake.")).toBeVisible();
   });
 });

@@ -39,7 +39,7 @@ function Waiting() {
 function CannotReach({ onRetry, embedded = false }: { onRetry: () => void; embedded?: boolean }) {
   const card = (
     <Card role="alert" className="flex flex-col gap-4">
-      <h2 className="text-headline font-semibold">We can’t reach Lily</h2>
+      <h2 className="text-headline font-semibold">We can’t reach Apptitude</h2>
       <p className="text-ink-soft">Check your connection, then try again.</p>
       <Button onClick={onRetry}>Try again</Button>
     </Card>

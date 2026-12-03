@@ -18,7 +18,7 @@ const heading = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Lily",
+  title: "Apptitude",
   description: "Find work and find people to hire in Kenya.",
 };
 

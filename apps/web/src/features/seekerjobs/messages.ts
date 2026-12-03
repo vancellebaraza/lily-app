@@ -25,7 +25,7 @@ export function describeApplyError(error: unknown): ApplyProblem {
     }
     if (error.status === 429) return { kind: "wait", title: "Too many requests", text: `${wait(error.retryAfter)} Nothing was sent.` };
     if (error.status === 0) {
-      return { kind: "retry", title: "No connection", text: "We couldn’t reach Lily, so your application was not sent. Check your internet and try again." };
+      return { kind: "retry", title: "No connection", text: "We couldn’t reach Apptitude, so your application was not sent. Check your internet and try again." };
     }
     if (error.status === 403 || error.status === 422) return { kind: "other", title: "We couldn’t send your application", text: `${error.message} Nothing was sent.` };
   }

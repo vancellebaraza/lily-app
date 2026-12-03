@@ -51,7 +51,7 @@ export function describeAiError(error: unknown): AiProblem {
       return { kind: "file", title: "We couldn’t read that", text: error.message, canRetry: false };
     }
     if (error.status === 0) {
-      return { kind: "retry", title: "No connection", text: "We couldn’t reach Lily. Check your internet and try again.", canRetry: true };
+      return { kind: "retry", title: "No connection", text: "We couldn’t reach Apptitude. Check your internet and try again.", canRetry: true };
     }
   }
   return { kind: "other", title: "Something went wrong on our side", text: `Please try again in a moment. ${NOT_COUNTED}`, canRetry: true };

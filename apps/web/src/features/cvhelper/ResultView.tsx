@@ -139,7 +139,7 @@ export function ResultView({ cv, onRestart }: { cv: AiCv; onRestart: () => void 
         }
         setBanner(
           contact
-            ? "Your profile can’t hold phone numbers, email addresses, links or social media handles in its text. Employers get your contact details from Lily after they unlock your profile. Please take them out of the highlighted places and apply again."
+            ? "Your profile can’t hold phone numbers, email addresses, links or social media handles in its text. Employers get your contact details from Apptitude after they unlock your profile. Please take them out of the highlighted places and apply again."
             : "Your profile couldn’t take this yet. Please check the highlighted places and apply again.",
         );
         const first = Object.keys(error.fields).find((f) => FIELD_PATH.test(f));

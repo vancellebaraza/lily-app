@@ -135,7 +135,7 @@ const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0"
 const SEED: StoredUser[] = [
   seed(uid(1), "seeker@lily.test", "Wanjiru Kamau", "254712345678", "seeker", null, "2026-09-02T08:00:00.000Z"),
   seed(uid(2), "employer@lily.test", "Otieno Traders", "254723456789", "employer", "approved", "2026-10-20T08:00:00.000Z"),
-  seed(uid(3), "admin@lily.test", "Lily Admin", "254734567890", "admin", null),
+  seed(uid(3), "admin@lily.test", "Apptitude Admin", "254734567890", "admin", null),
   seed(uid(11), "brian@seekers.lily.test", "Brian Mutua", "254711000011", "seeker", null, "2026-10-11T10:30:00.000Z"),
   seed(uid(12), "faith@seekers.lily.test", "Faith Chebet", "254711000012", "seeker", null, "2026-10-29T14:10:00.000Z"),
   seed(uid(21), "peter@kamau-hardware.lily.test", "Peter Kamau", "254722000021", "employer", "pending", "2026-11-02T07:45:00.000Z"),
@@ -1807,7 +1807,7 @@ export function createMockFetch(
             422,
             "validation_error",
             contact
-              ? "Your profile text contains a phone number, email address, link or social media handle. Please remove it. Employers get your contact details from Lily once they unlock your profile."
+              ? "Your profile text contains a phone number, email address, link or social media handle. Please remove it. Employers get your contact details from Apptitude once they unlock your profile."
               : "Please fix the highlighted fields.",
             fields,
           );

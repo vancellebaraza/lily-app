@@ -8,8 +8,8 @@ import { roleFromParam, SignupForm } from "./SignupForm";
 export type AuthTab = "login" | "signup";
 
 const TABS: readonly { id: AuthTab; label: string; path: string; title: string }[] = [
-  { id: "login", label: "Login", path: "/login", title: "Log in · Lily" },
-  { id: "signup", label: "Sign Up", path: "/signup", title: "Create account · Lily" },
+  { id: "login", label: "Login", path: "/login", title: "Log in · Apptitude" },
+  { id: "signup", label: "Sign Up", path: "/signup", title: "Create account · Apptitude" },
 ];
 
 /** How long the old form takes to fade out before the new one is put in. */

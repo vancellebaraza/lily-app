@@ -10,8 +10,8 @@ import { RevealOnScroll } from "@/features/landing/RevealOnScroll";
 import "@/features/landing/landing.css";
 
 export const metadata: Metadata = {
-  title: "Lily · Find work. Find people to hire.",
-  description: "Lily connects job seekers and employers across Kenya, with short courses to build skills.",
+  title: "Apptitude · Find work. Find people to hire.",
+  description: "Apptitude connects job seekers and employers across Kenya, with short courses to build skills.",
 };
 
 const frame = "mx-auto w-full max-w-wide px-4 sm:px-8 lg:px-10";
@@ -75,7 +75,7 @@ const footerColumns = [
   {
     title: "Explore",
     links: [
-      { href: "#what-it-is-for", label: "What Lily is for" },
+      { href: "#what-it-is-for", label: "What Apptitude is for" },
       { href: "#how-it-works", label: "How it works" },
       { href: "#courses", label: "Short courses" },
     ],

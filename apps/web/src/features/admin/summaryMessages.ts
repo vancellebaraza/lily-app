@@ -40,7 +40,7 @@ export function describeSummaryError(error: unknown): SummaryProblem {
       default:
     }
     if (error.status === 404) return { kind: "gone", title: "We can’t summarise this one", text: "This employer can’t be found any more. Pick another from the list.", canRetry: false };
-    if (error.status === 0) return { kind: "retry", title: "No connection", text: "We couldn’t reach Lily. Check your internet and try again.", canRetry: true };
+    if (error.status === 0) return { kind: "retry", title: "No connection", text: "We couldn’t reach Apptitude. Check your internet and try again.", canRetry: true };
     if (error.status === 429) {
       return { kind: "busy", title: "Too many requests", text: error.retryAfter ? `Please wait ${waitInWords(error.retryAfter)} and try again.` : "Please wait a moment and try again.", canRetry: true };
     }

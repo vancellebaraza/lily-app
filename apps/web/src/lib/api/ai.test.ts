@@ -200,7 +200,7 @@ describe("mock profile save: no contact details in free text", () => {
     const phone = await failure(api.saveSeekerProfile({ ...input, experience: [{ ...input.experience[0], description: "Call me on 0712 345 678" }] }));
     expect(phone.status).toBe(422);
     expect(phone.fields["experience.0.description"]).toMatch(/phone number/);
-    expect(phone.message).toMatch(/Employers get your contact details from Lily/);
+    expect(phone.message).toMatch(/Employers get your contact details from Apptitude/);
     expect((await failure(api.saveSeekerProfile({ ...input, summary: "Write to jane@example.com" }))).fields.summary).toMatch(/email address/);
     expect((await failure(api.saveSeekerProfile({ ...input, summary: "See https://example.com" }))).fields.summary).toMatch(/link/);
     expect((await failure(api.saveSeekerProfile({ ...input, headline: "ig: janedoe" }))).fields.headline).toMatch(/social media handle/);

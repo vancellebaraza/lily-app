@@ -117,7 +117,7 @@ export function PaymentsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-display font-semibold">Payments</h1>
-        <p className="text-ink-soft">Every payment employers have made through Lily, newest first.</p>
+        <p className="text-ink-soft">Every payment employers have made through Apptitude, newest first.</p>
       </header>
 
       <section aria-labelledby="review-title" className={`flex flex-col gap-2 rounded-card-lg border p-5 ${held ? "border-admin-warn bg-admin-warn-tint" : "border-card-edge bg-surface"}`}>

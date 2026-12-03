@@ -162,7 +162,7 @@ export function JobsBoardPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-display font-semibold">Jobs</h1>
-        <p className="max-w-prose text-ink-soft">Open jobs from employers on Lily, newest first. Pick one to read it and apply.</p>
+        <p className="max-w-prose text-ink-soft">Open jobs from employers on Apptitude, newest first. Pick one to read it and apply.</p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr] lg:items-start">

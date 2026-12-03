@@ -117,7 +117,7 @@ for (const width of [360, 1440]) {
     test("a rejected employer sees the existing message, no action, and passes a scan", async ({ page }) => {
       await signupEmployer(page);
       await rejectCurrentEmployer(page);
-      await expect(page.getByText("We couldn’t approve this employer account. Please contact Lily support if you think this is a mistake.")).toBeVisible();
+      await expect(page.getByText("We couldn’t approve this employer account. Please contact Apptitude support if you think this is a mistake.")).toBeVisible();
       await expect(page.getByRole("link", { name: "Complete your company profile" })).toHaveCount(0);
       await expectNoAxeViolations(page);
     });

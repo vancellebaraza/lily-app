@@ -123,12 +123,12 @@ export function Sidebar({
             aria-hidden="true"
             className="sb-mono absolute top-2 left-2 flex size-10 items-center justify-center rounded-squircle bg-linear-to-b from-surface to-hairline font-editorial text-[1.5rem] leading-none text-hero shadow-tile-dark"
           >
-            L
+            A
           </span>
           <span className="sb-fade absolute top-2 left-[3.75rem] flex h-10 items-center">
-            <span className="text-headline font-semibold tracking-tight">Lily</span>
+            <span className="text-headline font-semibold tracking-tight">Apptitude</span>
           </span>
-          <Link href="/" aria-label="Lily home" aria-hidden={collapsed || undefined} tabIndex={collapsed ? -1 : 0} className="sb-fade sb-home absolute top-2 left-2 h-10 w-24 rounded-squircle" />
+          <Link href="/" aria-label="Apptitude home" aria-hidden={collapsed || undefined} tabIndex={collapsed ? -1 : 0} className="sb-fade sb-home absolute top-2 left-2 h-10 w-[10.25rem] rounded-squircle" />
           <div className="sb-toggle sb-tip-host absolute top-2 left-2">
             <button
               type="button"

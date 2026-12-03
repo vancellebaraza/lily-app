@@ -42,7 +42,7 @@ export function describeMatchError(error: unknown): MatchProblem {
       return { kind: "gone", title: "We can’t explain this one", text: "The job or this candidate is no longer available. Go back and pick again.", canRetry: false };
     }
     if (error.status === 0) {
-      return { kind: "retry", title: "No connection", text: "We couldn’t reach Lily. Check your internet and try again.", canRetry: true };
+      return { kind: "retry", title: "No connection", text: "We couldn’t reach Apptitude. Check your internet and try again.", canRetry: true };
     }
     if (error.status === 429) {
       return { kind: "busy", title: "Too many requests", text: error.retryAfter ? `Please wait ${waitInWords(error.retryAfter)} and try again.` : "Please wait a moment and try again.", canRetry: true };

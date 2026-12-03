@@ -67,7 +67,7 @@ export function EmployerSummary({ employerId }: { employerId: string }) {
                 {data.flags.map((flag) => (
                   <li key={`${flag.kind}-${flag.source}`} className="flex flex-col gap-0.5 rounded-control border border-admin-warn bg-admin-warn-tint px-4 py-3">
                     <p className="font-semibold">
-                      {flagTitle(flag.kind)} <span className="text-small font-normal text-ink-soft">· {flag.source === "rule" ? "checked by Lily" : "noted by AI"}</span>
+                      {flagTitle(flag.kind)} <span className="text-small font-normal text-ink-soft">· {flag.source === "rule" ? "checked by Apptitude" : "noted by AI"}</span>
                     </p>
                     <p dir="auto" className="text-small [overflow-wrap:anywhere]">
                       {flag.message}

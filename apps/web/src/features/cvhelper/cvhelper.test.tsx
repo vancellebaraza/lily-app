@@ -370,7 +370,7 @@ describe("apply: what the profile will not take", { timeout: 20_000 }, () => {
     await u.click(await screen.findByRole("button", { name: "Yes, apply" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("can’t hold phone numbers, email addresses, links or social media handles");
-    expect(alert).toHaveTextContent("Employers get your contact details from Lily after they unlock your profile");
+    expect(alert).toHaveTextContent("Employers get your contact details from Apptitude after they unlock your profile");
     expect(screen.getByText("This looks like it contains a phone number. Please remove it.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "What you did" })).toHaveValue("Call me on 0712 345 678");
     await waitFor(() => expect(screen.getByRole("textbox", { name: "What you did" })).toHaveFocus());

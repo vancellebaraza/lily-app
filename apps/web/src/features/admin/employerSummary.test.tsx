@@ -87,7 +87,7 @@ describe("Summarise this employer", () => {
     expect(await screen.findByRole("heading", { name: "AI-written summary, advice only" })).toHaveFocus();
     expect(screen.getByText("Kamau & Sons Hardware is an employer in retail in Nairobi.")).toBeInTheDocument();
     expect(screen.getByText("Personal email domain")).toBeInTheDocument();
-    expect(screen.getByText(/checked by Lily/)).toBeInTheDocument();
+    expect(screen.getByText(/checked by Apptitude/)).toBeInTheDocument();
     expect(screen.getByText("Unclear business")).toBeInTheDocument();
     expect(screen.getByText(/noted by AI/)).toBeInTheDocument();
     expect(screen.getByText(/A flag is a reason to look closer, not a finding/)).toBeInTheDocument();

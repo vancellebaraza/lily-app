@@ -15,7 +15,7 @@ const sections = [
 ] as const;
 
 const pill =
-  "press inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center gap-2 rounded-pill px-4 text-small font-semibold whitespace-nowrap transition-colors duration-(--motion-duration) ease-calm sm:px-5";
+  "press inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center gap-2 rounded-pill px-4 text-small font-semibold whitespace-nowrap transition-colors duration-(--motion-duration) ease-calm max-[380px]:px-3 sm:px-5";
 
 /**
  * The top bar of the landing page, drawn over the hero card: wordmark on the left, section links

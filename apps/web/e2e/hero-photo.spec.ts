@@ -36,7 +36,7 @@ test("from 1280 up the card is the window minus a 14px inset on the left, right 
     const s = await open(browser, w, 900);
     const m = await s.page.evaluate(() => {
       const card = document.querySelector("section[aria-label='Welcome']")!.getBoundingClientRect();
-      const mark = document.querySelector("header a[aria-label='Lily home']")!.getBoundingClientRect();
+      const mark = document.querySelector("header a[aria-label='Apptitude home']")!.getBoundingClientRect();
       const h1 = document.querySelector("h1")!.getBoundingClientRect();
       return { left: card.left, right: window.innerWidth - card.right, top: card.top, width: card.width, markLeft: mark.left, h1Left: h1.left, vw: window.innerWidth };
     });
@@ -155,7 +155,7 @@ test("text over the hero photo keeps at least 4.5:1 contrast at 1280, 1440, 1898
       document.querySelectorAll("h1 > span").forEach((el, i) => add(`Headline line ${i + 1}`, el));
       add("Supporting text", document.querySelector("section[aria-label='Welcome'] p"));
       document.querySelectorAll("nav[aria-label='Sections'] a").forEach((el) => add(`Nav: ${el.textContent}`, el));
-      add("Wordmark", document.querySelector("header a[aria-label='Lily home']"));
+      add("Wordmark", document.querySelector("header a[aria-label='Apptitude home']"));
       return out;
     });
     await page.addStyleTag({ content: "header *, section[aria-label='Welcome'] * { color: transparent !important; }" });

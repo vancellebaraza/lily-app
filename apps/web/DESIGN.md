@@ -1,6 +1,6 @@
 # Design direction
 
-Lily is a hiring marketplace for Kenya. The brand is not decided, so the look is neutral and
+Apptitude is a hiring marketplace for Kenya. The brand is not decided, so the look is neutral and
 easy to change. The direction is calm and Apple-style in spirit.
 
 No design skill was installed for slices 1 and 2, so that direction was written by hand and was not
@@ -283,7 +283,7 @@ Everything lives in `src/styles/tokens.css`:
 - Size: touch (44px), control (48px) and header heights, plus the narrow and page widths.
 - Motion: `--motion-duration` and the easing. Reduced motion sets the duration to near zero.
 
-To rebrand, edit that file. The wordmark is the text "Lily" in `components/layout/Wordmark.tsx`.
+To rebrand, edit that file. The wordmark is the text "Apptitude" in `components/layout/Wordmark.tsx`.
 
 ## Rules the components follow
 

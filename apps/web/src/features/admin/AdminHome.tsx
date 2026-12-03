@@ -124,7 +124,7 @@ export function AdminHome() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-display font-semibold">Overview</h1>
-        <p className="text-ink-soft">Hello, {user.full_name}. Here is where Lily stands today.</p>
+        <p className="text-ink-soft">Hello, {user.full_name}. Here is where Apptitude stands today.</p>
       </header>
 
       <section aria-label="Totals">
