@@ -181,6 +181,49 @@ export const REASON_MAX = 500;
 export type AdminUser = { id: string; full_name: string; role: "seeker" | "employer"; created_at: string };
 export type AdminUserPage = { items: AdminUser[]; next_cursor: string | null };
 
+/** GET /superadmin/admins: an admin account as a superadmin sees it. */
+export type AdminAccount = {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+/** GET /admin/stats: totals counted by the backend (admins and superadmins may read it). */
+export type AdminStats = {
+  employers_pending: number;
+  employers_approved: number;
+  employers_rejected: number;
+  seekers: number;
+  unlocks: number;
+  payments_needing_review: number;
+};
+
+/** One row of GET /superadmin/audit-log. No meta: it can hold free text. */
+export type AuditEntry = {
+  id: number;
+  action: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  target_type: string | null;
+  target_id: string | null;
+  target_email: string | null;
+  created_at: string;
+};
+export type AuditPage = { items: AuditEntry[]; next_cursor: string | null };
+
+/**
+ * ASSUMED, not in the backend yet: GET /superadmin/stats/signups?days=30|90|365 returns new accounts per UTC
+ * day for the last `days` days, oldest first, every day included (zeros too). Only the mock serves it; the
+ * live app never calls it and shows an empty state.
+ */
+export type SignupDay = { day: string; seekers: number; employers: number };
+
+/** POST /superadmin/admins. There is no role field: the server always makes an admin. Phone is 254 plus 9 digits. */
+export type AdminAccountInput = { full_name: string; email: string; phone: string; password: string };
+
 /** A count worked out by reading pages. `capped` means there were more pages than we read. */
 export type Counted = { count: number; capped: boolean };
 

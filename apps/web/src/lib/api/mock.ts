@@ -43,6 +43,10 @@ type StoredUser = User & {
   created_at?: string;
   approval_reason?: string | null;
   approval_decided_at?: string | null;
+  /** False: a superadmin disabled this admin. They cannot log in and their session stops working. */
+  is_active?: boolean;
+  /** Set when a superadmin removed this admin. The row stays, like the real one, so the email stays taken. */
+  removed_at?: string | null;
 };
 
 /** Where the fake accounts and the fake session cookie live. Tests pass an in-memory one. */
@@ -123,6 +127,8 @@ function seed(
     created_at,
     approval_reason: null,
     approval_decided_at: approval_status === "approved" ? "2026-10-21T09:00:00.000Z" : null,
+    is_active: true,
+    removed_at: null,
   };
 }
 
@@ -136,6 +142,10 @@ const SEED: StoredUser[] = [
   seed(uid(1), "seeker@lily.test", "Wanjiru Kamau", "254712345678", "seeker", null, "2026-09-02T08:00:00.000Z"),
   seed(uid(2), "employer@lily.test", "Otieno Traders", "254723456789", "employer", "approved", "2026-10-20T08:00:00.000Z"),
   seed(uid(3), "admin@lily.test", "Apptitude Admin", "254734567890", "admin", null),
+  // The superadmin demo login, and two more admins for the Admins page (one of them disabled).
+  seed(uid(4), "superadmin@lily.test", "Apptitude Superadmin", "254745678901", "superadmin", null),
+  seed(uid(5), "njeri.admin@lily.test", "Njeri Wambui", "254733000005", "admin", null, "2026-10-02T09:00:00.000Z"),
+  { ...seed(uid(6), "kevin.admin@lily.test", "Kevin Ochieng", "254733000006", "admin", null, "2026-10-15T09:00:00.000Z"), is_active: false },
   seed(uid(11), "brian@seekers.lily.test", "Brian Mutua", "254711000011", "seeker", null, "2026-10-11T10:30:00.000Z"),
   seed(uid(12), "faith@seekers.lily.test", "Faith Chebet", "254711000012", "seeker", null, "2026-10-29T14:10:00.000Z"),
   seed(uid(21), "peter@kamau-hardware.lily.test", "Peter Kamau", "254722000021", "employer", "pending", "2026-11-02T07:45:00.000Z"),
@@ -312,6 +322,8 @@ function withDefaults(user: StoredUser): StoredUser {
     created_at: user.created_at ?? EPOCH,
     approval_reason: user.approval_reason ?? null,
     approval_decided_at: user.approval_decided_at ?? null,
+    is_active: user.is_active ?? true,
+    removed_at: user.removed_at ?? null,
   };
 }
 
@@ -575,10 +587,13 @@ export function createMockFetch(
   const cvAsks = new Map<string, number[]>();
   // The fake storage: only what the contract needs to check. File bytes are never kept.
   const pendingUploads = new Map<string, PendingUpload>();
+  /** A disabled or removed account has no working session, like the real server. */
+  const canSignIn = (user: StoredUser) => user.is_active !== false && !user.removed_at;
 
   function currentUser(): StoredUser | null {
     const id = store.getSession();
-    return users().find((user) => user.id === id) ?? null;
+    const found = users().find((user) => user.id === id) ?? null;
+    return found && canSignIn(found) ? found : null;
   }
 
   function signup(input: Record<string, unknown>): Response {
@@ -626,7 +641,7 @@ export function createMockFetch(
   function login(input: Record<string, unknown>): Response {
     const email = String(input.email ?? "").trim().toLowerCase();
     const found = users().find((user) => user.email === email);
-    if (!found || found.password !== input.password) {
+    if (!found || found.password !== input.password || !canSignIn(found)) {
       return fail(401, "unauthenticated", "Invalid email or password.");
     }
     store.setSession(found.id);
@@ -892,6 +907,195 @@ export function createMockFetch(
         };
       });
     return [...SEED_ADMIN_PAYMENTS, ...real].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+  }
+
+  type AuditSeed = { action: string; actor: string; target: string | null; targetType: string | null; at: string };
+  /**
+   * The pretend audit log: about 90 entries from July to early December, in the backend's own action names
+   * (approvals, payment reviews, application status changes, admin changes), then whatever the superadmin does
+   * in this session. Fixed dates, so it reads the same on every load.
+   */
+  function seedAudit(): AuditSeed[] {
+    const people = users();
+    const employers = people.filter((u) => u.role === "employer").map((u) => u.id);
+    const payments = allAdminPayments().map((p) => p.id);
+    const staff = [uid(3), uid(3), uid(5)]; // the admin does most of the work, Njeri some
+    const rows: AuditSeed[] = [
+      { action: "admin.create", actor: uid(4), target: uid(5), targetType: "user", at: "2026-10-02T09:00:00.000Z" },
+      { action: "admin.create", actor: uid(4), target: uid(6), targetType: "user", at: "2026-10-15T09:00:00.000Z" },
+      { action: "approval.approve", actor: uid(3), target: uid(2), targetType: "user", at: "2026-10-21T09:00:00.000Z" },
+      { action: "approval.reject", actor: uid(3), target: uid(25), targetType: "user", at: "2026-10-25T12:00:00.000Z" },
+      { action: "admin.disable", actor: uid(4), target: uid(6), targetType: "user", at: "2026-11-20T10:30:00.000Z" },
+    ];
+    const start = Date.parse("2026-07-01T05:00:00.000Z");
+    for (let i = 0; i < 86; i++) {
+      const at = new Date(start + Math.floor(i * 1.78 * 86_400_000) + ((i * 37) % 540) * 60_000).toISOString();
+      const by = Date.parse(at) >= Date.parse("2026-10-02T09:00:00.000Z") ? staff[i % 3] : uid(3);
+      const kind = i % 10;
+      if (kind <= 3 && employers.length) rows.push({ action: "approval.approve", actor: by, target: employers[i % employers.length], targetType: "user", at });
+      else if (kind === 4 && employers.length) rows.push({ action: "approval.reject", actor: by, target: employers[(i + 1) % employers.length], targetType: "user", at });
+      else if (kind <= 6 && employers.length) rows.push({ action: "application.status", actor: employers[i % employers.length], target: uid(600 + i), targetType: "application", at });
+      else if (kind === 7 && payments.length) rows.push({ action: "payment.confirm", actor: by, target: payments[i % payments.length], targetType: "payment", at });
+      else if (kind === 8 && payments.length) rows.push({ action: "payment.reject", actor: by, target: payments[(i + 2) % payments.length], targetType: "payment", at });
+      else rows.push({ action: i % 20 === 9 ? "admin.enable" : "admin.disable", actor: uid(4), target: uid(6), targetType: "user", at });
+    }
+    return rows.sort((a, b) => a.at.localeCompare(b.at));
+  }
+  let audit: AuditSeed[] | null = null;
+  const auditRows = () => (audit ??= seedAudit());
+  const record = (actor: string, action: string, target: string) =>
+    auditRows().push({ action, actor, target, targetType: "user", at: new Date(now()).toISOString() });
+
+  /** GET /superadmin/audit-log: newest first, with the backend's filters (actor_id, target_id, action). */
+  function auditLog(query: URLSearchParams): Response {
+    const byId = new Map(users().map((user) => [user.id, user]));
+    const actor = query.get("actor_id");
+    const target = query.get("target_id");
+    const action = query.get("action");
+    const rows = auditRows()
+      .map((entry, index) => ({
+        id: index + 1,
+        action: entry.action,
+        actor_id: entry.actor,
+        actor_email: byId.get(entry.actor)?.email ?? null,
+        target_type: entry.targetType,
+        target_id: entry.target,
+        // Seekers' emails are not on the users row in the real database, so they show as null.
+        target_email: entry.targetType === "user" && entry.target && byId.get(entry.target)?.role !== "seeker" ? (byId.get(entry.target)?.email ?? null) : null,
+        created_at: entry.at,
+      }))
+      .filter((row) => (!actor || row.actor_id === actor) && (!target || row.target_id === target) && (!action || row.action === action))
+      .reverse();
+    return paged(rows, query);
+  }
+
+  /**
+   * New accounts per UTC day (mock only, see SignupDay). The mock has only a handful of accounts, so a fixed
+   * demo series (the same every load) is added to them, otherwise the chart would have nothing to draw.
+   */
+  function signupsByDay(query: URLSearchParams): Response {
+    const span = Number(query.get("days") ?? 30);
+    if (![30, 90, 365].includes(span)) {
+      return fail(422, "validation_error", "Some fields are invalid.", { days: "Use 30, 90 or 365." });
+    }
+    const DAY = 86_400_000;
+    const today = Math.floor(now() / DAY) * DAY;
+    const real = new Map<string, { seekers: number; employers: number }>();
+    for (const user of users()) {
+      if ((user.role !== "seeker" && user.role !== "employer") || !user.created_at) continue;
+      const day = user.created_at.slice(0, 10);
+      const row = real.get(day) ?? { seekers: 0, employers: 0 };
+      if (user.role === "seeker") row.seekers += 1;
+      else row.employers += 1;
+      real.set(day, row);
+    }
+    const days = [];
+    for (let i = span - 1; i >= 0; i--) {
+      const at = today - i * DAY;
+      const day = new Date(at).toISOString().slice(0, 10);
+      const n = Math.floor(at / DAY);
+      const weekday = new Date(at).getUTCDay();
+      const quiet = weekday === 0 || weekday === 6 ? 0 : 1;
+      const seekers = ((n * 7) % 5) * quiet + ((n * 3) % 2) + (real.get(day)?.seekers ?? 0);
+      const employers = (n % 6 === 0 ? 1 : 0) * quiet + (real.get(day)?.employers ?? 0);
+      days.push({ day, seekers, employers });
+    }
+    return json(200, { days });
+  }
+
+  /** GET /admin/stats, counted from the mock accounts and payments. */
+  function adminStats(): Response {
+    const all = users();
+    const employers = (status: string) => all.filter((user) => user.role === "employer" && user.approval_status === status).length;
+    const payments = allAdminPayments();
+    return json(200, {
+      employers_pending: employers("pending"),
+      employers_approved: employers("approved"),
+      employers_rejected: employers("rejected"),
+      seekers: all.filter((user) => user.role === "seeker").length,
+      unlocks: payments.filter((p) => p.status === "paid" && p.target_type === "unlock").length,
+      payments_needing_review: payments.filter((p) => p.status === "needs_review").length,
+    });
+  }
+
+  const adminOut = (user: StoredUser) => ({
+    id: user.id,
+    email: user.email,
+    full_name: user.full_name,
+    phone: user.phone,
+    is_active: user.is_active !== false,
+    created_at: user.created_at ?? EPOCH,
+  });
+
+  /** The superadmin's admin management, as the real /superadmin routes answer. Only role "admin" rows that are not removed. */
+  function superadminRoutes(actorId: string, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): Response | null {
+    if (method === "GET" && path === "/superadmin/audit-log") return auditLog(query);
+    if (method === "GET" && path === "/superadmin/stats/signups") return signupsByDay(query);
+    const live = (user: StoredUser) => user.role === "admin" && !user.removed_at;
+    if (method === "GET" && path === "/superadmin/admins") {
+      const items = users()
+        .filter(live)
+        .sort((a, b) => (a.created_at ?? EPOCH).localeCompare(b.created_at ?? EPOCH) || a.id.localeCompare(b.id))
+        .map(adminOut);
+      return json(200, { items });
+    }
+    if (method === "POST" && path === "/superadmin/admins") {
+      const fields: Record<string, string> = {};
+      // Unknown fields are refused, so nobody can slip in a role.
+      for (const key of Object.keys(body)) {
+        if (!["email", "full_name", "phone", "password"].includes(key)) fields[key] = "This field is not allowed.";
+      }
+      const email = String(body.email ?? "").trim().toLowerCase();
+      const fullName = String(body.full_name ?? "").trim();
+      const phone = String(body.phone ?? "");
+      const password = String(body.password ?? "");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.email = "Enter a valid email address.";
+      if (!fullName) fields.full_name = "Enter the admin's full name.";
+      if (!/^254[17]\d{8}$/.test(phone)) fields.phone = "Enter a valid Kenyan phone number.";
+      if (password.length < 12) fields.password = "Use at least 12 characters.";
+      if (Object.keys(fields).length > 0) return fail(422, "validation_error", "Please fix the highlighted fields.", fields);
+      const all = users();
+      if (all.some((user) => user.email === email)) {
+        return fail(409, "conflict", "An account with that email already exists.", { email: "An account with that email already exists." });
+      }
+      const created: StoredUser = {
+        id: crypto.randomUUID(),
+        email,
+        full_name: fullName,
+        phone,
+        role: "admin",
+        email_verified: true,
+        approval_status: null,
+        password,
+        created_at: new Date(now()).toISOString(),
+        approval_reason: null,
+        approval_decided_at: null,
+        is_active: true,
+        removed_at: null,
+      };
+      store.saveUsers([...all, created]);
+      record(actorId, "admin.create", created.id);
+      return json(201, adminOut(created));
+    }
+    const one = path.match(/^\/superadmin\/admins\/([^/]+)(?:\/(disable|enable))?$/);
+    if (!one) return null;
+    const id = decodeURIComponent(one[1]);
+    const action = one[2];
+    if (!(action ? method === "POST" : method === "DELETE")) return null;
+    const all = users();
+    const target = all.find((user) => user.id === id && live(user));
+    if (!target) return fail(404, "not_found", "Admin not found.");
+    if (!action) {
+      store.saveUsers(all.map((user) => (user.id === id ? { ...user, is_active: false, removed_at: new Date(now()).toISOString() } : user)));
+      record(actorId, "admin.remove", id);
+      return new Response(null, { status: 204 });
+    }
+    const active = action === "enable";
+    if ((target.is_active !== false) === active) return fail(409, "conflict", `This admin is already ${active ? "enabled" : "disabled"}.`);
+    const updated = { ...target, is_active: active };
+    store.saveUsers(all.map((user) => (user.id === id ? updated : user)));
+    record(actorId, active ? "admin.enable" : "admin.disable", id);
+    return json(200, adminOut(updated));
   }
 
   /** GET /admin/payments: newest first, filtered by status, with the total held for review whatever the filter. */
@@ -1718,7 +1922,23 @@ export function createMockFetch(
       return fail(403, "forbidden", "Your session check failed. Refresh the page and try again.");
     }
 
+    if (path.startsWith("/superadmin/")) {
+      if (user.role !== "superadmin") return fail(403, "forbidden", "Only superadmins can use this.");
+      const answer = superadminRoutes(user.id, method, path, query, body);
+      if (answer) return answer;
+    }
+
+    // Like the backend, a superadmin may read the admin totals and lists, and approve or reject employers
+    // (admin_read). Resolving a held payment and the AI tools stay admin only.
+    const superadminDecision = method === "POST" && /^\/admin\/approvals\/[^/]+\/(approve|reject)$/.test(path);
+    if (user.role === "superadmin" && (method === "GET" || superadminDecision) && path.startsWith("/admin/") && !path.startsWith("/admin/ai/")) {
+      if (path === "/admin/stats") return adminStats();
+      const answer = admin(method, path, query, body);
+      if (answer) return answer;
+    }
+
     if (path.startsWith("/admin/")) {
+      if (path === "/admin/stats" && method === "GET" && user.role === "admin") return adminStats();
       if (user.role !== "admin") return fail(403, "forbidden", "Only admins can use this.");
       const answer = admin(method, path, query, body);
       if (answer) return answer;

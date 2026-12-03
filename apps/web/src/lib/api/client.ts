@@ -1,4 +1,9 @@
 import type {
+  AdminStats,
+  AuditPage,
+  SignupDay,
+  AdminAccount,
+  AdminAccountInput,
   AdminPaymentPage,
   AdminUserPage,
   Approval,
@@ -188,6 +193,57 @@ export function createApi(fetchImpl: FetchLike, baseUrl = "/api") {
         token,
         new_password: newPassword,
       }),
+    /** Admin or superadmin: the totals the backend counts (employers by status, seekers, held payments). */
+    getAdminStats: () => request<AdminStats>("GET", "/admin/stats"),
+    /**
+     * Admin or superadmin: every payment started at or after `since` (all of them when null), newest first.
+     * Reads page after page with no upper limit; because the list is newest first it stops at the first
+     * payment older than `since`. A cursor seen twice ends the loop, so a server fault can't spin forever.
+     */
+    async listAdminPaymentsSince(since: string | null): Promise<{ items: AdminPaymentPage["items"]; pages: number }> {
+      const items: AdminPaymentPage["items"] = [];
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      let pages = 0;
+      const from = since ? Date.parse(since) : Number.NEGATIVE_INFINITY;
+      for (;;) {
+        const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+        if (cursor) query.set("cursor", cursor);
+        const page: AdminPaymentPage = await request("GET", `/admin/payments?${query}`);
+        pages++;
+        for (const item of page.items) {
+          if (Date.parse(item.created_at) < from) return { items, pages };
+          items.push(item);
+        }
+        cursor = page.next_cursor;
+        if (!cursor || seen.has(cursor)) return { items, pages };
+        seen.add(cursor);
+      }
+    },
+    /** Admin or superadmin: every payment, newest first, read in pages. `capped` when there were more. */
+    listAllAdminPayments: () => readPages<AdminPaymentPage["items"][number]>("/admin/payments", {}),
+    /** Superadmin: one page of the audit log, newest first. Filters are the backend's: action, actor_id, target_id. */
+    listAudit: (params: { cursor?: string | null; limit?: number; action?: string; actor_id?: string; target_id?: string }) => {
+      const query = new URLSearchParams({ limit: String(params.limit ?? 50) });
+      if (params.cursor) query.set("cursor", params.cursor);
+      if (params.action) query.set("action", params.action);
+      if (params.actor_id) query.set("actor_id", params.actor_id);
+      if (params.target_id) query.set("target_id", params.target_id);
+      return request<AuditPage>("GET", `/superadmin/audit-log?${query}`);
+    },
+    /** Superadmin: the newest audit log entries. */
+    recentAudit: (limit = 8) => request<AuditPage>("GET", `/superadmin/audit-log?limit=${limit}`),
+    /** ASSUMED endpoint (see SignupDay): mock mode only. */
+    signupsByDay: async (days: 30 | 90 | 365) => (await request<{ days: SignupDay[] }>("GET", `/superadmin/stats/signups?days=${days}`)).days,
+    /** Superadmin: every admin that is not removed, oldest first. */
+    listAdmins: async () => (await request<{ items: AdminAccount[] }>("GET", "/superadmin/admins")).items,
+    /** Superadmin: add an admin. 409 when the email already has an account. */
+    createAdmin: (input: AdminAccountInput) => request<AdminAccount>("POST", "/superadmin/admins", input),
+    /** Superadmin: the admin can no longer log in, and their open sessions end. */
+    disableAdmin: (id: string) => request<AdminAccount>("POST", `/superadmin/admins/${encodeURIComponent(id)}/disable`),
+    enableAdmin: (id: string) => request<AdminAccount>("POST", `/superadmin/admins/${encodeURIComponent(id)}/enable`),
+    /** Superadmin: remove for good. Cannot be undone; the email stays taken. Answers 204. */
+    removeAdmin: (id: string) => request<void>("DELETE", `/superadmin/admins/${encodeURIComponent(id)}`),
     /** Any employer, whatever the approval status, can read and fill in their own company profile. */
     getCompanyProfile: () => request<CompanyProfile>("GET", "/employers/me"),
     /** Replaces the whole profile. */
