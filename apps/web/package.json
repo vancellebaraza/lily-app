@@ -6,6 +6,7 @@
     "dev": "next dev --port 3010",
     "build": "next build",
     "start": "next start --port 3010",
+    "start:e2e": "next start --port 3012",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

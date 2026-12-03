@@ -84,8 +84,10 @@ test("the bell swings on keyboard focus, and none of that motion runs with reduc
   });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeFocused();
-  const names = await page.evaluate(() => (window as unknown as { __swing: string[] }).__swing);
-  expect(names).toContain("hb-swing");
+  // The animation starts on the next frame, after focus, so wait for it instead of reading once.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __swing: string[] }).__swing))
+    .toContain("hb-swing");
   await motion.close();
 
   const reduced = await browser.newContext({ ...devices["Desktop Chrome"], viewport: { width: 1440, height: 800 }, reducedMotion: "reduce" });

@@ -987,7 +987,8 @@ export function createMockFetch(
 
   /** Mock mode only: a newly published job gets two made-up applicants, so the employer's first look is not empty. */
   function seedApplicants(job: Job): MockApplication[] {
-    const at = [...job.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    // From the title, not the id: the id is made from the clock, so the same job would get different people each run.
+    const at = [...job.title].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
     return [0, 1].map((n) => ({
       id: `00000000-0000-4000-9a00-${String(now() % 1_000_000_000).padStart(9, "0")}${String(applicationSerial.n++ % 1000).padStart(3, "0")}`,
       seeker_id: MOCK_CANDIDATES[(at + n * 3) % MOCK_CANDIDATES.length].candidate_id,
