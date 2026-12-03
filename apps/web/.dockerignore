@@ -1,0 +1,31 @@
+# Keep the build context small and keep local files out of the image.
+node_modules
+.next
+.next-*
+out
+coverage
+test-results
+playwright-report
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# local settings and secrets
+.env
+.env.*
+!.env.example
+
+# tests and tooling the image does not need
+e2e
+**/*.test.ts
+**/*.test.tsx
+vitest.config.mts
+vitest.setup.ts
+playwright.config.ts
+.claude
+AGENTS.md
+CLAUDE.md
+*.md
+Dockerfile
+.dockerignore
+.git
+.gitignore
