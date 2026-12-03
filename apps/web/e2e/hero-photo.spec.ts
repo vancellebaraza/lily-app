@@ -16,13 +16,13 @@ async function open(browser: Browser, width: number, height: number, deviceScale
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/", { waitUntil: "load" });
-  await page.locator("img[src*='hero-kenya']").first().evaluate((img: HTMLImageElement) => img.decode());
+  await page.locator("img[src*='landing-hero']").first().evaluate((img: HTMLImageElement) => img.decode());
   return { page, close: () => context.close() };
 }
 
 async function measure(page: Page) {
   return page.evaluate(() => {
-    const img = document.querySelector("img[src*='hero-kenya']") as HTMLImageElement;
+    const img = document.querySelector("img[src*='landing-hero']") as HTMLImageElement;
     const card = img.closest("section") as HTMLElement;
     const i = img.getBoundingClientRect();
     const c = card.getBoundingClientRect();

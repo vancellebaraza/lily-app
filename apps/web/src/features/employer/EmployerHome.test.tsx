@@ -66,7 +66,7 @@ describe("employer welcome card", () => {
     expect(within(heading()).getByText("Otieno").tagName).toBe("EM");
     expect(screen.getByText("Add your company details so candidates know who you are.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Set up your company" })).toHaveAttribute("href", "/employer/company");
-    expect(document.querySelector("section[aria-labelledby=welcome-title] img")).toHaveAttribute("src", "/images/auth-graduates.png");
+    expect(document.querySelector("section[aria-labelledby=welcome-title] img")).toHaveAttribute("src", "/images/dashboard-banner.jpg");
   });
 
   it("when complete says so and the pill becomes Edit company profile", () => {

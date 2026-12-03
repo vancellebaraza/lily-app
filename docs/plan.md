@@ -191,7 +191,7 @@ New only, no existing token changed: `--container-hero-content` (90rem, the hero
 has no width cap from 1280px and stays 14px from the edges), `--radius-auth-frame` (the hero radius),
 `--auth-frame-inset` (14px), `--auth-split-photo` and `--auth-split-form` (55fr and 45fr), `--text-auth-heading`
 (34px) and `--text-auth-heading-lg` (44px), `--motion-auth-photo` (1200ms), `--motion-auth-rise` (300ms) and
-`--motion-auth-step` (40ms). Login photo: `public/images/auth-graduates.png`. Rules are in `apps/web/DESIGN.md`.
+`--motion-auth-step` (40ms). Login photo: `public/images/auth-side.jpg`. Rules are in `apps/web/DESIGN.md`.
 
 ### Colours
 

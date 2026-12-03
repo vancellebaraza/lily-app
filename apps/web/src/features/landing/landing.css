@@ -49,8 +49,9 @@
       linear-gradient(
         to right,
         rgb(11 24 41 / 0.9) var(--shade-from),
-        rgb(11 24 41 / 0.66) calc(var(--shade-from) + 394px),
-        transparent calc(var(--shade-from) + 760px)
+        rgb(11 24 41 / 0.82) calc(var(--shade-from) + 394px),
+        rgb(11 24 41 / 0.5) calc(var(--shade-from) + 620px),
+        transparent calc(var(--shade-from) + 840px)
       );
   }
 }

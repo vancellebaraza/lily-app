@@ -112,14 +112,14 @@ export default function Landing() {
             className="relative isolate flex min-h-[min(max(44rem,200vw),56rem)] flex-col justify-end overflow-hidden rounded-hero bg-hero shadow-hero sm:min-h-[46rem] xl:h-[clamp(36rem,calc(100svh-2rem),54rem)] xl:justify-center"
           >
             <Image
-              src="/images/hero-kenya.jpg"
-              alt=""
-              width={1456}
-              height={819}
+              src="/images/landing-hero.jpg"
+              alt="A smiling candidate in a job interview"
+              width={2000}
+              height={1333}
               priority
               quality={90}
               sizes="(min-width: 1280px) 1536px, 100vw"
-              className="hero-photo hero-photo-mask absolute top-0 left-0 -z-20 h-full w-full object-cover object-[80%_center] max-xl:h-[76%] sm:object-right xl:right-0 xl:left-auto xl:h-[54rem] xl:w-[96rem] xl:max-w-none"
+              className="hero-photo hero-photo-mask absolute top-0 left-0 -z-20 h-full w-full object-cover object-[59%_30%] max-xl:h-[76%] xl:right-0 xl:left-auto xl:h-[54rem] xl:w-[96rem] xl:max-w-none"
             />
             {/* Phone and tablet: the photo fills the top 76% and a strong gradient rises from the
                 bottom, solid where the photo ends, so the text sits on navy and the faces stay clear.

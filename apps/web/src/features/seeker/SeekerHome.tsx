@@ -46,14 +46,14 @@ function WelcomeCard({ user, profile }: { user: User; profile: SeekerProfile }) 
         aria-labelledby="welcome-title"
         className="rounded-welcome bg-hero text-on-hero shadow-hero relative isolate flex h-full min-h-[40rem] flex-col justify-end overflow-hidden @xl:min-h-[30rem] @xl:justify-between"
       >
-        <div aria-hidden="true" className="absolute inset-0 -z-30">
+        <div className="absolute inset-0 -z-30">
           <Image
-            src="/images/hero-kenya.jpg"
-            alt=""
+            src="/images/dashboard-banner.jpg"
+            alt="Three colleagues smiling at a table, one waving"
             fill
             quality={85}
-            sizes="(min-width: 1024px) 60vw, 100vw"
-            className="origin-right object-cover object-[97%_0%] @[26rem]:scale-[1.15] @xl:scale-100 @xl:object-[88%_20%]"
+            sizes="(min-width: 1024px) min(60vw, 1140px), 100vw"
+            className="origin-right object-cover object-[52%_30%] @xl:scale-[1.3] @xl:object-[100%_35%]"
           />
         </div>
         {/* A faint darkening over the whole photo, then a gradient that is strongest where the text is:

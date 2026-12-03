@@ -16,16 +16,15 @@ vi.mock("next/image", () => ({
 import { AuthShell } from "./AuthShell";
 
 describe("AuthShell", () => {
-  it("shows the graduates photo as decoration, with no text over it", () => {
+  it("shows the side photo with alt text and no text over it", () => {
     const { container } = render(
       <AuthShell>
         <p>form here</p>
       </AuthShell>,
     );
     const photo = container.querySelector("img")!;
-    expect(photo).toHaveAttribute("src", "/images/auth-graduates.png");
-    expect(photo).toHaveAttribute("alt", "");
-    expect(photo.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(photo).toHaveAttribute("src", "/images/auth-side.jpg");
+    expect(photo).toHaveAttribute("alt", "Two young professionals smiling outside an office");
     expect(photo.parentElement).toHaveTextContent("");
     expect(photo).toHaveAttribute("data-sizes", "(min-width: 1024px) 55vw, 100vw");
   });

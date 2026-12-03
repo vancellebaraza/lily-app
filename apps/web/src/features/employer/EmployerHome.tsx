@@ -198,9 +198,10 @@ export function EmployerHome() {
     <div className={`${intro ? "shell-intro " : ""}grid gap-6 lg:grid-cols-12`}>
       <WelcomeCard
         photo={{
-          src: "/images/auth-graduates.png",
-          narrowPosition: "object-[18%_0%]",
-          widePosition: "@xl:object-[15%_20%]",
+          src: "/images/dashboard-banner.jpg",
+          alt: "Three colleagues smiling at a table, one waving",
+          narrowPosition: "object-[8%_30%]",
+          widePosition: "@xl:object-[0%_35%]",
         }}
         greeting="Welcome,"
         name={firstNameOf(user.full_name)}

@@ -83,9 +83,9 @@ The login and signup screens use one frame, drawn by `AuthShell` in the `(auth)`
 stays mounted when someone switches between the two (no flash, the photo never re-animates). Only the form side
 changes, with the card's own tab fade.
 
-- **Photo:** `public/images/auth-graduates.png` (a graduate in a black gown and a man in a suit with a laptop,
-  the red "Jobs Skills Career Growth" banner behind them). `next/image` with `fill`, `priority`, quality 85,
-  `sizes="(min-width: 1024px) 55vw, 100vw"`, `object-cover`. Empty alt (decoration). Nothing over the faces: no
+- **Photo:** `public/images/auth-side.jpg` (a young man in a suit and a young woman with a tablet, outside an
+  office building). `next/image` with `fill`, quality 85, no `priority`,
+  `sizes="(min-width: 1024px) 55vw, 100vw"`, `object-cover`. Short alt text. Nothing over the faces: no
   text, no overlay, no blur, no glass. `auth-background.jpg` is no longer used by any code.
 - **Desktop (1024px and up):** cream page (`--color-cream`). One container with `--radius-auth-frame` (the hero
   radius), inset `--auth-frame-inset` (14px) from the window edges, `min-height: max(40rem, 100svh - 2 x inset)`
@@ -178,9 +178,9 @@ changes, with the card's own tab fade.
 
 Redesigned from a reference (the owner's Alumni Challenge home page): the feel, not the brand, logo or
 wording. A large rounded hero card (`--radius-hero`, 30px) inset 12px (16px from 640px up, 14px from 1280px up) from the
-screen edges with a soft large shadow (`--shadow-hero`). The photo (`public/images/hero-kenya.jpg`,
-`next/image` with `fill`, `priority`, quality 90, `sizes`) fills it. Its left third is dark navy, so the
-text sits on it with only a soft gradient from the left edge. No blur, no wash, no glass.
+screen edges with a soft large shadow (`--shadow-hero`). The photo (`public/images/landing-hero.jpg`, a smiling candidate in a job
+interview, `next/image` with `priority`, quality 90, `sizes`, short alt text) fills it. The face sits right of
+the headline; the left side is dark, and a soft gradient from the left edge keeps the text readable. No blur, no wash, no glass.
 Inside the card: wordmark (white), a solid dark pill of anchors (How it works, For job seekers, For
 employers, Courses; shown from 1024px), and Log in (dark) and Get started (light, arrow) on the right,
 or one Open app when signed in. On a phone the anchors are hidden and the wordmark and both pills stay.
@@ -370,7 +370,7 @@ enter-only `PageEnter` fade.
 
 `/seeker`, built in `features/seeker/`. A 12-column grid from 1024px: the welcome card (8 columns) beside "Your profile" and "Your CV" (4), then three "Soon" cards (4 each). One column on phones.
 
-- **Welcome card:** navy `--radius-shell` card with `hero-kenya.jpg`. "Welcome," (or "Welcome back," once the profile has anything in it), then the first name in italic serif (`--text-welcome`, 56px from 640px, cut at 24 characters). A line, then a primary button to the profile ("Complete your profile", "Edit profile" at 100). Under it a three-number strip: Profile %, CV, Email. All three are real data; nothing is invented.
+- **Welcome card:** navy `--radius-shell` card with `dashboard-banner.jpg`. "Welcome," (or "Welcome back," once the profile has anything in it), then the first name in italic serif (`--text-welcome`, 56px from 640px, cut at 24 characters). A line, then a primary button to the profile ("Complete your profile", "Edit profile" at 100). Under it a three-number strip: Profile %, CV, Email. All three are real data; nothing is invented.
 - **Two photo layouts** (`app-shell.css`): narrow and tall (phones and 1024 to 1439px) the photo fills the card and a gradient rises from the bottom; wide (640 to 1023px and 1440px up) the photo is the right 60% and fades into the navy, text on the navy side. Faces stay clear of the text; the photo has no blur and nothing over the faces.
 - **Contrast** (worst pixel behind each line, white text, measured by `e2e/seeker-home.spec.ts`): 360px 6.28, 768px 6.52, 1024px 8.55, 1440px 11.9. Minimum is 4.5.
 - **Your profile:** a `role="meter"` ring (the API's `completeness`, never recomputed), "n of 8 done", up to three missing items and "and N more", "Add details". At 100: "Everything is in place" and a quiet "Edit profile". The missing list is one pure helper, `missing.ts`.
@@ -469,7 +469,7 @@ Replaces the welcome card, profile card, CV card and surface details in "Seeker 
 
 `/employer` and `/pending-approval` use the same look as the seeker home. The pieces both homes could share live in `components/home/HomeParts.tsx` (card surface, dark pill, card title with glossy tile, Soon card, welcome card); the employer home uses them and the seeker home keeps its own copies, untouched.
 
-- **Welcome card:** `auth-graduates.png` fills the card under the same faint darkening and navy gradient, radius and floating stat strip as the seeker card. "Welcome," then the first name in italic, one white. Line: "Add your company details so candidates know who you are." or "Your company profile is complete."; pill "Set up your company" or "Edit company profile". Stats: Approval, Company profile (n of 6), Email.
+- **Welcome card:** `dashboard-banner.jpg` fills the card under the same faint darkening and navy gradient, radius and floating stat strip as the seeker card. "Welcome," then the first name in italic, one white. Line: "Add your company details so candidates know who you are." or "Your company profile is complete."; pill "Set up your company" or "Edit company profile". Stats: Approval, Company profile (n of 6), Email.
 - **Photo placement:** the faces are on the left of this photo, so on a wide card (container 36rem and up) the text sits on the right with the gradient strongest at the right (`object-position` 15% 20%). On a narrow card the text sits at the bottom (`object-position` 18% 0%). Both faces show at 360, 390, 768, 1024 and 1440.
 - **Right column:** "Your company" (blue tile, the ring with "n of 6", "Still to add" list, dark "Add details" pill; complete: "Everything is in place" and a quiet "Edit company profile") and "Next step" (teal tile, one plain line, no button).
 - **Soon cards:** "Your jobs", "Find talent", "Unlocked contacts": two-line empty state and a Soon chip, no buttons, no numbers.

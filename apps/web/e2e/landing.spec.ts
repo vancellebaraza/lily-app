@@ -122,7 +122,7 @@ test("the hero photo is the largest paint, and the page does not shift (producti
   testInfo.annotations.push({ type: "metrics", description: JSON.stringify(m) });
   console.log("LANDING_METRICS", JSON.stringify(m));
   expect(m.lcp?.el).toBe("IMG");
-  expect(m.lcp?.src).toContain("hero-kenya");
+  expect(m.lcp?.src).toContain("landing-hero");
   expect(m.cls).toBeLessThan(0.001);
   await context.close();
 });

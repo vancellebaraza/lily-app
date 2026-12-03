@@ -110,15 +110,15 @@ describe("Landing page", () => {
     render(<Landing />);
     const main = screen.getByRole("main");
     expect(main.textContent).not.toMatch(/\d/);
-    expect(screen.queryAllByRole("img")).toHaveLength(0); // the only picture is the decorative photo
+    expect(screen.queryAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(["/images/landing-hero.jpg"]); // the only picture is the hero photo
     const footer = within(screen.getByRole("contentinfo"));
     for (const link of footer.getAllByRole("link")) {
       expect(link.getAttribute("href")).toMatch(/^(#|\/)/);
     }
   });
 
-  it("marks the photo as decoration", () => {
+  it("describes the hero photo in its alt text", () => {
     render(<Landing />);
-    expect(document.querySelector('img[src="/images/hero-kenya.jpg"]')).toHaveAttribute("alt", "");
+    expect(document.querySelector('img[src="/images/landing-hero.jpg"]')).toHaveAttribute("alt", "A smiling candidate in a job interview");
   });
 });

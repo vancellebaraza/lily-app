@@ -80,7 +80,7 @@ test("the forgot-password link opens the reset request page", async ({ page }) =
 
 test("the photo panel stays the same element when switching between login and signup", async ({ page }) => {
   await page.goto("/login");
-  const photo = page.locator("img[src*='auth-graduates']").first();
+  const photo = page.locator("img[src*='auth-side']").first();
   await expect(photo).toBeVisible();
   await photo.evaluate((img) => ((img as HTMLElement).dataset.kept = "yes"));
   await page.getByRole("link", { name: "Sign up" }).click();

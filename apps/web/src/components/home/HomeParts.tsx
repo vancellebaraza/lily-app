@@ -81,9 +81,9 @@ export type WelcomeStat = { label: string; value: string };
  *
  * The card reads its own width (a container query): on a narrow card (a phone, or 1024px with the
  * sidebar open) the text sits at the bottom and the gradient rises from the bottom; on a wide card the
- * text sits on the right, where this photo has room (its faces are on the left), and the gradient is
- * strongest at the right. No blur. `narrowPosition` and `widePosition` are the photo's object-position
- * on each layout, picked so both faces show and none sits behind text.
+ * text sits on the right and the gradient is strongest at the right, so the photo's main face should
+ * be on its left. No blur. `narrowPosition` and `widePosition` are the photo's object-position on each
+ * layout, picked so the main face shows clear of the text.
  */
 export function WelcomeCard({
   photo,
@@ -93,7 +93,7 @@ export function WelcomeCard({
   action,
   stats,
 }: {
-  photo: { src: string; narrowPosition: string; widePosition: string };
+  photo: { src: string; alt: string; narrowPosition: string; widePosition: string };
   greeting: string;
   name: string;
   line: string;
@@ -106,20 +106,20 @@ export function WelcomeCard({
         aria-labelledby="welcome-title"
         className="relative isolate flex h-full min-h-[44rem] flex-col justify-end overflow-hidden rounded-welcome bg-hero text-on-hero shadow-hero @xl:min-h-[30rem] @xl:justify-between"
       >
-        <div aria-hidden="true" className="absolute inset-0 -z-30">
+        <div className="absolute inset-0 -z-30">
           <Image
             src={photo.src}
-            alt=""
+            alt={photo.alt}
             fill
             quality={85}
-            sizes="(min-width: 1024px) 60vw, 100vw"
+            sizes="(min-width: 1024px) min(60vw, 880px), 100vw"
             className={`object-cover ${photo.narrowPosition} ${photo.widePosition}`}
           />
         </div>
         <div aria-hidden="true" className="absolute inset-0 -z-20 bg-hero/20" />
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,rgb(11_24_41/0.94)_38%,rgb(11_24_41/0.66)_54%,transparent_70%)] @xl:bg-[linear-gradient(to_left,rgb(11_24_41/0.95)_0%,rgb(11_24_41/0.88)_36%,rgb(11_24_41/0.55)_50%,transparent_64%)]"
+          className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,var(--color-hero)_0%,rgb(11_24_41/0.94)_38%,rgb(11_24_41/0.66)_54%,transparent_70%)] @xl:bg-[linear-gradient(to_left,rgb(11_24_41/0.95)_0%,rgb(11_24_41/0.9)_44%,rgb(11_24_41/0.6)_56%,transparent_70%)]"
         />
 
         <div className="flex flex-col items-start gap-4 px-6 pt-8 @xl:ml-auto @xl:w-[22rem] @xl:px-0 @xl:pt-10 @xl:pr-10">
