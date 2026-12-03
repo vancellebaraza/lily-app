@@ -13,6 +13,7 @@ from app.api import (
     admin,
     admin_ai,
     ai,
+    announcements,
     auth,
     candidates,
     employers,
@@ -125,6 +126,8 @@ def create_app() -> FastAPI:
     app.include_router(ai.router, prefix="/api")
     app.include_router(admin_ai.router, prefix="/api")
     app.include_router(superadmin.router, prefix="/api")
+    app.include_router(announcements.staff_router, prefix="/api")
+    app.include_router(announcements.seeker_router, prefix="/api")
     declare_and_check_routes(app)
     return app
 

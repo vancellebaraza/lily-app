@@ -880,6 +880,48 @@ should keep polling as before and may see `pending` for a moment after the provi
 the job cannot be queued the answer is still **200** and the once-a-minute sweep finishes the work
 (for 24 hours). Only the first callback for a payment is stored; later ones change nothing.
 
+## Announcements: built
+
+Notices written by admins and superadmins and shown to every job seeker. Removing one is a soft
+remove: it disappears for everyone at once and cannot be brought back. Every create and remove is
+written to the audit log (`announcement.create`, `announcement.remove`, target type
+`announcement`).
+
+```
+announcement = {id, title, body, author_id, author_name, created_at, read_count}
+seeker_announcement = {id, title, body, created_at, read: bool}
+```
+
+### POST /api/admin/announcements: built
+Role `admin` or `superadmin` (others **403**, signed-out **401**, no CSRF token **403**). Body
+`{title, body}`; nothing else is accepted (any other field, `audience` and `author_id` included, is
+a **422**). `title` is 1 to 120 characters and `body` 1 to 2000, both trimmed; blank is a **422**.
+Returns **201** with an `announcement` (`read_count` 0). The audience is always job seekers.
+
+At most 10 per author in any 24 hours, removed ones included. The 11th is **429** `rate_limited`
+with `Retry-After` set to the seconds until the oldest of the 10 is a day old.
+
+### GET /api/admin/announcements: built
+Role `admin` or `superadmin`. `?limit=20&cursor=`, limit 1 to 100. Live announcements from every
+author, newest first, keyset paged by `(created_at, id)`. Returns
+`{items: [announcement], next_cursor}`. `read_count` is how many job seekers have read it.
+
+### DELETE /api/admin/announcements/{id}: built
+Role `admin` or `superadmin`, any author's announcement. **204**. **404** when it does not exist or
+was already removed.
+
+### GET /api/seekers/me/announcements: built
+Role `seeker`. `?limit=20&cursor=`, limit 1 to 100. Live announcements, newest first, keyset paged
+by `(created_at, id)`. Returns `{items: [seeker_announcement], next_cursor, unread_count}`.
+`unread_count` counts every live announcement this seeker has not read, not just this page. No
+author is shown.
+
+### POST /api/seekers/me/announcements/{id}/read: built
+Role `seeker`. **204**. Reading one twice is fine. **404** for an unknown or removed announcement.
+
+### POST /api/seekers/me/announcements/read-all: built
+Role `seeker`. Marks every live announcement read. **204**, also when there is nothing to mark.
+
 ## Courses: planned
 
 - `GET /api/courses`

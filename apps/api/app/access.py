@@ -124,6 +124,7 @@ admin_only = Access("admin")  # resolve payments, AI employer summaries
 # What admins read, and employer approvals: superadmin may do these too.
 admin_read = Access("admin", "superadmin")
 superadmin_only = Access("superadmin")  # managing admin accounts
+staff = Access("admin", "superadmin")  # announcements: writing and removing them
 seeker_or_employer = Access("seeker", "employer", approved=False)
 
 
