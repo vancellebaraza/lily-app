@@ -1,0 +1,272 @@
+/*
+ * Admin console theme (admin and superadmin only). ONE file for every colour, size, radius, shadow and
+ * motion value of the admin shell and dashboard. Change the palette here; no admin component holds a raw
+ * colour or a one-off size. Seeker and employer screens never use these names, so they are unaffected.
+ *
+ * The look follows the Alumni Challenge staff dashboard: a warm ivory canvas, deep warm ink, one blue
+ * accent, a yellow fill for the one tile that needs attention, a deep navy floating sidebar, 3D icon tiles,
+ * pill controls, hairline borders with barely-there warm shadows, and a serif for big numbers and the greeting.
+ */
+
+@theme {
+  /* ---- Palette ---- */
+  --color-ac-brand: #0173a8; /* the accent: bars, active tiles, the active period. White on it 5.2:1 */
+  --color-ac-brand-ink: #016a9b; /* accent text and links, 5:1 or more on canvas, surface and sunken */
+  --color-ac-brand-strong: #015f8a; /* hover and pressed */
+  --color-ac-brand-soft: #e4f1f8;
+  --color-ac-gold: #84600a; /* dark amber, safe for text */
+  --color-ac-gold-soft: #fff3bf; /* the "biggest" note behind the bars */
+  --color-ac-gold-fill: #fece01; /* the attention tile. Ink 11.9:1 on it */
+  --color-ac-ink: #1b1713;
+  --color-ac-muted: #5a5248; /* labels, 4.5:1+ on canvas, surface and sunken */
+  --color-ac-faint: #6a6155;
+  --color-ac-line: #e7dfd0; /* card borders */
+  --color-ac-line-strong: #d2c8b4; /* control borders, empty bars */
+  --color-ac-canvas: #faf6ee; /* the page */
+  --color-ac-surface: #fffdf9; /* cards, inputs */
+  --color-ac-sunken: #f2ecdf; /* quiet fills inside a card, bar tracks, the period switch */
+  --color-ac-side: #0a2638; /* the sidebar. White on it 15:1 */
+  --color-ac-danger: #b01a27;
+  --color-ac-danger-soft: #fbe8e4;
+  --color-ac-ok: #15703a;
+  --color-ac-ok-soft: #e6f4ea;
+  --color-ac-white: #ffffff; /* text and hairlines on the sidebar and the dark button */
+  --color-ac-black: #000000;
+
+  /* ---- Type ---- */
+  --font-ac-sans: var(--font-ac-sans-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-ac-serif: var(--font-ac-serif-face), "Iowan Old Style", "Times New Roman", serif;
+  --text-ac-caption: 0.75rem;
+  --text-ac-caption--line-height: 1.125rem;
+  --text-ac-small: 0.875rem;
+  --text-ac-small--line-height: 1.375rem;
+  --text-ac-body: 1rem;
+  --text-ac-body--line-height: 1.625rem;
+  --text-ac-lead: 1.125rem;
+  --text-ac-lead--line-height: 1.75rem;
+  --text-ac-heading: 1.25rem;
+  --text-ac-heading--line-height: 1.75rem;
+  --text-ac-display: 2.25rem; /* the greeting and the tile numbers (serif) */
+  --text-ac-display--line-height: 2.5rem;
+
+  /* ---- Shape ---- */
+  --radius-ac-tile: 1.5rem; /* number tiles */
+  --radius-ac-card: 1.75rem; /* big cards */
+  --radius-ac-row: 1rem; /* rows inside a card, sidebar rows */
+  --radius-ac-rail: 1.75rem; /* the sidebar panel */
+  --radius-ac-control: 0.75rem; /* small buttons, menus, the brand tile in the admin shell */
+  --radius-ac-item: 0.5rem; /* menu items, the tops of the sign-up bars */
+
+  /* ---- Elevation: borders do most of the work; warm brown shadows, barely there ---- */
+  --shadow-ac-resting: 0 1px 1px rgb(60 40 18 / 0.04), 0 2px 6px -2px rgb(60 40 18 / 0.05);
+  --shadow-ac-raised: 0 1px 2px rgb(60 40 18 / 0.06), 0 6px 14px -4px rgb(60 40 18 / 0.09);
+  --shadow-ac-lifted: 0 2px 4px rgb(60 40 18 / 0.06), 0 12px 28px -6px rgb(60 40 18 / 0.16), 0 28px 48px -16px rgb(60 40 18 / 0.12);
+
+  /* ---- Layout ---- */
+  --spacing-ac-rail: 4.75rem; /* collapsed sidebar */
+  --spacing-ac-rail-open: 15.5rem; /* open sidebar */
+  --spacing-ac-topbar: 5rem;
+
+  /* ---- Motion ---- */
+  --ease-ac-calm: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Inside the admin area the shared tokens follow this palette too, so the admin pages that use the common
+ * components (buttons, fields, cards) sit in the same room. Loaded after tokens.css, so these win.
+ */
+[data-area="admin"] {
+  --color-accent: var(--color-ac-brand);
+  --color-accent-strong: var(--color-ac-brand-strong);
+  --color-accent-tint: var(--color-ac-brand-soft);
+  --color-accent-on-cream: var(--color-ac-brand-ink);
+  --color-cream: var(--color-ac-canvas);
+  --color-canvas: var(--color-ac-sunken);
+  --color-surface: var(--color-ac-surface);
+  --color-ink: var(--color-ac-ink);
+  --color-ink-soft: var(--color-ac-muted);
+  --color-hairline: var(--color-ac-line);
+  --color-card-edge: var(--color-ac-line);
+  --color-card-warm: var(--color-ac-surface);
+  --shadow-card: var(--shadow-ac-resting);
+  --shadow-card-soft: var(--shadow-ac-resting);
+  --focus-ring: 2px solid var(--color-ac-brand-ink);
+  font-family: var(--font-ac-sans);
+  font-size-adjust: 0.5; /* Jost has a small x-height */
+  color: var(--color-ac-ink);
+}
+
+/* The serif is only for big text; font-size-adjust keeps Cormorant at the apparent size of the sans beside it. */
+.ac-serif {
+  font-family: var(--font-ac-serif);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size-adjust: 0.5;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* ---- 3D icon tile ---------------------------------------------------------------------------------------
+   Gradient body, bright inner edge, soft inner shade, layered shadows with a coloured glow, faint grain. */
+.ac-tile {
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 30%;
+  color: #fff;
+  isolation: isolate;
+  background: linear-gradient(152deg, var(--t-hi) 0%, var(--t-mid) 50%, var(--t-lo) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.5),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 0 -3px 6px rgb(0 0 0 / 0.2),
+    0 1px 1px rgb(60 40 18 / 0.18),
+    0 4px 8px -1px rgb(var(--t-glow) / 0.28),
+    0 12px 22px -6px rgb(var(--t-glow) / 0.42);
+  transition:
+    transform 160ms var(--ease-ac-calm),
+    box-shadow 160ms var(--ease-ac-calm);
+}
+.ac-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--noise);
+  background-size: 120px;
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+.ac-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at 28% 0%, rgb(255 255 255 / 0.38), transparent 58%);
+  pointer-events: none;
+}
+.ac-tile > svg {
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+}
+button:active > .ac-tile,
+a:active > .ac-tile,
+button[aria-expanded="true"] > .ac-tile {
+  transform: translateY(2px) scale(0.96);
+  box-shadow:
+    inset 0 3px 8px rgb(0 0 0 / 0.42),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 1px 1px rgb(60 40 18 / 0.14),
+    0 2px 4px -1px rgb(var(--t-glow) / 0.2);
+}
+@media (hover: hover) {
+  button:hover:not(:active):not([aria-expanded="true"]) > .ac-tile {
+    transform: translateY(-1px);
+    filter: brightness(1.03);
+  }
+}
+/* "ember" is the brand tile: blue. "gold" is the yellow, with an ink glyph (white on yellow would be too faint). */
+.ac-tile[data-tone="ember"] { --t-hi: #3aa6d6; --t-mid: #0173a8; --t-lo: #015a82; --t-glow: 1 115 168; }
+.ac-tile[data-tone="gold"] { --t-hi: #ffe14d; --t-mid: #fece01; --t-lo: #e0b300; --t-glow: 200 160 0; color: var(--color-ac-ink); }
+.ac-tile[data-tone="moss"] { --t-hi: #5fbf86; --t-mid: #2a8a55; --t-lo: #14603a; --t-glow: 30 120 70; }
+.ac-tile[data-tone="sky"] { --t-hi: #6aa0f2; --t-mid: #2f66d6; --t-lo: #1a419c; --t-glow: 40 90 210; }
+.ac-tile[data-tone="ink"] { --t-hi: #6a655d; --t-mid: #3b3732; --t-lo: #1d1a17; --t-glow: 30 26 22; }
+.ac-tile[data-tone="paper"] {
+  --t-hi: #fffdf9; --t-mid: #f4eee2; --t-lo: #e3d9c6; --t-glow: 90 70 40;
+  color: var(--color-ac-muted);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+    inset 0 0 0 1px rgb(120 95 60 / 0.14),
+    inset 0 -2px 4px rgb(120 95 60 / 0.12),
+    0 1px 1px rgb(60 40 18 / 0.1),
+    0 4px 8px -2px rgb(60 40 18 / 0.12);
+}
+.ac-tile[data-tone="paper"] > svg { filter: none; }
+
+/* ---- Sidebar: slim rail or open with labels ----------------------------------------------------------------
+   data-sb on the shell root: "expanded", "collapsed", or "auto" (no saved choice: open from 1280px). */
+.ac-shell { --rail-w: var(--spacing-ac-rail); --rail-gap: 6.25rem; }
+.ac-shell[data-sb="expanded"] { --rail-w: var(--spacing-ac-rail-open); --rail-gap: 17rem; }
+@media (min-width: 1280px) {
+  .ac-shell[data-sb="auto"] { --rail-w: var(--spacing-ac-rail-open); --rail-gap: 17rem; }
+}
+@media (min-width: 1024px) {
+  .ac-shell { padding-left: var(--rail-gap); transition: padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .ac-rail { width: var(--rail-w); transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1); }
+}
+.ac-rail-head { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.ac-rail-label,
+.ac-rail-name {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 180ms ease-out;
+}
+.ac-rail-head .ac-rail-label { margin-left: 0; }
+.ac-rail-group-title { display: none; }
+.ac-rail-item:hover .ac-rail-label { color: #fff; }
+.ac-open .ac-rail-head { flex-direction: row; justify-content: space-between; }
+.ac-open .ac-rail-head .ac-rail-label { margin-left: 0.75rem; }
+.ac-open :is(.ac-rail-label, .ac-rail-name) { max-width: 11rem; opacity: 1; }
+.ac-open .ac-rail-group-title { display: block; }
+.ac-open .ac-rail-group-rule { display: none; }
+.ac-open .ac-rail-tip { display: none; }
+.ac-open .ac-rail-item[aria-current="page"] { background: rgb(255 255 255 / 0.08); }
+.ac-open .ac-rail-item:hover { background: rgb(255 255 255 / 0.05); }
+@media (prefers-reduced-motion: reduce) {
+  .ac-shell, .ac-rail, .ac-rail-label, .ac-rail-name { transition: none !important; }
+}
+
+/* Each block of a page rises in once, 60ms apart. Transform and opacity only. */
+@keyframes ac-rise { from { opacity: 0; transform: translateY(12px); } }
+.ac-page-enter > * { animation: ac-rise 480ms var(--ease-ac-calm) backwards; }
+.ac-page-enter > :nth-child(2) { animation-delay: 60ms; }
+.ac-page-enter > :nth-child(3) { animation-delay: 120ms; }
+.ac-page-enter > :nth-child(4) { animation-delay: 180ms; }
+.ac-page-enter > :nth-child(5) { animation-delay: 240ms; }
+.ac-page-enter > :nth-child(n + 6) { animation-delay: 300ms; }
+@keyframes ac-pop { from { opacity: 0; transform: translateY(8px); } }
+.ac-pop { animation: ac-pop 220ms var(--ease-ac-calm) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ac-page-enter > *, .ac-pop { animation: none; }
+}
+
+
+/* ---- Dialogs and menus (superadmin pages). Enter only: closing is instant, so nothing lingers. ---- */
+@keyframes ac-fade-in { from { opacity: 0; } }
+@keyframes ac-sheet-up { from { transform: translateY(100%); } }
+@keyframes ac-sheet-left { from { transform: translateX(100%); } }
+@keyframes ac-pop { from { opacity: 0; scale: 0.96; } }
+.ac-fade-in { animation: ac-fade-in 200ms var(--ease-ac-calm); }
+.ac-sheet-in { animation: ac-sheet-up 280ms var(--ease-ac-calm); }
+@media (min-width: 40rem) { .ac-sheet-in { animation-name: ac-sheet-left; } }
+.ac-pop-in { animation: ac-pop 160ms var(--ease-ac-calm); transform-origin: top right; }
+@media (prefers-reduced-motion: reduce) {
+  .ac-fade-in, .ac-sheet-in, .ac-pop-in { animation: none; }
+}
+
+/* ---- Print: the browser's "Save as PDF" makes a clean A4 file ---------------------------------------- */
+@page {
+  size: A4;
+  margin: 14mm 12mm 16mm;
+  @bottom-left { content: "Generated by Apptitude"; font: 8pt sans-serif; color: #6b6259; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #6b6259; }
+}
+@media print {
+  html, body, .ac-report-desk { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  /* No sidebar, top bar, phone tabs or buttons. */
+  .ac-rail, .ac-shell header, .ac-shell nav, .ac-no-print, [data-sonner-toaster] { display: none !important; }
+  .ac-shell main { padding: 0 !important; margin: 0 !important; }
+  /* A card, a tile row or a chart is never cut in half. */
+  .ac-print-block, figure, tr { break-inside: avoid; page-break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+  thead { display: table-header-group; position: static !important; } /* the header repeats on every page */
+  .ac-report-sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; border-radius: 0 !important; }
+  .shadow-ac-resting, .shadow-ac-raised, .shadow-ac-lifted { box-shadow: none !important; }
+  a { text-decoration: none !important; color: inherit !important; }
+}

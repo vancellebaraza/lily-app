@@ -79,13 +79,13 @@ export function NotificationsPanel({ items = [] }: { items?: readonly PanelItem[
   );
 }
 
-const messagesText: Record<Exclude<Role, "admin">, string> = {
+const messagesText: Record<Exclude<Role, "admin" | "superadmin">, string> = {
   seeker: "When an employer starts a conversation, it will show here.",
   employer: "Conversations with candidates you unlock will show here.",
 };
 
-/** What the chat button opens. `items` is empty until chat exists. Admins have no messages. */
-export function MessagesPanel({ role, items = [] }: { role: Exclude<Role, "admin">; items?: readonly PanelItem[] }) {
+/** What the chat button opens. `items` is empty until chat exists. Admins and superadmins have no messages. */
+export function MessagesPanel({ role, items = [] }: { role: Exclude<Role, "admin" | "superadmin">; items?: readonly PanelItem[] }) {
   return (
     <PanelBody
       title="Messages"

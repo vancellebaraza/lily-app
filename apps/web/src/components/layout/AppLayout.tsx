@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { roleLabels } from "@/features/auth/routes";
 import type { User } from "@/lib/api/types";
+import { AdminShell } from "@/components/admin-shell/AdminShell";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TabBar } from "@/components/shell/TabBar";
 import { TopBar } from "@/components/shell/TopBar";
@@ -45,7 +46,20 @@ function saveCollapsed(value: boolean) {
  * area with the top bar. Under 1024px: a compact top bar and, for roles with more than one page, a
  * bottom tab bar. The frame lives in the layout, so it does not animate when the page changes.
  */
-export function AppLayout({ user, onLogout, loggingOut = false, notice, children }: AppLayoutProps) {
+export function AppLayout(props: AppLayoutProps) {
+  const { user } = props;
+  // Admins and superadmins get the admin console frame; job seekers and employers keep theirs.
+  if (user.role === "admin" || user.role === "superadmin") {
+    return (
+      <AdminShell role={user.role} name={user.full_name} roleLabel={roleLabels[user.role]} onLogout={props.onLogout} loggingOut={props.loggingOut ?? false} notice={props.notice}>
+        {props.children}
+      </AdminShell>
+    );
+  }
+  return <MemberLayout {...props} />;
+}
+
+function MemberLayout({ user, onLogout, loggingOut = false, notice, children }: AppLayoutProps) {
   const roleLabel = roleLabels[user.role];
   const [collapsed, setCollapsed] = useState(readCollapsed);
   function toggle() {
@@ -53,7 +67,7 @@ export function AppLayout({ user, onLogout, loggingOut = false, notice, children
     setCollapsed(!collapsed);
   }
   return (
-    <div data-area={user.role === "admin" ? "admin" : undefined} className="min-h-dvh bg-cream lg:flex">
+    <div className="min-h-dvh bg-cream lg:flex">
       <Sidebar role={user.role} roleLabel={roleLabel} name={user.full_name}
         collapsed={collapsed}
         onToggle={toggle}

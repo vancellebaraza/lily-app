@@ -46,6 +46,13 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     { id: "payments", label: "Payments", Icon: CardIcon, href: "/admin/payments" },
     { id: "content", label: "Content", Icon: LayersIcon },
   ],
+  superadmin: [
+    { id: "home", label: "Overview", Icon: HomeIcon, href: "/superadmin" },
+    { id: "admins", label: "Admins", Icon: ShieldIcon, href: "/superadmin/admins" },
+    { id: "employers", label: "Employers", Icon: BuildingIcon, href: "/superadmin/employers" },
+    { id: "payments", label: "Payments", Icon: CardIcon, href: "/superadmin/payments" },
+    { id: "audit", label: "Audit log", Icon: ClipboardIcon, href: "/superadmin/audit-log" },
+  ],
 };
 
 /** The destinations that exist today. */

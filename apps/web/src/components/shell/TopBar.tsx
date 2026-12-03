@@ -129,7 +129,7 @@ export function TopBar({
         </Link>
 
         <div className="flex items-center gap-3">
-          {role !== "admin" ? slot("messages", "Messages", <MessagesIcon />, <MessagesPanel role={role} />) : null}
+          {role !== "admin" && role !== "superadmin" ? slot("messages", "Messages", <MessagesIcon />, <MessagesPanel role={role} />) : null}
           {slot("notifications", "Notifications", <NotificationsIcon />, <NotificationsPanel />)}
           {slot(
             "account",

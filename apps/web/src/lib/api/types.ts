@@ -1,4 +1,4 @@
-export type Role = "seeker" | "employer" | "admin";
+export type Role = "seeker" | "employer" | "admin" | "superadmin";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | null;
 
 export type User = {

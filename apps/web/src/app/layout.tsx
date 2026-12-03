@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { isStaging, siteUrl } from "@/lib/siteEnv";
 import { Providers } from "./providers";
@@ -16,6 +17,24 @@ const heading = Plus_Jakarta_Sans({
   weight: ["600", "700", "800"],
   display: "swap",
   variable: "--font-heading-face",
+});
+
+// The admin console faces (admin and superadmin only, see styles/admin-theme.css). Served from our own
+// origin and not preloaded, so seeker and employer pages never download them.
+const adminSans = localFont({
+  src: "../../node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2",
+  variable: "--font-ac-sans-face",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
+});
+const adminSerif = localFont({
+  src: "../../node_modules/@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2",
+  variable: "--font-ac-serif-face",
+  weight: "300 700",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: "Times New Roman",
 });
 
 const SITE_TITLE = "Apptitude · Find jobs. Grow your career.";
@@ -66,7 +85,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${heading.variable}`}>
+    <html lang="en" className={`${body.variable} ${heading.variable} ${adminSans.variable} ${adminSerif.variable}`}>
       <body className="min-h-dvh">
         <a
           href="#main"
