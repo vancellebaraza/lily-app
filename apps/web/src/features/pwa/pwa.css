@@ -1,0 +1,34 @@
+/*
+ * The install card and the update notice. Both arrive rarely, so a short entrance helps them read as
+ * new without getting in the way: a small rise and fade, strong ease-out, under 250ms. They leave
+ * at once (no exit animation), because the person has already decided.
+ */
+.pwa-pop {
+  transition:
+    opacity 220ms var(--ease-press),
+    transform 220ms var(--ease-press);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+/* The update notice comes from the top edge, so it rises down instead of up. */
+[role="status"] > .pwa-pop {
+  @starting-style {
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+/* Less motion: keep the fade, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .pwa-pop,
+  [role="status"] > .pwa-pop {
+    transition: opacity 160ms linear;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}

@@ -10,6 +10,7 @@ import { useAccountPhoto } from "@/features/profile/useProfile";
 import { SeekerAnnouncementsPanel } from "@/features/announcements/SeekerAnnouncements";
 import { useUnreadAnnouncements } from "@/features/announcements/useAnnouncements";
 import { useToast } from "@/components/ui/Toast";
+import { InstallPrompt } from "@/features/pwa/InstallPrompt";
 import type { Role } from "@/lib/api";
 import { employerRedirect, homeFor, LOGIN_PATH } from "./routes";
 import { useSession } from "./session";
@@ -89,17 +90,21 @@ export function SignedInShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AppLayout
-      user={user}
-      onLogout={handleLogout}
-      loggingOut={loggingOut}
-      photoUrl={user.role === "seeker" ? photoUrl : null}
-      unreadNotifications={user.role === "seeker" ? unreadNotices : 0}
-      notificationsPanel={user.role === "seeker" ? <SeekerAnnouncementsPanel /> : undefined}
-      notice={user.email_verified ? null : <VerifyNotice email={user.email} />}
-    >
-      {children}
-    </AppLayout>
+    <>
+      <AppLayout
+        user={user}
+        onLogout={handleLogout}
+        loggingOut={loggingOut}
+        photoUrl={user.role === "seeker" ? photoUrl : null}
+        unreadNotifications={user.role === "seeker" ? unreadNotices : 0}
+        notificationsPanel={user.role === "seeker" ? <SeekerAnnouncementsPanel /> : undefined}
+        notice={user.email_verified ? null : <VerifyNotice email={user.email} />}
+      >
+        {children}
+      </AppLayout>
+      {/* Job seekers and employers only: the staff consoles are not offered as an app. */}
+      {user.role === "seeker" || user.role === "employer" ? <InstallPrompt /> : null}
+    </>
   );
 }
 

@@ -4,12 +4,16 @@ const apiBase = process.env.API_BASE_URL ?? "http://localhost:8010";
 // "staging" or "production" (default). Staging tells search engines to ignore the site.
 const isStaging = process.env.NEXT_PUBLIC_SITE_ENV === "staging";
 const isLive = process.env.NEXT_PUBLIC_API_MODE === "live";
+// A new value for every build. The service worker is registered as /sw.js?v=<this>, so each deploy
+// installs a new worker and drops the old cache. A deploy may pin it with APP_BUILD_ID.
+const buildId = process.env.APP_BUILD_ID ?? Date.now().toString(36);
 
 const nextConfig: NextConfig = {
   output: "standalone",
   // Only the live-bundle check sets this, so it does not touch the normal .next folder.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   reactStrictMode: true,
   // The dev-only "N" badge sat over the phone tab bar and swallowed taps in the browser tests.
   devIndicators: false,
@@ -41,6 +45,14 @@ const nextConfig: NextConfig = {
       // Public pages: always ask the server if the page changed. A year-old page would point at
       // script files that a newer deploy has removed.
       ...["/", "/login", "/signup"].map((s) => rule(s, cache("public, max-age=0, must-revalidate"))),
+      // The offline page is the same for everyone; the service worker keeps its own copy.
+      rule("/offline", cache("public, max-age=0, must-revalidate")),
+      // The service worker: always checked with the server, and allowed to control the whole site.
+      rule("/sw.js", [
+        { key: "Cache-Control", value: "no-cache" },
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        { key: "Service-Worker-Allowed", value: "/" },
+      ]),
       // The health check is never cached.
       rule("/healthz", cache("no-store")),
       // Pictures in /public keep their names, so one day, not a year.
