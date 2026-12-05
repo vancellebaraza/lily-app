@@ -49,10 +49,68 @@ def test_repeated_x_forwarded_for_headers_are_read_as_one_list() -> None:
     assert client_ip(r) == VISITOR
 
 
-def test_a_trusted_proxy_passes_the_cloudflare_visitor_ip() -> None:
+CF_EDGE_V4 = "162.158.1.1"  # inside 162.158.0.0/15
+CF_EDGE_V6 = "2606:4700:10::6814:1"  # inside 2606:4700::/32
+
+
+@pytest.mark.parametrize("edge", [CF_EDGE_V4, CF_EDGE_V6])
+def test_a_real_cloudflare_request_uses_cf_connecting_ip(edge: str) -> None:
     # Behind Cloudflare, Traefik's X-Forwarded-For entry is a Cloudflare edge, shared by many.
-    r = request(PROXY, ("X-Forwarded-For", "162.158.1.1"), ("CF-Connecting-IP", "2001:db8::1"))
+    r = request(PROXY, ("X-Forwarded-For", edge), ("CF-Connecting-IP", "2001:db8::1"))
     assert client_ip(r) == "2001:db8::1"
+
+
+def test_a_fake_cf_connecting_ip_from_a_non_cloudflare_visitor_is_ignored() -> None:
+    # Cloudflare is not in front: the visitor reached Traefik directly and sent the header.
+    r = request(PROXY, ("X-Forwarded-For", VISITOR), ("CF-Connecting-IP", "5.6.7.8"))
+    assert client_ip(r) == VISITOR
+
+
+def test_only_the_hop_traefik_saw_decides_cloudflare() -> None:
+    # A Cloudflare address further left was written by someone else, not seen by Traefik.
+    chain = f"{CF_EDGE_V4}, {VISITOR}"
+    r = request(PROXY, ("X-Forwarded-For", chain), ("CF-Connecting-IP", "5.6.7.8"))
+    assert client_ip(r) == VISITOR
+
+
+@pytest.mark.parametrize("xff", [None, "", "garbage", f"{CF_EDGE_V4}, not-an-ip"])
+def test_cf_connecting_ip_without_a_usable_hop_falls_back_to_the_peer(xff: str | None) -> None:
+    headers = [("CF-Connecting-IP", "5.6.7.8")]
+    if xff is not None:
+        headers.append(("X-Forwarded-For", xff))
+    assert client_ip(request(PROXY, *headers)) == PROXY
+
+
+def test_a_cloudflare_edge_with_a_bad_cf_header_uses_the_edge() -> None:
+    r = request(PROXY, ("X-Forwarded-For", CF_EDGE_V4), ("CF-Connecting-IP", "junk"))
+    assert client_ip(r) == CF_EDGE_V4
+
+
+def test_the_cloudflare_ranges_come_from_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import ratelimit
+
+    monkeypatch.setattr(
+        ratelimit, "get_settings", lambda: Settings(_env_file=None, cloudflare_cidrs=VISITOR)
+    )
+    r = request(PROXY, ("X-Forwarded-For", VISITOR), ("CF-Connecting-IP", "5.6.7.8"))
+    assert client_ip(r) == "5.6.7.8"
+    real = request(PROXY, ("X-Forwarded-For", CF_EDGE_V4), ("CF-Connecting-IP", "5.6.7.8"))
+    assert client_ip(real) == CF_EDGE_V4  # the default ranges no longer apply
+
+
+def test_empty_proxy_settings_mean_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import DEFAULT_CLOUDFLARE_CIDRS, DEFAULT_TRUSTED_PROXY_CIDRS
+
+    monkeypatch.setenv("CLOUDFLARE_CIDRS", "")
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "")
+    settings = Settings(_env_file=None)
+    assert settings.cloudflare_cidrs == DEFAULT_CLOUDFLARE_CIDRS
+    assert settings.trusted_proxy_cidrs == DEFAULT_TRUSTED_PROXY_CIDRS
+
+
+def test_a_bad_cloudflare_setting_refuses_to_start() -> None:
+    with pytest.raises(ValidationError, match="CLOUDFLARE_CIDRS"):
+        Settings(_env_file=None, cloudflare_cidrs="2606:4700::/32, nope")
 
 
 @pytest.mark.parametrize(

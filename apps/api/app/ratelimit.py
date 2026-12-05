@@ -20,7 +20,7 @@ Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
 @lru_cache(maxsize=4)
-def _trusted_networks(value: str) -> tuple[Network, ...]:
+def _networks(value: str) -> tuple[Network, ...]:
     return parse_cidrs(value)
 
 
@@ -42,22 +42,28 @@ def client_ip(request: Request) -> str:
 
     Forwarded headers are believed only when the direct peer is in TRUSTED_PROXY_CIDRS, so a
     visitor who reaches the API directly cannot pick their own bucket. From a trusted peer:
-    CF-Connecting-IP if present and valid, else the first untrusted X-Forwarded-For entry from
-    the right (each proxy appends the address it saw). Anything unusable falls back to the peer.
+    CF-Connecting-IP, but only when the address Traefik saw (the rightmost X-Forwarded-For hop;
+    Traefik drops a client's own X-Forwarded-For) is a Cloudflare edge. Otherwise the first
+    untrusted X-Forwarded-For entry from the right. Anything unusable falls back to the peer.
     """
     peer = request.client.host if request.client else None
     peer_ip = _valid_ip(peer) if peer else None
     if peer_ip is None:
         return peer or "unknown"
-    networks = _trusted_networks(get_settings().trusted_proxy_cidrs)
+    settings = get_settings()
+    networks = _networks(settings.trusted_proxy_cidrs)
     if not _is_trusted(peer_ip, networks):
         return peer_ip
 
-    cf_ip = _valid_ip(request.headers.get("cf-connecting-ip", ""))
-    if cf_ip is not None:
-        return cf_ip
-
     hops = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    seen_by_proxy = _valid_ip(hops[-1])
+    if seen_by_proxy is not None and _is_trusted(
+        seen_by_proxy, _networks(settings.cloudflare_cidrs)
+    ):
+        cf_ip = _valid_ip(request.headers.get("cf-connecting-ip", ""))
+        if cf_ip is not None:
+            return cf_ip
+
     for hop in reversed(hops):
         hop_ip = _valid_ip(hop)
         if hop_ip is None:

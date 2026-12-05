@@ -581,8 +581,11 @@ about 10,000.
 - It now believes `CF-Connecting-IP`, then the first untrusted `X-Forwarded-For` hop from the
   right, only when the peer is in `TRUSTED_PROXY_CIDRS` (default: Docker private ranges and
   loopback). Invalid values fall back to the peer. Tests: `tests/test_client_ip.py`.
-- Not verified against the live proxy. Origin must accept only Cloudflare traffic, or
-  `CF-Connecting-IP` can be spoofed (docs/deploy-api.md, "The visitor's IP").
+- 2026-12-06: `CF-Connecting-IP` is believed only when the address Traefik saw (rightmost
+  `X-Forwarded-For` hop) is a Cloudflare edge (`CLOUDFLARE_CIDRS`, default copied from
+  cloudflare.com/ips that day). Cloudflare is not in front yet, so a sent header is ignored.
+- Not verified against the live proxy. Traefik dropping a client's own `X-Forwarded-For` was
+  checked in Traefik's source, not on the server (docs/deploy-api.md, "The visitor's IP").
 
 ## Not yet verified
 

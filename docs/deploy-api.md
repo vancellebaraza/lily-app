@@ -117,22 +117,36 @@ address. The API sees Coolify's Traefik as its direct peer, on a Docker network 
 
 1. Only when the direct peer is inside `TRUSTED_PROXY_CIDRS`. From any other peer the headers are
    ignored and the peer's own address is used, so a visitor cannot pick their own bucket.
-2. `CF-Connecting-IP`, if present and a valid IP (Cloudflare in front of Traefik).
+2. `CF-Connecting-IP`, but only when the address Traefik saw (the rightmost `X-Forwarded-For`
+   entry) is inside `CLOUDFLARE_CIDRS`, i.e. the request really came through a Cloudflare edge.
+   Without Cloudflare in front, a `CF-Connecting-IP` a visitor sends is ignored.
 3. Otherwise the first `X-Forwarded-For` entry, read from the right, that is not a trusted proxy.
 4. Anything missing or malformed falls back to the peer's address.
+
+This relies on Traefik replacing, not passing on, a visitor's own `X-Forwarded-For`. Checked
+2026-12-06 against Traefik's source (`pkg/middlewares/forwardedheaders/forwarded_header.go`): when
+the client is not in the entrypoint's `forwardedHeaders.trustedIPs` and `insecure` is off,
+`ServeHTTP` calls `DeleteXForwardedHeaders`, which removes every incoming `X-Forwarded-*` and
+`X-Real-Ip` header. Its proxy then adds the peer address it saw. Coolify's generated Traefik
+config (`bootstrap/helpers/proxy.php`) sets no `forwardedHeaders` option, so those defaults apply.
+Never set `forwardedHeaders.insecure` on Coolify's proxy, and if you add Cloudflare's ranges to
+`trustedIPs` there, the rightmost entry is no longer a Cloudflare edge and `CF-Connecting-IP` stops
+being used (the visitor's IP still arrives through `X-Forwarded-For`).
 
 | Variable | Default | Value |
 | --- | --- | --- |
 | `TRUSTED_PROXY_CIDRS` | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128` | Comma-separated IPs or CIDRs of the proxies in front of the API. An invalid entry refuses to start |
+| `CLOUDFLARE_CIDRS` | Cloudflare's published ranges, copied 2026-12-06 into `app/config.py` | Comma-separated CIDRs. Empty means the built-in list. Update when <https://www.cloudflare.com/ips> changes. An invalid entry refuses to start |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn's own setting. **Leave it.** If uvicorn trusts Traefik it replaces the peer address before the app sees it, and `CF-Connecting-IP` is then ignored. Never `*` |
 
 Rules that keep this safe:
 
 - Port 8010 must stay unpublished (`expose`, not `ports`), so only containers on the Docker
   network reach the API. Anything on those private ranges is believed.
-- With Cloudflare in front, `CF-Connecting-IP` is believed whenever Traefik forwards it. Anyone who
-  reaches Traefik without going through Cloudflare (the server's IP directly) can set it. Allow
-  ports 80 and 443 only from Cloudflare's IP ranges, or use a Cloudflare Tunnel.
+- `CF-Connecting-IP` is believed only from a Cloudflare edge, so a visitor who reaches Traefik
+  directly cannot set it. Once Cloudflare is in front, still allow ports 80 and 443 only from
+  Cloudflare's ranges (or use a Cloudflare Tunnel), so the per-IP limits cannot be bypassed by
+  skipping Cloudflare.
 - Without Cloudflare, Traefik must not pass on a visitor's own `X-Forwarded-For` unchanged at the
   right-hand end. Its default (forwarded headers from untrusted clients are not trusted) is right.
 

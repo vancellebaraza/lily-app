@@ -18,9 +18,40 @@ PLACEHOLDER_UNLOCK_FEE_KES = 500
 
 DEFAULT_TRUSTED_PROXY_CIDRS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
 
+# Cloudflare's edge ranges, copied 2026-12-06 from https://www.cloudflare.com/ips-v4 and
+# https://www.cloudflare.com/ips-v6. Cloudflare changes them rarely; override with CLOUDFLARE_CIDRS.
+DEFAULT_CLOUDFLARE_CIDRS = ",".join(
+    [
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+        "2400:cb00::/32",
+        "2606:4700::/32",
+        "2803:f800::/32",
+        "2405:b500::/32",
+        "2405:8100::/32",
+        "2a06:98c0::/29",
+        "2c0f:f248::/32",
+    ]
+)
 
-def parse_cidrs(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
-    """Comma-separated IPs or CIDRs. Raises ValueError naming the first bad entry."""
+
+def parse_cidrs(
+    value: str, name: str = "TRUSTED_PROXY_CIDRS"
+) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Comma-separated IPs or CIDRs. Raises ValueError naming the setting and the bad entry."""
     networks = []
     for item in (part.strip() for part in value.split(",")):
         if not item:
@@ -28,7 +59,7 @@ def parse_cidrs(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Netwo
         try:
             networks.append(ipaddress.ip_network(item, strict=False))
         except ValueError:
-            raise ValueError(f"TRUSTED_PROXY_CIDRS: {item!r} is not an IP or CIDR") from None
+            raise ValueError(f"{name}: {item!r} is not an IP or CIDR") from None
     return tuple(networks)
 
 
@@ -123,6 +154,8 @@ class Settings(BaseSettings):
     # are the direct peer. Comma-separated IPs or CIDRs. Default: loopback and the private ranges
     # Docker uses, where Coolify's Traefik sits. See docs/deploy-api.md, "The visitor's IP".
     trusted_proxy_cidrs: str = DEFAULT_TRUSTED_PROXY_CIDRS
+    # CF-Connecting-IP is believed only when the address Traefik saw is in these ranges.
+    cloudflare_cidrs: str = DEFAULT_CLOUDFLARE_CIDRS
 
     session_ttl_hours: int = 24 * 14
     # The website's address: the links in emails start with it.
@@ -150,6 +183,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _check_trusted_proxies(self) -> "Settings":
         parse_cidrs(self.trusted_proxy_cidrs)  # a typo refuses to start instead of trusting less
+        parse_cidrs(self.cloudflare_cidrs, "CLOUDFLARE_CIDRS")
         return self
 
     @model_validator(mode="after")
