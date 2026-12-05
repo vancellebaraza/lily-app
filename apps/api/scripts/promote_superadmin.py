@@ -7,8 +7,8 @@ lily_migrator, so it needs MIGRATOR_DATABASE_URL. The audit log records superadm
 
 The account keeps its password and everything it owns (profile, CV, applications, payments). Two
 fields must change because the users table requires them of every non-seeker, non-employer:
-- a seeker's email and phone are copied onto the users row from seeker_contacts (the contact row
-  stays as it is);
+- a seeker's email and phone are copied onto the users row from their private contact row, read
+  through get_unlocked_contact() like the rest of the app (the contact row stays as it is);
 - an employer's approval_status is cleared (the old value goes into the audit row).
 Its sessions are deleted, so the next login picks up the new role.
 """
@@ -32,12 +32,14 @@ from scripts.create_admin import _ask
 
 FIND = "SELECT id, full_name, role, approval_status FROM users WHERE email_hash = :h"
 FIND_LOCKED = FIND + " FOR UPDATE"
-# A seeker's email and phone come from seeker_contacts; anyone else keeps their own.
+# The account's own private contact. Asked for by the account itself, so no audit row is written.
+OWN_CONTACT = "SELECT email, phone FROM get_unlocked_contact(:id, :id)"
+# A seeker's email and phone come from the private contact row; anyone else keeps their own.
 PROMOTE = (
     "UPDATE users SET role = 'superadmin', is_active = true, removed_at = NULL, "
     "email_verified = true, approval_status = NULL, updated_at = now(), "
-    "email = COALESCE((SELECT email FROM seeker_contacts WHERE seeker_id = :id), email), "
-    "phone = COALESCE((SELECT phone FROM seeker_contacts WHERE seeker_id = :id), phone) "
+    "email = COALESCE(CAST(:email AS text), email), "
+    "phone = COALESCE(CAST(:phone AS text), phone) "
     "WHERE id = :id"
 )
 
@@ -93,15 +95,11 @@ async def promote(email: str, confirm: Callable[[Account], bool]) -> str:
 
 
 async def _promote(conn: AsyncConnection, account: Account) -> None:
-    if account.role == "seeker":
-        found = (
-            await conn.execute(
-                text("SELECT 1 FROM seeker_contacts WHERE seeker_id = :id"), {"id": account.id}
-            )
-        ).first()
-        if found is None:
-            raise ValueError("This job seeker has no saved email and phone to carry over.")
-    await conn.execute(text(PROMOTE), {"id": account.id})
+    contact = (await conn.execute(text(OWN_CONTACT), {"id": account.id})).first()
+    if account.role == "seeker" and contact is None:
+        raise ValueError("This job seeker has no saved email and phone to carry over.")
+    email, phone = contact if contact is not None else (None, None)
+    await conn.execute(text(PROMOTE), {"id": account.id, "email": email, "phone": phone})
     await conn.execute(text("DELETE FROM sessions WHERE user_id = :id"), {"id": account.id})
     meta: dict[str, str] = {"old_role": account.role}
     if account.approval_status is not None:
