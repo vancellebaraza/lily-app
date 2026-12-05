@@ -88,7 +88,7 @@ test("the photo panel stays the same element when switching between login and si
   await page.getByRole("link", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await expect(photo).toHaveAttribute("data-kept", "yes");
-  // The photo is not over the form and carries no text.
+  // The photo sits behind the glass card and carries no text.
   expect(await photo.evaluate((img) => img.parentElement?.textContent?.trim())).toBe("");
 });
 

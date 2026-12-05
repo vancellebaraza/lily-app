@@ -3,38 +3,44 @@ import { Wordmark } from "./Wordmark";
 import "./auth-frame.css";
 
 /**
- * The frame for login and signup. From 1024px: one rounded container inset from the page edges,
- * the photo on the left (55%) and the white form panel on the right (45%). Below that: the photo
- * as a rounded banner on top and the form under it on the cream page.
+ * The frame for login and signup. The photo fills the screen behind everything and stays put
+ * (fixed), and the form sits in front of it on one centred frosted glass card: about 440px wide
+ * on a desktop, the full width less a margin on a phone. When the card is taller than the screen
+ * (signup on a small phone, or with the keyboard open) the page scrolls and the photo stays.
  *
- * It lives in the (auth) layout, so the photo stays mounted when someone switches between login
- * and signup; only the form side changes. The photo carries no text and has no overlay, so both
- * faces stay clear.
+ * It lives in the (auth) layout, so the photo and the card stay mounted when someone switches
+ * between login and signup; only the form inside the card changes. The photo carries no text.
+ * Its focal point is on the two faces, which sit a little above the middle of the picture.
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh overflow-x-clip bg-cream pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] lg:p-(--auth-frame-inset)">
-      <div className="grid grid-cols-1 lg:min-h-[max(40rem,calc(100svh-2*var(--auth-frame-inset)))] lg:grid-cols-[var(--auth-split-photo)_var(--auth-split-form)] lg:overflow-hidden lg:rounded-auth-frame lg:bg-surface lg:shadow-hero">
-        <aside aria-label="Photo" className="relative isolate h-[clamp(12.5rem,28vw+6rem,15rem)] overflow-hidden rounded-auth-frame lg:h-auto lg:rounded-none">
-          <Image
-            src="/images/auth-side.jpg"
-            alt="Two young professionals smiling outside an office"
-            fill
-            quality={85}
-            sizes="(min-width: 1024px) 55vw, 100vw"
-            className="auth-photo object-cover object-[51%_5%] lg:object-[51%_30%]"
-          />
-        </aside>
+    <div className="relative isolate min-h-dvh overflow-x-clip">
+      <aside aria-label="Photo" className="fixed inset-0 -z-10 overflow-hidden bg-ink">
+        <Image
+          src="/images/auth-side.jpg"
+          alt="Two young professionals smiling outside an office"
+          fill
+          loading="eager"
+          fetchPriority="high"
+          quality={80}
+          sizes="100vw"
+          className="auth-photo object-cover object-[51%_30%]"
+        />
+        <div aria-hidden="true" className="auth-scrim absolute inset-0" />
+      </aside>
 
-        <main id="main" className="mx-auto flex w-full max-w-narrow min-w-0 flex-col px-1 pb-8 lg:max-w-none lg:px-12 lg:pt-8 lg:pb-12 xl:px-16">
-          <div className="pt-4 lg:pt-0">
-            <Wordmark size="lg" priority />
-          </div>
-          <div className="flex flex-1 items-center justify-center py-6 lg:py-10">
-            <div className="w-full max-w-narrow">{children}</div>
-          </div>
-        </main>
-      </div>
+      <main
+        id="main"
+        className="flex min-h-dvh items-center justify-center pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] sm:py-10"
+      >
+        <div
+          data-testid="auth-glass"
+          className="auth-glass w-full max-w-auth-glass min-w-0 rounded-auth-glass px-5 pt-5 pb-3 sm:px-8 sm:pt-7 sm:pb-5"
+        >
+          <Wordmark size="lg" priority />
+          <div className="pt-3">{children}</div>
+        </div>
+      </main>
     </div>
   );
 }

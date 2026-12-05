@@ -130,11 +130,13 @@
 }
 
 /*
- * Login and signup frame. NEW tokens only, aliasing the landing ones: the radius is the hero's,
- * the inset is the wide hero card's. The split is the photo panel against the form panel.
+ * Login and signup frame: the photo fills the screen and the form sits on a frosted glass card.
+ * The card's corners match the fields and buttons. The glass values were checked for WCAG AA with
+ * the real photo behind them (see auth-frame.css).
  */
 @theme {
-  --radius-auth-frame: var(--radius-hero);
+  --radius-auth-glass: var(--radius-control);
+  --container-auth-glass: 27.5rem; /* 440px */
   --text-auth-heading: 2.125rem; /* 34px on a phone */
   --text-auth-heading--line-height: 1.08;
   --text-auth-heading--letter-spacing: -0.02em;
@@ -144,9 +146,15 @@
 }
 
 :root {
-  --auth-frame-inset: 0.875rem; /* the wide hero card's inset */
-  --auth-split-photo: 55fr;
-  --auth-split-form: 45fr;
+  --auth-glass-fill: rgb(255 255 255 / 0.86); /* translucent white; 0.86 keeps error red at AA over the darkest part of the photo */
+  --auth-glass-fill-solid: rgb(255 255 255 / 0.94); /* no backdrop-filter: nearly solid */
+  --auth-glass-edge: rgb(255 255 255 / 0.65); /* the thin light border */
+  --auth-glass-blur: 12px; /* phones: lighter, cheaper */
+  --auth-glass-blur-lg: 20px; /* from 640px */
+  --auth-glass-shadow: 0 1px 2px rgb(11 24 41 / 0.08), 0 24px 60px -16px rgb(11 24 41 / 0.45);
+  /* A soft dark wash over the photo so the white card stands apart from the white building. */
+  --auth-photo-scrim: linear-gradient(180deg, rgb(11 24 41 / 0.12) 0%, rgb(11 24 41 / 0.3) 100%);
+  --motion-auth-card: 420ms;
 }
 
 /*

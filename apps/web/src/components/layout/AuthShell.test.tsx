@@ -9,14 +9,16 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("next/image", () => ({
-  // eslint-disable-next-line @next/next/no-img-element
-  default: ({ src, alt, sizes }: { src: string; alt: string; sizes: string }) => <img src={src} alt={alt} data-sizes={sizes} />,
+  default: ({ src, alt, sizes, fetchPriority }: { src: string; alt: string; sizes: string; fetchPriority?: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} data-sizes={sizes} data-fetch-priority={fetchPriority} />
+  ),
 }));
 
 import { AuthShell } from "./AuthShell";
 
 describe("AuthShell", () => {
-  it("shows the side photo with alt text and no text over it", () => {
+  it("shows the full-screen photo with alt text and no text over it", () => {
     const { container } = render(
       <AuthShell>
         <p>form here</p>
@@ -26,7 +28,9 @@ describe("AuthShell", () => {
     expect(photo).toHaveAttribute("src", "/images/auth-side.jpg");
     expect(photo).toHaveAttribute("alt", "Two young professionals smiling outside an office");
     expect(photo.parentElement).toHaveTextContent("");
-    expect(photo).toHaveAttribute("data-sizes", "(min-width: 1024px) 55vw, 100vw");
+    // Full bleed at every width, and fetched first because it is the largest thing on screen.
+    expect(photo).toHaveAttribute("data-sizes", "100vw");
+    expect(photo).toHaveAttribute("data-fetch-priority", "high");
   });
 
   it("puts the wordmark and the form in the main landmark", () => {
@@ -38,5 +42,21 @@ describe("AuthShell", () => {
     const main = screen.getByRole("main");
     expect(main).toContainElement(screen.getByRole("link", { name: "Apptitude home" }));
     expect(main).toContainElement(screen.getByText("form here"));
+  });
+
+  it("puts the wordmark and the form together on the glass card, in front of the photo", () => {
+    const { container } = render(
+      <AuthShell>
+        <p>form here</p>
+      </AuthShell>,
+    );
+    const card = screen.getByTestId("auth-glass");
+    expect(card).toHaveClass("auth-glass");
+    expect(card).toContainElement(screen.getByRole("link", { name: "Apptitude home" }));
+    expect(card).toContainElement(screen.getByText("form here"));
+    // The photo is behind the card, not inside it or inside the main landmark.
+    const photo = container.querySelector("img")!;
+    expect(card).not.toContainElement(photo);
+    expect(screen.getByRole("main")).not.toContainElement(photo);
   });
 });

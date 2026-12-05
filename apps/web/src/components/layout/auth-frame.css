@@ -19,6 +19,57 @@
   animation: auth-photo-settle var(--motion-auth-photo) var(--ease-press) backwards;
 }
 
+/* A soft dark wash over the photo, just enough for the white card to stand apart. */
+.auth-scrim {
+  background: var(--auth-photo-scrim);
+}
+
+/* The glass card. Without backdrop-filter it is a nearly solid white card, so text stays clear.
+   With it, the fill is translucent and the photo shows through blurred: lighter blur on phones. */
+.auth-glass {
+  background: var(--auth-glass-fill-solid);
+  border: 1px solid var(--auth-glass-edge);
+  box-shadow: var(--auth-glass-shadow);
+  animation: auth-card-in var(--motion-auth-card) var(--ease-press) backwards;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-glass {
+    background: var(--auth-glass-fill);
+    -webkit-backdrop-filter: blur(var(--auth-glass-blur)) saturate(130%);
+    backdrop-filter: blur(var(--auth-glass-blur)) saturate(130%);
+  }
+
+  @media (min-width: 40rem) {
+    .auth-glass {
+      -webkit-backdrop-filter: blur(var(--auth-glass-blur-lg)) saturate(130%);
+      backdrop-filter: blur(var(--auth-glass-blur-lg)) saturate(130%);
+    }
+  }
+}
+
+/* Links on the glass use the deeper blue. The usual accent needs a near-white background for AA
+   (4.5:1), and the glass over the dark suit in the photo is not that light; the deeper blue is
+   above 4.5:1 everywhere on the card. Buttons and the tab indicator keep the usual accent. */
+.auth-glass a.text-accent {
+  color: var(--color-accent-strong);
+}
+
+/* Windows high contrast: the glass is dropped, so give the card a real edge. */
+@media (forced-colors: active) {
+  .auth-glass {
+    border-color: CanvasText;
+  }
+}
+
+/* The card fades in and rises a little, once per load; the form inside then follows. */
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+}
+
 /* The form content rises 12px and fades in, one piece after another. AuthCard puts `auth-intro`
    on the panel for the first run only, then takes it off, so a later switch between the forms
    uses the card's own short fade and never doubles up. */
@@ -50,6 +101,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .auth-photo,
+  .auth-glass,
   .auth-intro .auth-head,
   .auth-intro .auth-form > *,
   .auth-intro .auth-foot {
