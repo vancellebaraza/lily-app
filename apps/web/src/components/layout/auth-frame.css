@@ -19,17 +19,37 @@
   animation: auth-photo-settle var(--motion-auth-photo) var(--ease-press) backwards;
 }
 
-/* A soft dark wash over the photo, just enough for the white card to stand apart. */
+/* A soft dark wash over the photo. From 768px the card moves right, so the wash runs left to
+   right: nearly clear over the man, darker behind the card. */
 .auth-scrim {
   background: var(--auth-photo-scrim);
 }
 
-/* The glass card. Without backdrop-filter it is a nearly solid white card, so text stays clear.
-   With it, the fill is translucent and the photo shows through blurred: lighter blur on phones. */
+@media (min-width: 48rem) {
+  .auth-scrim {
+    background: var(--auth-photo-scrim-wide);
+  }
+}
+
+/* The dark glass card. Without backdrop-filter it is a nearly solid dark card, so text stays clear.
+   With it, the fill is translucent and the photo shows through blurred: lighter blur on phones.
+   Inside the card the usual colour tokens switch to their light versions, so every text, field and
+   link keeps its own classes and only the colours change. */
 .auth-glass {
+  color-scheme: dark;
+  --color-ink: var(--auth-glass-ink);
+  --color-ink-soft: var(--auth-glass-ink-soft);
+  --color-line: var(--auth-glass-line);
+  --color-hairline: var(--auth-glass-hairline);
+  --color-danger: var(--color-tile-red-from);
+  --color-danger-tint: rgb(110 16 16 / 0.4); /* the alert box: a deep red panel, so the light red text reads */
+  --focus-ring: 3px solid var(--color-hero-accent);
+  color: var(--color-ink);
   background: var(--auth-glass-fill-solid);
   border: 1px solid var(--auth-glass-edge);
-  box-shadow: var(--auth-glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--auth-glass-highlight),
+    var(--auth-glass-shadow);
   animation: auth-card-in var(--motion-auth-card) var(--ease-press) backwards;
 }
 
@@ -48,11 +68,49 @@
   }
 }
 
-/* Links on the glass use the deeper blue. The usual accent needs a near-white background for AA
-   (4.5:1), and the glass over the dark suit in the photo is not that light; the deeper blue is
-   above 4.5:1 everywhere on the card. Buttons and the tab indicator keep the usual accent. */
+/* Fields and the role toggle are dark and translucent. Set on the form, not the whole card, so
+   the logo keeps its white plate. */
+.auth-glass .auth-form {
+  --color-surface: var(--auth-field-fill);
+  --color-canvas: var(--auth-field-fill);
+}
+
+.auth-glass .auth-form fieldset [aria-hidden="true"] {
+  background: var(--auth-toggle-thumb);
+  box-shadow: none;
+}
+
+/* Browser autofill paints its own light background; keep the field dark and the text light. */
+.auth-glass input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-ink);
+  box-shadow: 0 0 0 100vmax var(--auth-field-fill-autofill) inset;
+}
+
+/* Links and the selected-tab line use the light blue: our usual blue is too dark to read on the
+   dark glass. The Sign In button keeps the usual blue with white text. */
 .auth-glass a.text-accent {
-  color: var(--color-accent-strong);
+  color: var(--color-hero-accent);
+}
+
+.auth-glass [role="tablist"] .bg-accent {
+  background-color: var(--color-hero-accent);
+}
+
+/* Less transparency asked for: a solid card, no blur. More contrast: solid and a firm edge. */
+@media (prefers-reduced-transparency: reduce) {
+  .auth-glass {
+    background: var(--auth-glass-fill-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .auth-glass {
+    background: var(--auth-glass-fill-solid);
+    border-color: var(--auth-glass-ink-soft);
+  }
 }
 
 /* Windows high contrast: the glass is dropped, so give the card a real edge. */

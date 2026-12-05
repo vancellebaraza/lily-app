@@ -130,9 +130,8 @@
 }
 
 /*
- * Login and signup frame: the photo fills the screen and the form sits on a frosted glass card.
- * The card's corners match the fields and buttons. The glass values were checked for WCAG AA with
- * the real photo behind them (see auth-frame.css).
+ * Login and signup frame: the photo fills the screen and the form sits on a dark frosted glass card,
+ * centred on phones and to the right from 768px. The card's corners match the fields and buttons.
  */
 @theme {
   --radius-auth-glass: var(--radius-control);
@@ -146,14 +145,27 @@
 }
 
 :root {
-  --auth-glass-fill: rgb(255 255 255 / 0.86); /* translucent white; 0.86 keeps error red at AA over the darkest part of the photo */
-  --auth-glass-fill-solid: rgb(255 255 255 / 0.94); /* no backdrop-filter: nearly solid */
-  --auth-glass-edge: rgb(255 255 255 / 0.65); /* the thin light border */
+  /* The dark glass card. Its text and controls switch to light versions of the usual tokens
+     inside the card only (auth-frame.css). All text was checked at 4.5:1 or better over the real
+     photo at 360 to 1920px wide. */
+  --auth-glass-fill: rgb(14 18 28 / 0.82); /* translucent near-black: the photo still shows through, blurred */
+  --auth-glass-fill-solid: rgb(14 18 28 / 0.94); /* no backdrop-filter: nearly solid */
+  --auth-glass-edge: rgb(255 255 255 / 0.16); /* the thin light border */
+  --auth-glass-highlight: rgb(255 255 255 / 0.14); /* the brighter top edge, light on the glass */
   --auth-glass-blur: 12px; /* phones: lighter, cheaper */
   --auth-glass-blur-lg: 20px; /* from 640px */
-  --auth-glass-shadow: 0 1px 2px rgb(11 24 41 / 0.08), 0 24px 60px -16px rgb(11 24 41 / 0.45);
-  /* A soft dark wash over the photo so the white card stands apart from the white building. */
-  --auth-photo-scrim: linear-gradient(180deg, rgb(11 24 41 / 0.12) 0%, rgb(11 24 41 / 0.3) 100%);
+  --auth-glass-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 24px 60px -16px rgb(0 0 0 / 0.55);
+  --auth-glass-ink: #f5f5f7; /* main text on the dark glass */
+  --auth-glass-ink-soft: #c9cbd1; /* secondary text on the dark glass */
+  --auth-glass-line: rgb(255 255 255 / 0.3); /* field edges */
+  --auth-glass-hairline: rgb(255 255 255 / 0.14); /* the tab divider */
+  --auth-field-fill: rgb(0 0 0 / 0.28); /* dark translucent fields */
+  --auth-field-fill-autofill: #1b1f29; /* solid stand-in when the browser autofills a field */
+  --auth-toggle-thumb: rgb(255 255 255 / 0.16); /* the chosen option in the role toggle */
+  /* A soft dark wash over the photo. Phones: top to bottom, behind the centred card. From 768px:
+     almost clear on the left so the man stays natural, darker on the right behind the card. */
+  --auth-photo-scrim: linear-gradient(180deg, rgb(11 24 41 / 0.12) 0%, rgb(11 24 41 / 0.34) 100%);
+  --auth-photo-scrim-wide: linear-gradient(90deg, rgb(11 24 41 / 0.04) 0%, rgb(11 24 41 / 0.08) 38%, rgb(11 24 41 / 0.42) 100%);
   --motion-auth-card: 420ms;
 }
 
