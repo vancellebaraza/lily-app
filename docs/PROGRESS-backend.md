@@ -81,7 +81,8 @@ yet, so nothing is sent anywhere. This needs a proper review and a contract entr
 slice before the frontend relies on it.
 
 Known limit: rate limits use the direct client address. Behind a proxy, the real client address
-must be passed through before the per-IP limits mean anything in production.
+must be passed through before the per-IP limits mean anything in production. (Fixed 2026-12-05,
+see "Rate-limit client IP behind the proxy".)
 
 ## Slice 2, Feature 1: contract file and auth review: done
 
@@ -572,6 +573,16 @@ about 10,000.
   with retries; `scripts/preview_emails`. `FRONTEND_URL` is now `APP_BASE_URL`.
 - Forgot-password checked end to end (same answer, limits, single use, 1 hour, all sessions ended).
 - Never sent through Resend for real: no key, domain not verified.
+
+## Rate-limit client IP behind the proxy (2026-12-05): done
+- `ratelimit.client_ip()` used the direct peer, which behind Coolify's Traefik is Traefik's Docker
+  address, so every visitor shared one per-IP bucket (uvicorn only trusts `127.0.0.1` for
+  `X-Forwarded-For`).
+- It now believes `CF-Connecting-IP`, then the first untrusted `X-Forwarded-For` hop from the
+  right, only when the peer is in `TRUSTED_PROXY_CIDRS` (default: Docker private ranges and
+  loopback). Invalid values fall back to the peer. Tests: `tests/test_client_ip.py`.
+- Not verified against the live proxy. Origin must accept only Cloudflare traffic, or
+  `CF-Connecting-IP` can be spoofed (docs/deploy-api.md, "The visitor's IP").
 
 ## Not yet verified
 

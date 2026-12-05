@@ -11,6 +11,7 @@ x-app-env: &app-env
   REDIS_URL: ${REDIS_URL:?}
   SECRET_KEY: ${SECRET_KEY:?}
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-}
+  TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
   CORS_ORIGINS: ${CORS_ORIGINS:?}
   APP_BASE_URL: ${APP_BASE_URL:?}
   EMAIL_PROVIDER: ${EMAIL_PROVIDER:-resend}
@@ -82,7 +83,8 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
     environment:
       <<: *app-env
-      # Which proxy addresses uvicorn believes for the visitor's IP. See docs/deploy-api.md.
+      # Leave at 127.0.0.1: the app finds the visitor's IP itself (TRUSTED_PROXY_CIDRS). If
+      # uvicorn rewrote the address first, Cloudflare's header would be ignored. docs/deploy-api.md
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     depends_on: *after-migrate
     expose: ["8010"] # no host port: Coolify's proxy reaches it on the internal network

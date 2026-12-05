@@ -1,5 +1,6 @@
 """Application settings, read from environment variables (and apps/api/.env in development)."""
 
+import ipaddress
 import re
 from functools import lru_cache
 from typing import Literal
@@ -14,6 +15,21 @@ DEV_BUCKET = "lily-dev"
 # PLACEHOLDER: the unlock fee is an open decision for the owner (plan.md section 13). This value is
 # only a development default; production refuses to start unless UNLOCK_FEE_KES is set explicitly.
 PLACEHOLDER_UNLOCK_FEE_KES = 500
+
+DEFAULT_TRUSTED_PROXY_CIDRS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+
+
+def parse_cidrs(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Comma-separated IPs or CIDRs. Raises ValueError naming the first bad entry."""
+    networks = []
+    for item in (part.strip() for part in value.split(",")):
+        if not item:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            raise ValueError(f"TRUSTED_PROXY_CIDRS: {item!r} is not an IP or CIDR") from None
+    return tuple(networks)
 
 
 class Settings(BaseSettings):
@@ -103,6 +119,11 @@ class Settings(BaseSettings):
     ai_price_mid_input_per_mtok: float = Field(default=3.0, ge=0)
     ai_price_mid_output_per_mtok: float = Field(default=15.0, ge=0)
 
+    # Proxies whose forwarded headers (X-Forwarded-For, CF-Connecting-IP) are believed when they
+    # are the direct peer. Comma-separated IPs or CIDRs. Default: loopback and the private ranges
+    # Docker uses, where Coolify's Traefik sits. See docs/deploy-api.md, "The visitor's IP".
+    trusted_proxy_cidrs: str = DEFAULT_TRUSTED_PROXY_CIDRS
+
     session_ttl_hours: int = 24 * 14
     # The website's address: the links in emails start with it.
     app_base_url: str = "http://localhost:3010"
@@ -125,6 +146,11 @@ class Settings(BaseSettings):
     @property
     def r2_endpoint(self) -> str:
         return f"https://{self.r2_account_id}.r2.cloudflarestorage.com"
+
+    @model_validator(mode="after")
+    def _check_trusted_proxies(self) -> "Settings":
+        parse_cidrs(self.trusted_proxy_cidrs)  # a typo refuses to start instead of trusting less
+        return self
 
     @model_validator(mode="after")
     def _check_daraja(self) -> "Settings":

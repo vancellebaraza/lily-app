@@ -1,9 +1,12 @@
 """Redis fixed-window rate limits and login lockout."""
 
+import ipaddress
 import logging
+from functools import lru_cache
 
 from fastapi import Request
 
+from app.config import get_settings, parse_cidrs
 from app.errors import rate_limited
 from app.redis_client import get_redis
 
@@ -13,8 +16,55 @@ LOGIN_FAIL_LIMIT = 5
 LOGIN_LOCK_SECONDS = 15 * 60
 
 
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+@lru_cache(maxsize=4)
+def _trusted_networks(value: str) -> tuple[Network, ...]:
+    return parse_cidrs(value)
+
+
+def _valid_ip(value: str) -> str | None:
+    """The address in canonical form (so IPv6 spellings share one bucket), or None."""
+    try:
+        return str(ipaddress.ip_address(value.strip()))
+    except ValueError:
+        return None
+
+
+def _is_trusted(ip: str, networks: tuple[Network, ...]) -> bool:
+    address = ipaddress.ip_address(ip)
+    return any(address in net for net in networks)
+
+
 def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """The visitor's IP, for per-IP rate limits.
+
+    Forwarded headers are believed only when the direct peer is in TRUSTED_PROXY_CIDRS, so a
+    visitor who reaches the API directly cannot pick their own bucket. From a trusted peer:
+    CF-Connecting-IP if present and valid, else the first untrusted X-Forwarded-For entry from
+    the right (each proxy appends the address it saw). Anything unusable falls back to the peer.
+    """
+    peer = request.client.host if request.client else None
+    peer_ip = _valid_ip(peer) if peer else None
+    if peer_ip is None:
+        return peer or "unknown"
+    networks = _trusted_networks(get_settings().trusted_proxy_cidrs)
+    if not _is_trusted(peer_ip, networks):
+        return peer_ip
+
+    cf_ip = _valid_ip(request.headers.get("cf-connecting-ip", ""))
+    if cf_ip is not None:
+        return cf_ip
+
+    hops = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    for hop in reversed(hops):
+        hop_ip = _valid_ip(hop)
+        if hop_ip is None:
+            return peer_ip  # a malformed hop: nothing to its left can be trusted
+        if not _is_trusted(hop_ip, networks):
+            return hop_ip
+    return peer_ip
 
 
 async def hit(key: str, limit: int, window_seconds: int) -> None:

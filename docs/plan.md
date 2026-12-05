@@ -305,8 +305,8 @@ payment paid. `lily_app` cannot insert unlocks or enrollments. Only `fulfil_paym
 - Rate limits (Redis, fail open if Redis is down): signup 5/hour/IP, login 20/minute/IP, 5 wrong
   passwords lock the account for 15 minutes (cleared by a successful reset), reset-request
   5/hour/IP and 3/hour/email, resend-verification 3/hour/user and 10/hour/IP, CV upload-url
-  10/hour/user. Known limit: behind a proxy the real client IP must be passed through before the
-  per-IP limits mean anything.
+  10/hour/user. The client IP comes from trusted proxies' forwarded headers
+  (`TRUSTED_PROXY_CIDRS`, docs/deploy-api.md).
 - Every route declares its roles. Every repository method takes the acting user and adds the
   ownership filter itself. A generated role-matrix test calls every route as every role.
 - Reset-request does the same work for known and unknown emails, and sends the email after the
@@ -481,7 +481,6 @@ To-dos for the owner:
 - CV upload: the file type is trusted from the browser. Add a first-bytes check (`%PDF`, zip header) at confirm.
 - Uploaded but never confirmed CV objects stay in the bucket. Add a cleanup job. Do **not** use a lifecycle rule on `cvs/`, it would delete real CVs too.
 - Download link has no original filename (needs a Content-Disposition option on the storage interface).
-- Rate limits use the direct client address. Pass the real IP through the proxy in production.
 - Frontend leave-page warning does not cover the Log out button or the browser Back button.
 - Wider-than-phone layouts have not been reviewed by eye.
 - Nothing has been run against R2 or in live mode (frontend with real backend) yet.

@@ -377,7 +377,6 @@ Admin console routes, security pass (contact-leak scan, replay tests, `pip-audit
 - CV confirm: check the first bytes (`%PDF`, zip header) and not only the browser's content type.
 - Download link with the original filename (Content-Disposition option on the storage interface).
 - Cleanup job for CV uploads that were never confirmed. No lifecycle rule on `cvs/`.
-- Pass the real client IP through the proxy before the per-IP limits count for anything.
 - Run `scripts/check_r2` once the keys exist.
 
 ## 8. Definition of done for a slice

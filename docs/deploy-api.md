@@ -111,9 +111,30 @@ Docker only marks a container unhealthy; it does not restart it. Alert on it.
 
 ### The visitor's IP
 
-Per-IP rate limits use the address uvicorn sees. Behind a proxy that is the proxy's address, so all
-visitors share one limit until `FORWARDED_ALLOW_IPS` names the proxy's address or network. Use `*`
-only if nothing but the proxy can reach port 8010 and the proxy overwrites `X-Forwarded-For`.
+Per-IP rate limits (signup, login, reset, job board, bad payment callbacks) need the visitor's
+address. The API sees Coolify's Traefik as its direct peer, on a Docker network address, so
+`app/ratelimit.py` reads the forwarded headers itself:
+
+1. Only when the direct peer is inside `TRUSTED_PROXY_CIDRS`. From any other peer the headers are
+   ignored and the peer's own address is used, so a visitor cannot pick their own bucket.
+2. `CF-Connecting-IP`, if present and a valid IP (Cloudflare in front of Traefik).
+3. Otherwise the first `X-Forwarded-For` entry, read from the right, that is not a trusted proxy.
+4. Anything missing or malformed falls back to the peer's address.
+
+| Variable | Default | Value |
+| --- | --- | --- |
+| `TRUSTED_PROXY_CIDRS` | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128` | Comma-separated IPs or CIDRs of the proxies in front of the API. An invalid entry refuses to start |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn's own setting. **Leave it.** If uvicorn trusts Traefik it replaces the peer address before the app sees it, and `CF-Connecting-IP` is then ignored. Never `*` |
+
+Rules that keep this safe:
+
+- Port 8010 must stay unpublished (`expose`, not `ports`), so only containers on the Docker
+  network reach the API. Anything on those private ranges is believed.
+- With Cloudflare in front, `CF-Connecting-IP` is believed whenever Traefik forwards it. Anyone who
+  reaches Traefik without going through Cloudflare (the server's IP directly) can set it. Allow
+  ports 80 and 443 only from Cloudflare's IP ranges, or use a Cloudflare Tunnel.
+- Without Cloudflare, Traefik must not pass on a visitor's own `X-Forwarded-For` unchanged at the
+  right-hand end. Its default (forwarded headers from untrusted clients are not trusted) is right.
 
 ## Environment variables
 
