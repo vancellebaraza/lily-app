@@ -1,9 +1,24 @@
 @import "tailwindcss";
 @import "../styles/tokens.css";
+@import "../styles/admin-theme.css";
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  [role="tab"],
+  a {
+    touch-action: manipulation;
   }
 
   body {
@@ -34,4 +49,57 @@
 
 .rise-in {
   animation: rise-in var(--motion-duration) var(--ease-calm) both;
+}
+
+/* A quick, small squeeze while a control is held down, so a tap feels received. */
+.press {
+  transition:
+    transform var(--motion-press) var(--ease-press),
+    background-color var(--motion-duration) var(--ease-calm),
+    color var(--motion-duration) var(--ease-calm);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Less motion means gentler, not none: the colour change stays, the squeeze goes. */
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/*
+ * A new page fades in with a tiny rise. Enter only: a click never waits for an exit animation.
+ * `backwards` (not `both`) so nothing is left applied once it ends: no leftover transform,
+ * which would turn the page into a containing block for fixed children.
+ */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter var(--motion-page) var(--ease-press) backwards;
+}
+
+/* The heading or main landmark that gets focus after a navigation is not a control, so it
+   needs no ring. Keyboard users still see focus on everything they can operate. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
 }

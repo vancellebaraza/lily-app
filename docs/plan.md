@@ -35,7 +35,7 @@ A hiring marketplace for Kenya, built for the client **Cranford Resource Group**
 - **Extras:** paid courses with video, live classes, chat between an employer and an unlocked
   seeker, in-app notifications. An Android app comes later.
 
-Builder: Vance Baraza, Vancelle Tech Hub (Nairobi). The product name "Lily" and the domain are
+Builder: Vance Baraza, Vancelle Tech Hub (Nairobi). The product name "Apptitude" (it was "Lily") and the domain are
 not final (see section 13).
 
 ## 2. Roles and who may do what
@@ -155,6 +155,45 @@ without it.
 Everything lives in `apps/web/src/styles/tokens.css`. Rebrand there and nowhere else. The default
 Tailwind palette is switched off, so only the names below exist.
 
+### Landing-only tokens (slice 3c)
+
+Added to `tokens.css`, never used by signed-in screens, no existing token changed: `cream` (landing canvas),
+`hero` and `hero-raised` (navy sampled from the photo), `on-hero`, `on-hero-soft`, `hero-accent` (italic word on navy),
+`accent-on-cream`, three icon-tile gradients (`tile-blue`, `tile-amber`, `tile-green`, from and to), `radius-hero`,
+`radius-tile`, `shadow-hero`, `shadow-card-lift`, `shadow-tile`, `text-landing-hero` and `text-landing-title` (fluid
+display sizes), `font-editorial` (Instrument Serif, big landing headings only) and the motion times
+`--motion-hero`, `--motion-photo`, `--motion-reveal`, `--motion-page`, `--motion-step`. Motion rules and the page
+transition approach are in `apps/web/DESIGN.md`.
+
+Employer company profile (slice 4a item 1) adds no tokens.
+
+### Sidebar polish tokens (slice 3f)
+
+Top bar buttons (slice 4b item 1) adds: `--gradient-round-btn`, `--gradient-round-btn-open`, `--gradient-badge`, `--shadow-round-dome` (and `-hover`, `-press`, `-open`), `--color-icon-blue-tint`, `--color-icon-amber-tint`, `--color-icon-amber-deep`.
+
+Employer home (slice 4a item 2) adds: `--color-tile-red-from/to`, `--shadow-tile-red`.
+
+Seeker home polish (item 2) adds: `--color-card-warm`, `--color-card-edge`, `--shadow-card-soft`, `--radius-card-lg`, `--radius-welcome`, `--radius-stat`, `--radius-squircle-lg`, `--color-tile-violet-from/to`, `--shadow-tile-blue/amber/green/teal/violet`, `--text-stat`; `--text-welcome` and `--text-welcome-lg` are now 40px and 72px.
+
+Sidebar (item 1) adds: `--color-tile-dark-from/to`, `--radius-squircle`, `--radius-nav`, `--shadow-tile-dark`, `--shadow-tile-glow`, `--shadow-round`, `--spacing-rail`, `--motion-collapse`, `--motion-pill`, `--motion-sidebar-in`. The shell's own `--container-shell` is now 1400px.
+
+### Signed-in shell tokens (slice 3e)
+
+New only, no existing token changed: `--color-sidebar`, `--color-sidebar-raised`, `--color-on-sidebar`,
+`--color-on-sidebar-soft` (aliases of the hero navy set), `--color-sidebar-muted`, `--color-tile-teal-from/to`,
+`--color-notice-tint`, `--color-notice-ink`, `--radius-shell` (the hero radius), `--shadow-shell-card` (the card
+shadow), `--shadow-popover`, `--shadow-sidebar-tile`, `--spacing-sidebar` (264px), `--container-shell` (1180px),
+`--shell-inset` (14px), `--shell-tabbar`, `--shell-topbar`, `--text-welcome`, `--text-welcome-lg`, and the motion times
+`--motion-shell-rise`, `--motion-shell-step`, `--motion-ring`, `--motion-panel`. Shell rules are in `apps/web/DESIGN.md`.
+
+### Hero card and login frame tokens (slice 3d)
+
+New only, no existing token changed: `--container-hero-content` (90rem, the hero's inner column; the hero card itself
+has no width cap from 1280px and stays 14px from the edges), `--radius-auth-frame` (the hero radius),
+`--auth-frame-inset` (14px), `--auth-split-photo` and `--auth-split-form` (55fr and 45fr), `--text-auth-heading`
+(34px) and `--text-auth-heading-lg` (44px), `--motion-auth-photo` (1200ms), `--motion-auth-rise` (300ms) and
+`--motion-auth-step` (40ms). Login photo: `public/images/auth-side.jpg`. Rules are in `apps/web/DESIGN.md`.
+
 ### Colours
 
 | Token | Hex | Use | Contrast on white |
@@ -168,6 +207,7 @@ Tailwind palette is switched off, so only the names below exist.
 | `accent` | `#0066cc` | The one accent: main action, links | 5.6:1 |
 | `accent-strong` | `#004fa3` | Hover and pressed | n/a |
 | `on-accent` | `#ffffff` | Text on accent | n/a |
+| `scrim` | `canvas` at 80% | Veil over the photo behind text | n/a |
 | `accent-tint` | `#e8f1fb` | Soft accent backgrounds | n/a |
 | `danger` | `#b3261e` | Errors | 6.5:1 |
 | `danger-tint` | `#fdecea` | Error background | n/a |
@@ -178,12 +218,23 @@ Text needs 4.5:1 (WCAG 2.1 AA). Control edges need 3:1.
 
 ### Type
 
-System font stack (nothing downloaded): `-apple-system, BlinkMacSystemFont, "SF Pro Text",
-"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`.
+Two families, loaded with `next/font/google` in `app/layout.tsx`. Next downloads them at build and
+serves them from our own domain (`display: swap`, latin subset, no runtime request to Google, no
+new dependency). This replaces the old "system fonts only, nothing downloaded" rule. The system
+stack stays as the fallback.
+
+| Use | Family | Weights |
+| --- | --- | --- |
+| Headings (`font-display`, all h1 to h3, tabs) | Plus Jakarta Sans | 600, 700, 800 |
+| Body, forms, buttons (`font-sans`) | Inter | 400, 500, 600 |
+
+The variables are `--font-heading-face` and `--font-body-face` (set on `<html>`), mapped to
+`--font-display` and `--font-sans` in `tokens.css`. The first build needs network access once.
 
 | Name | Size | Line height | Letter spacing |
 | --- | --- | --- | --- |
-| `display` | 2.25rem | 1.1 | -0.02em |
+| `hero` | 3.5rem | 1.04 | -0.028em |
+| `display` | 2.25rem | 1.1 | -0.022em |
 | `headline` | 1.5rem | 1.2 | -0.01em |
 | `lead` | 1.1875rem | 1.5 | n/a |
 | `body` | 1.0625rem | 1.5 | n/a |
@@ -197,12 +248,16 @@ System font stack (nothing downloaded): `-apple-system, BlinkMacSystemFont, "SF 
 | `radius-card` | 1.5rem |
 | `radius-pill` | 999px |
 | `shadow-card` | `0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.06)` |
+| `shadow-lift` | `0 1px 2px rgb(0 0 0 / 0.06), 0 16px 44px rgb(0 0 0 / 0.24)` (a card on a photo) |
 | `shadow-toast` | `0 8px 30px rgb(0 0 0 / 0.18)` |
 | `spacing-touch` | 2.75rem (44px, smallest tap target) |
 | `spacing-control` | 3rem (48px, default control height) |
 | `spacing-header` | 3.5rem |
 | `container-narrow` | 26rem (forms) |
 | `container-page` | 60rem (signed-in pages) |
+| `container-auth` | 28rem (the login and signup card) |
+| `container-wide` | 76rem (auth layout and landing) |
+| `container-hero` | 100rem (the landing hero card stops growing) |
 | `ease-calm` | `cubic-bezier(0.2, 0.8, 0.2, 1)` |
 | `--motion-duration` | 180ms (about 0 when the person prefers reduced motion) |
 | `--focus-ring` | `3px solid` accent |
@@ -217,7 +272,7 @@ One `Button` component and a `buttonClass()` helper for links that look like but
 | `secondary` | `accent-tint` background, `accent-strong` text, `hairline` on hover | Other actions |
 | `quiet` | No background, accent text, `accent-tint` on hover | Low-priority actions |
 
-All buttons: pill shape, `min-h-control` (48px), `min-w-touch` (44px), `px-6`, body size, medium
+`size="lg"` (3.5rem, bolder, press squeeze) is for the one main action, such as Sign In. All buttons: pill shape, `min-h-control` (48px), `min-w-touch` (44px), `px-6`, body size, medium
 weight, colour transition at `--motion-duration`. Disabled is 60% opacity and not clickable.
 `loading` shows "Please wait…", sets `aria-busy` and blocks a second press.
 
@@ -225,7 +280,7 @@ weight, colour transition at `--motion-duration`. Disabled is 60% opacity and no
 
 `Button`, `TextField` (label, hint, error), `Card`, `Toast` (our own, no library), `Wordmark`
 (text "Lily"), `PublicLayout`, `AppLayout` (header, optional notice strip), `SelectField`,
-`TextAreaField`, `VerifyNotice`. Feature folders: `features/auth`, `features/account`,
+`TextAreaField`, `VerifyNotice`, `PasswordField` (show/hide), `AuthShell` and `AuthCard` (login and signup), `Pitch` (shared headline and chips), `LandingHeader`, `icons` (inline SVG, no icon library). `TextField` takes an `icon` and a `trailing` slot. Feature folders: `features/auth`, `features/account`,
 `features/profile`.
 
 ### Design rules
@@ -422,6 +477,14 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] Slice 4b: jobs (employer posts, public board), seeker apply, applications lists (pushed)
 - [x] Slice 5: searchable profiles, candidate search with scoring, candidate detail, contact behind the unlock check (pushed) (G1)
 - [x] Slice 6: payments and unlock with mock provider, callback, status poll, Celery re-check/sweep/expiry (pushed) (G2, mock provider only; no real M-Pesa)
+- [x] Slice 3d: landing hero card follows the window width (14px inset, 90rem content column); login and signup redesigned as a photo panel plus form panel, photo kept mounted between the two
+- [x] Slice 3e: signed-in app shell for every role (floating dark sidebar, top bar with Messages and Notifications panels, phone tab bar, amber verify strip)
+- [x] Slice 4a item 1: employer company profile
+- [x] Slice 3f item 2: seeker home polish
+- [x] Slice 3f item 1: sidebar and top bar polish with a collapsible rail
+- [x] Slice 3e item 2: seeker home (welcome card, profile ring and missing list, CV card, Soon cards)
+- [x] Slice 4a: employer company profile and employer home
+- [x] Slice 4b: top bar buttons and panels (shell polish)
 - [ ] Slice 7: courses, enrollment on payment, outline, presigned playback
 - [ ] Slice 8: chat WebSocket, Redis fan-out, notifications
 - [ ] Slice 9: admin console routes (approvals, content, payments, audit)
@@ -434,7 +497,9 @@ never unlocks twice. **G3** backup restores on a clean machine and the stack dep
 - [x] F0 Shell: Next.js app, tokens, Button/TextField/Card/Toast, layouts, API client with mock and live modes
 - [x] Slice 1: signup, login, logout, role homes, pending-approval screen, route guards
 - [x] Slice 2: verify-email, forgot and reset password, verify notice, seeker profile editor with completeness meter
-- [ ] Slice 3: resend-verification button (committed locally, not pushed), CV upload card (in progress)
+- [x] Slice 3: resend-verification button, CV upload card (pushed)
+- [x] Slice 3c: landing redesign (rounded photo hero, serif headings, glossy cards, calm motion) and enter-only page transitions for the whole app
+- [x] Slice 3b: public entry redesign. Item 1: login and signup on one shell with animated tabs, real typography. Item 2: public landing page at `/`
 - [ ] Slice 4: employer profile, jobs (create, edit, list), job board and apply (seeker)
 - [ ] Slice 5: employer candidate search and candidate view, filters and result cards
 - [ ] Slice 6: unlock flow (pay by M-Pesa, waiting state, result), contact view after unlock
@@ -456,7 +521,17 @@ Add one line per finished slice: date, what, commit.
 - Backend slice 4b: employer jobs, public job board, apply, applications lists. Pushed to `backend`, not yet merged.
 - Backend slice 5: searchable profiles (migration 0004), candidate search, candidate detail, contact behind the unlock. 337 tests. Pushed to `backend`, not yet merged.
 - Backend slice 6: mock-provider payments (unlock price, STK start, status, secret-path callback), Celery re-check/sweep/expiry, migration 0005. Pushed to `backend`, not yet merged. 419 tests.
-- Frontend slice 3: resend button committed (`061f580`, `7f4244c`), CV card in progress.
+- Frontend slice 3: resend button (`061f580`, `7f4244c`) and CV card (`1f0777b`), pushed to `frontend`, not yet merged.
+- Frontend slice 3b item 1: login and signup redesign (photo, one shell, animated tabs, Plus Jakarta Sans and Inter). Item 2: landing page at `/` (hero, how it works, courses line, footer, "Open app" when signed in). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 4b item 2: Messages and Notifications panels (warm card, nub, header tile, composed empty-state illustrations). Details in `apps/web/DESIGN.md`.
+- Frontend slice 4b item 1: Messages and Notifications buttons (domed face, two-tone icons, one-shot hover motion, accent open state, count badge component with no data yet). Details in `apps/web/DESIGN.md`.
+- Frontend slice 4a item 2: employer home (welcome card, company ring, next step, three Soon cards) and the waiting screen in the new look. Details in `apps/web/DESIGN.md`.
+- Frontend slice 4a item 1: employer company profile at `/employer/company` (GET and PUT `/employers/me`, six fields counted for the progress, pending employers may open it, phone tab bar for employers). Details in `apps/web/DESIGN.md`.
+- Frontend slice 3f item 2: seeker home polish (full-photo welcome card with a floating stat strip, ring and list profile card, CV card with pill actions, warm card surface, coloured glossy tiles). Details in `apps/web/DESIGN.md`.
+- Frontend slice 3f item 1: sidebar and top bar polish (glossy squircle tiles, one sliding active pill, COMING SOON group, icon-only Log out, collapsible icon rail remembered in one boolean, 1400px content width). Details in `apps/web/DESIGN.md`.
+- Frontend slice 3e item 1: signed-in app shell (dark floating sidebar, cream page area, top bar with empty Messages and Notifications panels, phone top bar and tab bar, restyled verify-email strip). Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 3d: hero card with a 14px inset at every width from 1280px (content in a 90rem column) and the login and signup redesign (rounded photo panel plus white form panel, serif heading, photo persists between the two forms). LCP is the photo, CLS 0. Commit hashes in `apps/web/PROGRESS.md`.
+- Frontend slice 3c: landing page redesigned (hero card with the Kenya photo, Instrument Serif, cream sections) and 200ms enter-only page transitions. Commit hashes in `apps/web/PROGRESS.md`.
 
 ## 13. Open decisions and owner to-dos
 

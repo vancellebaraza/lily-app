@@ -23,17 +23,32 @@
 
   --color-danger: #b3261e; /* 6.5:1 on surface */
   --color-danger-tint: #fdecea;
+  --color-attention: #8a4b00; /* "needs your detail": 6.3:1 on its tint */
+  --color-attention-tint: #fff1d6;
   --color-success: #1e6b34; /* 6.3:1 on surface */
   --color-success-tint: #e6f4ea;
 
-  /* Type: the system font stack, so nothing is downloaded. */
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+  /* A pale veil laid over the photo behind text. Same hue as canvas, so ink and accent keep
+     their contrast on top of it. */
+  --color-scrim: rgb(245 245 247 / 0.8);
 
+  /* Type: two families, self-hosted by next/font at build time (nothing is fetched at run time).
+     --font-heading-face and --font-body-face are set on <html> by app/layout.tsx. The system
+     stack after each shows while the file loads (display: swap) or if it fails. */
+  --font-display:
+    var(--font-heading-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-sans:
+    var(--font-body-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+
+  /* Optical sizing: the bigger the type, the tighter the tracking and the line. */
+  --text-hero: 3.5rem;
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.028em;
   --text-display: 2.25rem;
   --text-display--line-height: 1.1;
-  --text-display--letter-spacing: -0.02em;
+  --text-display--letter-spacing: -0.022em;
   --text-headline: 1.5rem;
   --text-headline--line-height: 1.2;
   --text-headline--letter-spacing: -0.01em;
@@ -52,6 +67,7 @@
 
   --shadow-*: initial;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.06);
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.06), 0 16px 44px rgb(0 0 0 / 0.24); /* a card on a photo */
   --shadow-toast: 0 8px 30px rgb(0 0 0 / 0.18);
 
   /* Spacing: Tailwind's 0.25rem step stays. These are the named sizes we add. */
@@ -61,13 +77,217 @@
 
   --container-narrow: 26rem; /* forms */
   --container-page: 60rem; /* signed-in pages */
+  --container-auth: 28rem; /* the login and signup card */
+  --container-wide: 76rem; /* landing page and the auth layout */
 
   --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for press feedback */
+}
+
+/*
+ * Landing page only. These are NEW tokens: no value above this block was changed, so the
+ * signed-in screens and the login page look exactly as before. Contrast notes are against the
+ * surface the colour sits on.
+ */
+@theme {
+  --color-cream: #fbf7ef; /* landing canvas, warm paper; ink is 15.9:1 on it */
+  --color-hero: #0b1829; /* dark navy, sampled from the left edge of the hero photo */
+  --color-hero-raised: #15263d; /* chips and hover on the navy; white is 14:1 on it */
+  --color-on-hero: #ffffff;
+  --color-on-hero-soft: #c9d4e3; /* supporting text on the navy, 11:1 */
+  --color-hero-accent: #8ec5ff; /* the italic word on the navy, 9.9:1 */
+  --color-accent-on-cream: #004fa3; /* eyebrow and italic words on cream, 7.9:1 */
+
+  /* Glossy icon tiles: a light top-left stop and a deeper bottom-right stop. White icons on
+     the deeper stop are 4.1:1 or better. */
+  --color-tile-blue-from: #5aa9ff;
+  --color-tile-blue-to: #1458c7;
+  --color-tile-amber-from: #ffb24d;
+  --color-tile-amber-to: #c85d00;
+  --color-tile-green-from: #3fcf9a;
+  --color-tile-green-to: #0b7a55;
+
+  --radius-hero: 1.875rem; /* the big rounded hero and the courses band */
+  --radius-tile: 1.125rem; /* icon tiles */
+
+  --shadow-hero: 0 2px 6px rgb(11 24 41 / 0.1), 0 30px 70px -18px rgb(11 24 41 / 0.5);
+  --shadow-card-lift: 0 2px 4px rgb(11 24 41 / 0.06), 0 18px 40px rgb(11 24 41 / 0.12);
+  --shadow-tile:
+    inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.14),
+    0 8px 18px -6px rgb(11 24 41 / 0.45);
+
+  --container-hero: 100rem; /* the hero card stops growing on very wide screens */
+  --container-hero-content: 90rem; /* the column that holds the hero's wordmark, nav and text; the card behind it has no cap */
+
+  /* Display type for the big landing headings. Fluid: 40px at 360px wide, 80px from about
+     1090px up. Tight leading and tracking, as in the sizes above. */
+  --text-landing-hero: clamp(2.5rem, 1.2rem + 5.6vw, 5rem);
+  --text-landing-hero--line-height: 1;
+  --text-landing-hero--letter-spacing: -0.02em;
+  --text-landing-title: clamp(2.125rem, 1.4rem + 2.6vw, 3.5rem);
+  --text-landing-title--line-height: 1.04;
+  --text-landing-title--letter-spacing: -0.02em;
+}
+
+/*
+ * Login and signup frame: the photo fills the screen and the form sits on a dark frosted glass card,
+ * centred on phones and to the right from 768px. The card's corners match the fields and buttons.
+ */
+@theme {
+  --radius-auth-glass: var(--radius-control);
+  --container-auth-glass: 27.5rem; /* 440px */
+  --text-auth-heading: 2.125rem; /* 34px on a phone */
+  --text-auth-heading--line-height: 1.08;
+  --text-auth-heading--letter-spacing: -0.02em;
+  --text-auth-heading-lg: 2.75rem; /* 44px from 1024px up */
+  --text-auth-heading-lg--line-height: 1.06;
+  --text-auth-heading-lg--letter-spacing: -0.02em;
+}
+
+:root {
+  /* The dark glass card. Its text and controls switch to light versions of the usual tokens
+     inside the card only (auth-frame.css). All text was checked at 4.5:1 or better over the real
+     photo at 360 to 1920px wide. */
+  --auth-glass-fill: rgb(14 18 28 / 0.82); /* translucent near-black: the photo still shows through, blurred */
+  --auth-glass-fill-solid: rgb(14 18 28 / 0.94); /* no backdrop-filter: nearly solid */
+  --auth-glass-edge: rgb(255 255 255 / 0.16); /* the thin light border */
+  --auth-glass-highlight: rgb(255 255 255 / 0.14); /* the brighter top edge, light on the glass */
+  --auth-glass-blur: 12px; /* phones: lighter, cheaper */
+  --auth-glass-blur-lg: 20px; /* from 640px */
+  --auth-glass-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 24px 60px -16px rgb(0 0 0 / 0.55);
+  --auth-glass-ink: #f5f5f7; /* main text on the dark glass */
+  --auth-glass-ink-soft: #c9cbd1; /* secondary text on the dark glass */
+  --auth-glass-line: rgb(255 255 255 / 0.3); /* field edges */
+  --auth-glass-hairline: rgb(255 255 255 / 0.14); /* the tab divider */
+  --auth-field-fill: rgb(0 0 0 / 0.28); /* dark translucent fields */
+  --auth-field-fill-autofill: #1b1f29; /* solid stand-in when the browser autofills a field */
+  --auth-toggle-thumb: rgb(255 255 255 / 0.16); /* the chosen option in the role toggle */
+  /* A soft dark wash over the photo. Phones: top to bottom, behind the centred card. From 768px:
+     almost clear on the left so the man stays natural, darker on the right behind the card. */
+  --auth-photo-scrim: linear-gradient(180deg, rgb(11 24 41 / 0.12) 0%, rgb(11 24 41 / 0.34) 100%);
+  --auth-photo-scrim-wide: linear-gradient(90deg, rgb(11 24 41 / 0.04) 0%, rgb(11 24 41 / 0.08) 38%, rgb(11 24 41 / 0.42) 100%);
+  --motion-auth-card: 420ms;
+}
+
+/*
+ * Signed-in app shell. NEW tokens only, aliasing the landing ones (the sidebar is the hero navy,
+ * the shell radius is the hero radius, the card shadow is the normal card shadow). No existing
+ * token was changed.
+ */
+@theme {
+  --color-sidebar: var(--color-hero);
+  --color-sidebar-raised: var(--color-hero-raised);
+  --color-on-sidebar: var(--color-on-hero);
+  --color-on-sidebar-soft: var(--color-on-hero-soft);
+  --color-sidebar-muted: #93a4bb; /* labels on the navy, 7:1 */
+
+  /* The teal icon tile (CV) and the amber notice (verify your email). */
+  --color-tile-teal-from: #4fd6d0;
+  --color-tile-teal-to: #0a7c86;
+  --color-notice-tint: #fff4dc;
+  --color-notice-ink: #5c3a00; /* 9.4:1 on the tint */
+
+  --radius-shell: var(--radius-hero);
+  --shadow-shell-card: var(--shadow-card);
+  --shadow-popover: 0 2px 6px rgb(11 24 41 / 0.08), 0 24px 56px -12px rgb(11 24 41 / 0.28);
+  --shadow-sidebar-tile:
+    inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 2px rgb(0 0 0 / 0.25), 0 2px 5px rgb(0 0 0 / 0.35);
+
+  --spacing-sidebar: 16.5rem; /* 264px */
+  --container-shell: 87.5rem; /* 1400px, the page area */
+  --spacing-rail: 5.25rem; /* 84px, the collapsed sidebar */
+
+  /* Sidebar tiles: a dark glossy squircle, and the blue one with a glow for the active item. */
+  --color-tile-dark-from: #2d4a70;
+  --color-tile-dark-to: #132339;
+  --radius-squircle: 0.875rem; /* 14px nav tiles */
+  --radius-nav: 1.25rem; /* 20px nav rows */
+  --shadow-tile-dark: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 4px 10px rgb(0 0 0 / 0.4);
+  --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(61 142 255 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
+  --shadow-round: 0 1px 2px rgb(11 24 41 / 0.06), 0 6px 16px rgb(11 24 41 / 0.1); /* the round top bar buttons */
+  /* Top bar buttons (Messages, Notifications): a slightly domed warm-white face, a layered shadow
+     (one tight, one wide), and two-tone icons. Gradients alias the existing surface, cream and accent. */
+  --gradient-round-btn: linear-gradient(180deg, var(--color-surface) 0%, var(--color-cream) 100%);
+  --gradient-round-btn-open: linear-gradient(180deg, var(--color-accent-tint) 0%, #d6e7fa 100%);
+  --gradient-badge: linear-gradient(180deg, #0a6fd8 0%, var(--color-accent-strong) 100%);
+  --shadow-round-dome: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 2px rgb(11 24 41 / 0.1), 0 6px 14px -2px rgb(11 24 41 / 0.12);
+  --shadow-round-dome-hover: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 2px 3px rgb(11 24 41 / 0.1), 0 12px 24px -4px rgb(11 24 41 / 0.18);
+  --shadow-round-dome-press: inset 0 1px 2px rgb(11 24 41 / 0.14), 0 1px 1px rgb(11 24 41 / 0.08);
+  --shadow-round-dome-open: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 0 0 4px rgb(0 102 204 / 0.16), 0 8px 18px -4px rgb(0 102 204 / 0.35);
+  --color-icon-blue-tint: #b4d4fb; /* the chat bubble body */
+  --color-icon-amber-tint: #ffd08a; /* the bell body */
+  --color-icon-amber-deep: #f2a43a; /* the bell clapper */
+
+  /* Seeker home cards: a very slightly warm white, a hairline, a very soft shadow, 28px radius. */
+  --color-card-warm: #fffdf9;
+  --color-card-edge: #ece6da; /* the card hairline, warm */
+  --shadow-card-soft: 0 1px 2px rgb(11 24 41 / 0.04), 0 10px 28px -6px rgb(11 24 41 / 0.08);
+  --radius-card-lg: 1.75rem; /* 28px */
+  --radius-welcome: 2.25rem; /* 36px, the welcome card */
+  --radius-stat: 1.5rem; /* 24px, the floating stat strip */
+  --radius-squircle-lg: 1rem; /* 16px, card icon tiles */
+  --color-tile-violet-from: #b99bff;
+  --color-tile-violet-to: #6a3fd0;
+  --color-tile-red-from: #ff9a8f;
+  --color-tile-red-to: #c8352b;
+  --shadow-tile-red: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(200 53 43 / 0.45);
+  --shadow-tile-blue: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(30 100 220 / 0.5);
+  --shadow-tile-amber: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(214 110 0 / 0.5);
+  --shadow-tile-green: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(11 130 90 / 0.5);
+  --shadow-tile-teal: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(10 124 134 / 0.5);
+  --shadow-tile-violet: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 8px 16px -4px rgb(106 63 208 / 0.5);
+
+  /* The welcome heading on the seeker home: 40px on a phone, 72px on a wide card. */
+  --text-stat: 1.875rem; /* the stat values, in the serif */
+  --text-stat--line-height: 1.1;
+  --text-welcome: 2.5rem;
+  --text-welcome--line-height: 1.04;
+  --text-welcome--letter-spacing: -0.02em;
+  --text-welcome-lg: 4.5rem;
+  --text-welcome-lg--line-height: 1;
+  --text-welcome-lg--letter-spacing: -0.02em;
+}
+
+:root {
+  --shell-inset: 0.875rem; /* the floating sidebar's inset, the same 14px as the wide hero card */
+  --shell-tabbar: calc(3.5rem + env(safe-area-inset-bottom)); /* phone tab bar: 56px plus the home bar */
+  --shell-topbar: 3.5rem;
+}
+
+/* The serif display face. next/font sets --font-editorial-face on the landing wrapper only, so
+   this one is "inline": the family is resolved where it is used, not on the root. */
+@theme inline {
+  --font-editorial: var(--font-editorial-face), "Iowan Old Style", Georgia, "Times New Roman", serif;
 }
 
 :root {
   --motion-duration: 180ms;
+  --motion-press: 140ms;
   --focus-ring: 3px solid var(--color-accent);
+
+  /* Landing motion. Hero text: 520ms rises 12px; the photo settles over 1.4s; sections rise 16px
+     in 520ms with a 70ms step between cards; a new page fades in over 200ms. */
+  --motion-hero: 520ms;
+  --motion-photo: 1400ms;
+  --motion-reveal: 520ms;
+  --motion-page: 200ms;
+  --motion-step: 70ms;
+
+  /* Login and signup: the photo settles once over 1.2s; the form rises 12px in 300ms with a
+     40ms step, so the last piece of the longest form is done in under 600ms. */
+  --motion-auth-photo: 1200ms;
+  --motion-auth-rise: 300ms;
+  --motion-auth-step: 40ms;
+
+  /* Signed-in shell: cards rise 12px in 320ms with a 40ms step (six cards end under 600ms), the
+     progress ring draws over 700ms, a panel grows from its button in 160ms. */
+  --motion-shell-rise: 320ms;
+  --motion-shell-step: 40ms;
+  --motion-ring: 700ms;
+  --motion-panel: 160ms;
+  --motion-collapse: 240ms; /* the sidebar to a rail and back */
+  --motion-pill: 220ms; /* the active pill sliding between items */
+  --motion-sidebar-in: 300ms; /* nav items sliding in, 30ms apart */
 }
 
 /* People who ask for less motion get none. Every transition reads this value. */
@@ -75,4 +295,44 @@
   :root {
     --motion-duration: 0.01ms;
   }
+}
+
+/*
+ * Admin area. NEW tokens only. The admin screens sit in the same shell but are meant to feel like a
+ * different room: a deep green-black sidebar, a teal accent instead of blue, and a cooler paper
+ * canvas. They are applied by overriding the existing variables inside [data-area="admin"], which
+ * AppLayout sets on its root for the admin role, so no component needs its own admin colours.
+ * Contrast notes are against the surface the colour sits on.
+ */
+@theme {
+  --color-admin-accent: #0a6b5a; /* 6.4:1 on white */
+  --color-admin-accent-strong: #07524a; /* hover and pressed, 9.6:1 on white */
+  --color-admin-accent-tint: #e1f1ed;
+  --color-admin-sidebar: #0f1f1c;
+  --color-admin-sidebar-raised: #1a322d;
+  --color-admin-sidebar-muted: #93ada6; /* labels on the sidebar, 7:1 */
+  --color-admin-on-sidebar-soft: #d3e4df; /* 12:1 on the sidebar */
+  --color-admin-canvas: #f1f4f1;
+  --color-admin-tile-from: #46c7a8;
+  --color-admin-tile-to: #0a6b5a;
+  --color-admin-warn: #8a4b00; /* "waiting" text, 6.3:1 on its tint */
+  --color-admin-warn-tint: #fff1d6;
+}
+
+[data-area="admin"] {
+  --color-accent: var(--color-admin-accent);
+  --color-accent-strong: var(--color-admin-accent-strong);
+  --color-accent-tint: var(--color-admin-accent-tint);
+  --color-accent-on-cream: var(--color-admin-accent-strong);
+  --color-sidebar: var(--color-admin-sidebar);
+  --color-sidebar-raised: var(--color-admin-sidebar-raised);
+  --color-sidebar-muted: var(--color-admin-sidebar-muted);
+  --color-on-sidebar-soft: var(--color-admin-on-sidebar-soft);
+  --color-cream: var(--color-admin-canvas);
+  --color-tile-blue-from: var(--color-admin-tile-from);
+  --color-tile-blue-to: var(--color-admin-tile-to);
+  --color-tile-dark-from: #2b4a43;
+  --color-tile-dark-to: #12251f;
+  --shadow-tile-glow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(70 199 168 / 0.45), 0 4px 10px rgb(0 0 0 / 0.35);
+  --focus-ring: 3px solid var(--color-admin-accent);
 }

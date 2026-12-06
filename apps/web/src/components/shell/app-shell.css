@@ -1,0 +1,556 @@
+/*
+ * Signed-in shell and seeker home motion. Transform and opacity only (the one exception, the
+ * progress ring, is below), no `transition: all`, nothing loops. Times and curves are tokens.
+ * Reduced motion shows everything at once.
+ */
+
+/* ---------- The sidebar ----------
+   Expanded: 264px. Collapsed: an 84px icon rail. One width transition on the aside (and the panel
+   inside follows it), 240ms strong ease-out. It is an occasional action, so width is fine; the page
+   area is a flex item and follows. Nothing wraps or jumps: every label is single-line and fades, and
+   the pieces that must move (collapse button, Log out) slide with transform between two fixed places.
+   Widths below are the panel's content widths: 236px expanded, 56px in the rail. */
+.sb {
+  width: calc(var(--spacing-sidebar) + var(--shell-inset));
+  transition: width var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] {
+  width: calc(var(--spacing-rail) + var(--shell-inset));
+}
+
+.sb-fade {
+  white-space: nowrap;
+  transition: opacity 140ms ease-out;
+}
+
+.sb[data-collapsed="true"] .sb-fade {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sb:not([data-collapsed="true"]) .sb-fade {
+  transition-delay: 90ms; /* labels come back once there is room for them */
+}
+
+.sb-mono {
+  transition: opacity 140ms ease-out;
+}
+
+.sb[data-collapsed="true"] .sb-mono {
+  opacity: 0;
+}
+
+.sb-toggle {
+  /* Above the nav, so the tooltip under the button is never painted over by the first item. */
+  z-index: 20;
+  transform: translateX(180px);
+  transition: transform var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-toggle {
+  transform: translateX(0);
+}
+
+.sb-logout {
+  transform: translate(186px, 0);
+  transition: transform var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-logout {
+  transform: translate(6px, 50px);
+}
+
+.sb-user {
+  height: 2.75rem;
+  transition: height var(--motion-collapse) var(--ease-press);
+}
+
+.sb[data-collapsed="true"] .sb-user {
+  height: 6rem;
+}
+
+/* The nav scrolls inside the panel if the window is very short. In the rail it does not, so the
+   tooltips can reach out of it. */
+.sb-nav {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sb[data-collapsed="true"] .sb-nav {
+  overflow: visible;
+}
+
+/* One pill under the active item; it slides when the page changes. Transform only. */
+.sb-pill {
+  transition:
+    transform var(--motion-pill) var(--ease-press),
+    opacity var(--motion-duration) ease-out;
+}
+
+/* Nav items slide in from the left once per load, 30ms apart (the last ends under 500ms). */
+@keyframes sb-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.sb-in {
+  animation: sb-in var(--motion-sidebar-in) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* Tooltips to the right of an icon (rail) or of a button (Log out, collapse). Shown on hover for
+   real pointers and on keyboard focus. The name is on the control itself; the tooltip is aria-hidden. */
+.sb-tip {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  z-index: 50;
+  margin-left: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-sidebar);
+  color: var(--color-on-sidebar);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-popover);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms var(--ease-press);
+}
+
+.sb:not([data-collapsed="true"]) .sb-tip-rail {
+  display: none;
+}
+
+.sb-tip-host:has(:focus-visible) > .sb-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-tip-host:hover > .sb-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+/* The collapse button's tooltip opens under the button, never beside it: beside it, it lay over the
+   page title. Open, it lines up with the button's right edge and stays inside the sidebar; in the
+   84px rail it is centred under the button and wraps to two short lines so it fits the rail. */
+.sb-toggle > .sb-tip {
+  /* Inside the dark sidebar the usual dark tooltip would vanish, so this one is light. */
+  background: var(--color-on-sidebar);
+  color: var(--color-sidebar);
+  top: 100%;
+  right: 0;
+  left: auto;
+  margin: 0.5rem 0 0;
+  transform: translateY(-4px);
+  transform-origin: top right;
+}
+
+.sb[data-collapsed="true"] .sb-toggle > .sb-tip {
+  right: auto;
+  left: 50%;
+  width: max-content;
+  max-width: 4.75rem;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  transform: translate(-50%, -4px);
+  transform-origin: top center;
+}
+
+.sb-toggle.sb-tip-host:has(:focus-visible) > .sb-tip {
+  transform: translateY(0);
+}
+
+.sb[data-collapsed="true"] .sb-toggle.sb-tip-host:has(:focus-visible) > .sb-tip {
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-toggle.sb-tip-host:hover > .sb-tip {
+    transform: translateY(0);
+  }
+
+  .sb[data-collapsed="true"] .sb-toggle.sb-tip-host:hover > .sb-tip {
+    transform: translate(-50%, 0);
+  }
+}
+
+.sb[data-collapsed="true"] .sb-home {
+  pointer-events: none;
+}
+
+/* A panel grows from its button. Enter only: closing is instant, so nothing ever blocks. The
+   transform-origin is set by the panel's own class (top right, where the buttons are). */
+@keyframes panel-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.panel-pop {
+  animation: panel-pop var(--motion-panel) var(--ease-press) backwards;
+}
+
+/* The Messages and Notifications buttons: 48px, a slightly domed warm-white face (gradient, 1px inner
+   top highlight, hairline), two shadows. Hover (hover devices only) lifts 1px and widens the shadow;
+   press scales to 0.97 and tightens it. While its panel is open (aria-expanded) it takes the accent:
+   a tint that fades in, a soft ring, and the icon fills with the accent. Listed properties only. */
+.hb {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-card-edge);
+  border-radius: 9999px;
+  background-image: var(--gradient-round-btn);
+  box-shadow: var(--shadow-round-dome);
+  color: var(--color-ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-press) var(--ease-press),
+    box-shadow var(--motion-duration) var(--ease-press);
+}
+
+.hb::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--gradient-round-btn-open);
+  opacity: 0;
+  transition: opacity var(--motion-duration) var(--ease-press);
+}
+
+.hb:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.hb[aria-expanded="true"] {
+  box-shadow: var(--shadow-round-dome-open);
+  border-color: rgb(0 102 204 / 0.25);
+  --hi-ink: var(--color-accent-strong);
+  --hi-body: var(--color-accent);
+  --hi-detail: #ffffff;
+  --hi-clapper: var(--color-accent-strong);
+}
+
+.hb[aria-expanded="true"]::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .hb:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-round-dome-hover);
+  }
+
+  .hb[aria-expanded="true"]:hover {
+    box-shadow: var(--shadow-round-dome-open);
+  }
+}
+
+.hb:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-round-dome-press);
+}
+
+/* The two-tone icons: an ink outline over a tinted body. Colour changes fade; nothing else moves
+   unless the button is hovered or keyboard-focused on a hover device (below). */
+.hi {
+  display: block;
+  overflow: visible;
+}
+
+.hi-messages .hi-body {
+  fill: var(--hi-body, var(--color-icon-blue-tint));
+}
+
+.hi-notifications .hi-body {
+  fill: var(--hi-body, var(--color-icon-amber-tint));
+}
+
+.hi-body,
+.hi-clapper {
+  stroke: var(--hi-ink, var(--color-ink));
+  transition:
+    fill var(--motion-duration) var(--ease-press),
+    stroke var(--motion-duration) var(--ease-press);
+}
+
+.hi-clapper {
+  fill: var(--hi-clapper, var(--color-icon-amber-deep));
+}
+
+.hi-dot {
+  fill: var(--hi-detail, var(--color-ink));
+  transition: fill var(--motion-duration) var(--ease-press);
+}
+
+.hi-bell,
+.hi-dot {
+  transform-box: fill-box;
+}
+
+.hi-bell {
+  transform-origin: 50% 0;
+}
+
+.hi-dot {
+  transform-origin: 50% 100%;
+}
+
+@keyframes hb-swing {
+  30% {
+    transform: rotate(12deg);
+  }
+  62% {
+    transform: rotate(-7deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes hb-dot {
+  40% {
+    transform: translateY(-2px);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hb:hover .hi-bell,
+  .hb:focus-visible .hi-bell {
+    animation: hb-swing 420ms ease-out;
+  }
+
+  .hb:hover .hi-dot,
+  .hb:focus-visible .hi-dot {
+    animation: hb-dot 300ms ease-out calc(var(--d) * 60ms) backwards;
+  }
+}
+
+/* The unread count: an accent pill with a 2px cream ring at the top right. It pops in once when the
+   count goes up. */
+.count-badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  display: inline-flex;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.3rem;
+  border-radius: 9999px;
+  background-image: var(--gradient-badge);
+  box-shadow: 0 0 0 2px var(--color-cream);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.count-badge[data-pop="true"] {
+  animation: badge-pop 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb,
+  .hb:hover,
+  .hb:active {
+    transform: none;
+  }
+
+  .count-badge[data-pop="true"] {
+    animation: none;
+  }
+}
+
+/* The home cards rise 12px and fade in, one after another, once per load. The class on the grid
+   (`shell-intro`) is only there on the first run; each card carries its place in `--i`. */
+@keyframes shell-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shell-intro .shell-rise {
+  animation: shell-rise var(--motion-shell-rise) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * var(--motion-shell-step));
+}
+
+/* The progress ring draws from empty to its value. stroke-dashoffset is a paint property, not
+   a compositor one, but it is one small SVG circle for 700ms, so it stays smooth. */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+.ring-draw {
+  animation: ring-draw var(--motion-ring) var(--ease-press) backwards;
+  animation-delay: calc(var(--motion-shell-step) * 2);
+}
+
+/* A card lifts 2px and its shadow deepens (a second layer that fades in, so only transform and
+   opacity animate). Pointer devices only: touch has no hover. */
+.shell-lift {
+  position: relative;
+  transition: transform var(--motion-duration) var(--ease-press);
+}
+
+.shell-lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-card-lift);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration) var(--ease-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shell-lift:hover {
+    transform: translateY(-2px);
+  }
+
+  .shell-lift:hover::after {
+    opacity: 1;
+  }
+}
+
+/* The fade of a loading skeleton. Opacity only. */
+@keyframes shell-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.shell-skeleton {
+  animation: shell-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-pop,
+  .shell-intro .shell-rise,
+  .ring-draw,
+  .shell-skeleton {
+    animation: none;
+  }
+
+  .shell-lift,
+  .shell-lift::after,
+  .sb,
+  .sb-fade,
+  .sb-mono,
+  .sb-toggle,
+  .sb-logout,
+  .sb-user,
+  .sb-pill,
+  .sb-tip {
+    transition: none;
+  }
+
+  .sb-in {
+    animation: none;
+  }
+
+  .shell-lift:hover {
+    transform: none;
+  }
+}
+
+/* ---- My profile ---------------------------------------------------------------------------- */
+
+/* The save bar floats at the bottom of the form column. Scroll padding keeps a focused field (and
+   anything scrolled to) clear of it, and of the phone's sticky top bar and tab bar. */
+html:has([data-savebar]) {
+  scroll-padding-top: 5.5rem;
+  scroll-padding-bottom: calc(var(--shell-tabbar) + 6.5rem);
+}
+
+@media (min-width: 1024px) {
+  html:has([data-savebar]) {
+    scroll-padding-top: 1.5rem;
+    scroll-padding-bottom: 7rem;
+  }
+}
+
+/* The left column stays in view while the long form scrolls. --aside-h is its measured height: when it
+   is taller than the window, `top` goes negative, so it scrolls until its bottom shows, then sticks. */
+@container (min-width: 56rem) {
+  .profile-aside {
+    position: sticky;
+    top: min(1.5rem, calc(100dvh - var(--aside-h, 0px) - 1.5rem));
+  }
+}
+
+/* A skill chip that was just added grows in; chips already there, and removals, do not animate. */
+.chip-in {
+  transition:
+    opacity 160ms var(--ease-press),
+    transform 160ms var(--ease-press);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-in {
+    transition: opacity 160ms linear;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}

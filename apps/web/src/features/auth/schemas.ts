@@ -15,7 +15,7 @@ export const loginSchema = z.object({
 });
 
 export const signupSchema = z.object({
-  role: z.enum(["seeker", "employer"], { error: "Choose how you will use Lily." }),
+  role: z.enum(["seeker", "employer"], { error: "Choose how you will use Apptitude." }),
   full_name: z.string().trim().min(1, "Enter your full name."),
   email,
   phone: z

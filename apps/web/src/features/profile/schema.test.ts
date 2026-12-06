@@ -126,32 +126,41 @@ describe("toInput", () => {
     expect("completeness" in input).toBe(false);
   });
 
-  it("sends empty education dates as null", () => {
+  it("leaves empty education dates out instead of sending null", () => {
     const input = toInput({ ...good, education: [{ ...good.education[0], start: "", end: "" }] });
-    expect(input.education[0]).toMatchObject({ start: null, end: null });
+    expect(input.education[0]).toEqual({ school: "Poly", qualification: "Diploma" });
+    expect("start" in input.education[0]).toBe(false);
+    expect("end" in input.education[0]).toBe(false);
+  });
+
+  it("keeps null for a current job, which the contract allows", () => {
+    expect(toInput(good).experience[0].end).toBeNull();
   });
 
   it("round-trips through toFormValues", () => {
-    const profile: SeekerProfile = { ...toInput(good), completeness: 50 };
+    const profile: SeekerProfile = { ...toInput(good), completeness: 50, cv: null };
     expect(toInput(toFormValues(profile))).toEqual(toInput(good));
   });
 });
 
 describe("improveHint", () => {
-  const base: SeekerProfile = { ...toInput(good), completeness: 40 };
+  const base: SeekerProfile = { ...toInput(good), completeness: 40, cv: null };
 
-  it("names what is missing", () => {
-    expect(improveHint(base)).toBe("Add a short summary and the pay you expect to raise this.");
+  it("names what is missing, including the CV", () => {
+    expect(improveHint(base)).toBe(
+      "Add a short summary, the pay you expect and your CV to raise this.",
+    );
   });
 
-  it("explains the last points when everything is filled in", () => {
-    const all: SeekerProfile = {
-      ...base,
-      summary: "x",
-      expected_salary: 1,
-      completeness: 90,
-    };
-    expect(improveHint(all)).toContain("A CV will add the last points");
+  it("asks only for the CV when everything else is filled in", () => {
+    const all: SeekerProfile = { ...base, summary: "x", expected_salary: 1, completeness: 90 };
+    expect(improveHint(all)).toBe("Add your CV to raise this.");
+  });
+
+  it("is quiet about the CV once there is one", () => {
+    const cv = { filename: "cv.pdf", size: 10, uploaded_at: "2026-11-01T10:00:00Z" };
+    const all: SeekerProfile = { ...base, summary: "x", expected_salary: 1, completeness: 99, cv };
+    expect(improveHint(all)).toBe("Your details are filled in.");
   });
 
   it("says when it is complete", () => {

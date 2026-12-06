@@ -4,14 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 async function logInAsSeeker(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill("seeker@lily.test");
-  await page.getByLabel("Password").fill("lily-demo-1234");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Password", { exact: true }).fill("lily-demo-1234");
+  await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/seeker$/);
 }
 
 test("a seeker fills in the profile, saves it, reloads and sees it again", async ({ page }) => {
   await logInAsSeeker(page);
-  await page.getByRole("link", { name: "Edit your profile" }).click();
+  await page.getByRole("link", { name: "My profile" }).click();
   await expect(page).toHaveURL(/\/seeker\/profile$/);
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
@@ -43,9 +43,9 @@ test("a seeker fills in the profile, saves it, reloads and sees it again", async
   await expect(page.getByText("You have unsaved changes.")).toBeVisible();
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
-  // 90 is the most possible until CV upload exists.
+  // Everything but the CV is filled in, which is worth 90.
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "90");
-  await expect(page.getByText(/A CV will add the last points/)).toBeVisible();
+  await expect(page.getByText("Add your CV to raise this.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel("Headline")).toHaveValue("Electrician with 5 years’ experience");

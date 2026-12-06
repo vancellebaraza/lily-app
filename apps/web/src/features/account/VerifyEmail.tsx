@@ -41,7 +41,7 @@ export function VerifyEmail() {
   const state: State = ready && !token ? "invalid" : (result ?? "checking");
 
   return (
-    <Card className="rise-in flex flex-col gap-4" aria-live="polite">
+    <Card className="flex flex-col gap-4" aria-live="polite">
       {state === "checking" ? (
         <>
           <h1 className="text-headline font-semibold">Checking your email…</h1>

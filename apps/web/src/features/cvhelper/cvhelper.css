@@ -1,0 +1,86 @@
+/*
+ * CV helper. The wait bar moves with transform only, eases out toward most of the way and stays there
+ * until the answer arrives (these calls take several seconds, so a loop would look stuck). Reduced
+ * motion shows a still bar. The print rules hide the whole signed-in shell and show only the CV.
+ */
+@keyframes ai-bar {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+.ai-bar {
+  transform-origin: left center;
+  transform: scaleX(0.04);
+  animation: ai-bar 40s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-bar {
+    animation: none;
+    transform: scaleX(0.5);
+  }
+}
+
+.ai-printable {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  /* The shell: sidebar, top bar, tab bar, toasts. Everything except the printable CV goes. */
+  aside,
+  header,
+  nav,
+  [data-toasts],
+  .ai-screen {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .ai-printable {
+    display: block !important;
+    color: #000;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+
+  .ai-printable h1 {
+    font-size: 20pt;
+    margin: 0;
+  }
+
+  .ai-printable h2 {
+    font-size: 12pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-bottom: 1px solid #000;
+    margin: 14pt 0 6pt;
+    padding-bottom: 2pt;
+  }
+
+  .ai-printable ul {
+    margin: 2pt 0 0;
+    padding-left: 14pt;
+  }
+
+  .ai-printable section,
+  .ai-printable li {
+    break-inside: avoid;
+  }
+}

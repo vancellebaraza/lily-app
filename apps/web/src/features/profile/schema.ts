@@ -20,6 +20,9 @@ const skill = z.object({
     .refine((value) => Number(value) <= L.yearsMax, yearsMessage),
 });
 
+/** One skill, as the tag input checks it before adding a chip. */
+export const skillSchema = skill;
+
 const endAfterStart = (row: { start?: string; end?: string }) =>
   !row.start || !row.end || row.end >= row.start;
 const endMessage = { path: ["end"], message: "The end date must be after the start." };
@@ -120,8 +123,9 @@ export function toInput(values: ProfileFormValues): SeekerProfileInput {
     education: values.education.map((item) => ({
       school: item.school.trim(),
       qualification: item.qualification.trim(),
-      start: orNull(item.start),
-      end: orNull(item.end),
+      // The contract says these are optional but not that null is accepted, so leave them out.
+      ...(item.start === "" ? {} : { start: item.start }),
+      ...(item.end === "" ? {} : { end: item.end }),
     })),
   };
 }
@@ -137,9 +141,8 @@ export function improveHint(profile: SeekerProfile): string {
   if (profile.experience.length === 0) missing.push("your work experience");
   if (profile.education.length === 0) missing.push("your education");
   if (profile.expected_salary == null) missing.push("the pay you expect");
-  if (missing.length === 0) {
-    return "Your details are filled in. A CV will add the last points once you can upload one.";
-  }
+  if (!profile.cv) missing.push("your CV");
+  if (missing.length === 0) return "Your details are filled in.";
   const list =
     missing.length === 1
       ? missing[0]

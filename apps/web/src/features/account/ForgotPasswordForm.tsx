@@ -29,7 +29,7 @@ export function ForgotPasswordForm() {
       setSent(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        setFormError("You’ve asked too many times. Please wait an hour and try again.");
+        setFormError("You’ve asked too many times. Please try again later.");
         return;
       }
       setFormError(showApiError(error, setError, ["email"]));
@@ -51,7 +51,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card className="rise-in flex flex-col gap-6">
+    <Card className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-display font-semibold">Forgot your password?</h1>
         <p className="text-ink-soft">Enter your email and we’ll send you a link.</p>

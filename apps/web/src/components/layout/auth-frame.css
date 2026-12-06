@@ -1,0 +1,260 @@
+/*
+ * Login and signup frame motion. Transform and opacity only, no `transition: all`, nothing loops.
+ * Times and curves are tokens (tokens.css). Reduced motion shows everything at once.
+ */
+
+/* The photo settles from a touch zoomed in, once per load. The shell lives in the (auth) layout,
+   so switching between login and signup never mounts it again and this never replays. */
+@keyframes auth-photo-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.auth-photo {
+  transform-origin: 30% 40%;
+  animation: auth-photo-settle var(--motion-auth-photo) var(--ease-press) backwards;
+}
+
+/* A soft dark wash over the photo. From 768px the card moves right, so the wash runs left to
+   right: nearly clear over the man, darker behind the card. */
+.auth-scrim {
+  background: var(--auth-photo-scrim);
+}
+
+@media (min-width: 48rem) {
+  .auth-scrim {
+    background: var(--auth-photo-scrim-wide);
+  }
+}
+
+/* The dark glass card. Without backdrop-filter it is a nearly solid dark card, so text stays clear.
+   With it, the fill is translucent and the photo shows through blurred: lighter blur on phones.
+   Inside the card the usual colour tokens switch to their light versions, so every text, field and
+   link keeps its own classes and only the colours change. */
+.auth-glass {
+  color-scheme: dark;
+  --color-ink: var(--auth-glass-ink);
+  --color-ink-soft: var(--auth-glass-ink-soft);
+  --color-line: var(--auth-glass-line);
+  --color-hairline: var(--auth-glass-hairline);
+  --color-danger: var(--color-tile-red-from);
+  --color-danger-tint: rgb(110 16 16 / 0.4); /* the alert box: a deep red panel, so the light red text reads */
+  --focus-ring: 3px solid var(--color-hero-accent);
+  color: var(--color-ink);
+  background: var(--auth-glass-fill-solid);
+  border: 1px solid var(--auth-glass-edge);
+  box-shadow:
+    inset 0 1px 0 var(--auth-glass-highlight),
+    var(--auth-glass-shadow);
+  animation: auth-card-in var(--motion-auth-card) var(--ease-press) backwards;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-glass {
+    background: var(--auth-glass-fill);
+    -webkit-backdrop-filter: blur(var(--auth-glass-blur)) saturate(130%);
+    backdrop-filter: blur(var(--auth-glass-blur)) saturate(130%);
+  }
+
+  @media (min-width: 40rem) {
+    .auth-glass {
+      -webkit-backdrop-filter: blur(var(--auth-glass-blur-lg)) saturate(130%);
+      backdrop-filter: blur(var(--auth-glass-blur-lg)) saturate(130%);
+    }
+  }
+}
+
+/* Fields and the role toggle are dark and translucent. Set on the form, not the whole card, so
+   the logo keeps its white plate. */
+.auth-glass .auth-form {
+  --color-surface: var(--auth-field-fill);
+  --color-canvas: var(--auth-field-fill);
+}
+
+.auth-glass .auth-form fieldset [aria-hidden="true"] {
+  background: var(--auth-toggle-thumb);
+  box-shadow: none;
+}
+
+/* Browser autofill paints its own light background; keep the field dark and the text light. */
+.auth-glass input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-ink);
+  box-shadow: 0 0 0 100vmax var(--auth-field-fill-autofill) inset;
+}
+
+/* Links and the selected-tab line use the light blue: our usual blue is too dark to read on the
+   dark glass. The Sign In button keeps the usual blue with white text. */
+.auth-glass a.text-accent {
+  color: var(--color-hero-accent);
+}
+
+.auth-glass [role="tablist"] .bg-accent {
+  background-color: var(--color-hero-accent);
+}
+
+/* Less transparency asked for: a solid card, no blur. More contrast: solid and a firm edge. */
+@media (prefers-reduced-transparency: reduce) {
+  .auth-glass {
+    background: var(--auth-glass-fill-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .auth-glass {
+    background: var(--auth-glass-fill-solid);
+    border-color: var(--auth-glass-ink-soft);
+  }
+}
+
+/*
+ * The edge glow. One soft arc of light travels slowly round the card: a thin ring on the edge and a
+ * faint bloom just outside it. Login glows light blue, signup soft violet, and the colour eases
+ * across when the tab changes. It is decoration only and sits outside the text, so it does not
+ * change any contrast on the card.
+ *
+ * The motion is a rotating gradient (transform only, so the browser just turns a finished layer);
+ * each band is cut out with a mask. One turn takes 14s, far from the 5s rhythm that can bother
+ * people. Reduced motion keeps the glow still.
+ */
+@property --auth-glow-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8ec5ff;
+}
+
+.auth-glass {
+  position: relative;
+  --auth-glow-color: var(--color-hero-accent);
+  transition: --auth-glow-color 600ms var(--ease-calm);
+}
+
+.auth-glass:has(#auth-tab-signup[aria-selected="true"]) {
+  --auth-glow-color: var(--color-tile-violet-from);
+}
+
+.auth-glow {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The thin ring, on top of the card's own 1px border. */
+.auth-glow-ring {
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  opacity: 0.75;
+}
+
+/* The bloom: a 10px band just outside the card, blurred. */
+.auth-glow-halo {
+  inset: -11px;
+  padding: 10px;
+  border-radius: calc(var(--radius-auth-glass) + 10px);
+  opacity: 0.4;
+}
+
+.auth-glow-spin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* A square big enough to cover the band at any angle: the band's diagonal. */
+  width: 300%;
+  width: hypot(100cqw, 100cqh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--auth-glow-color) 40deg,
+    transparent 110deg,
+    transparent 180deg,
+    color-mix(in srgb, var(--auth-glow-color) 45%, transparent) 230deg,
+    transparent 290deg
+  );
+  animation: auth-glow-turn 14s linear infinite;
+}
+
+.auth-glow-halo .auth-glow-spin {
+  filter: blur(6px);
+}
+
+@keyframes auth-glow-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Windows high contrast: the glass is dropped, so give the card a real edge and no glow. */
+@media (forced-colors: active) {
+  .auth-glass {
+    border-color: CanvasText;
+  }
+
+  .auth-glow {
+    display: none;
+  }
+}
+
+/* The card fades in and rises a little, once per load; the form inside then follows. */
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+}
+
+/* The form content rises 12px and fades in, one piece after another. AuthCard puts `auth-intro`
+   on the panel for the first run only, then takes it off, so a later switch between the forms
+   uses the card's own short fade and never doubles up. */
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-intro .auth-head,
+.auth-intro .auth-form > *,
+.auth-intro .auth-foot {
+  animation: auth-rise var(--motion-auth-rise) var(--ease-press) backwards;
+  animation-delay: calc(var(--i, 0) * var(--motion-auth-step));
+}
+
+.auth-form > :nth-child(1) { --i: 1; }
+.auth-form > :nth-child(2) { --i: 2; }
+.auth-form > :nth-child(3) { --i: 3; }
+.auth-form > :nth-child(4) { --i: 4; }
+.auth-form > :nth-child(5) { --i: 5; }
+.auth-form > :nth-child(6) { --i: 6; }
+.auth-form > :nth-child(n + 7) { --i: 7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-photo,
+  .auth-glass,
+  .auth-intro .auth-head,
+  .auth-intro .auth-form > *,
+  .auth-intro .auth-foot,
+  .auth-glow-spin {
+    animation: none;
+  }
+}

@@ -1,0 +1,176 @@
+/*
+ * Landing page motion. Transform and opacity only, no `transition: all`, nothing loops.
+ * Curves and times are tokens (tokens.css). Reduced motion shows everything at once.
+ */
+
+/* The hero entrance: each piece rises 12px and fades in, in order, one run per load.
+   --d is the start delay in ms. The whole sequence ends in under a second. */
+@keyframes hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-enter {
+  animation: hero-enter var(--motion-hero) var(--ease-press) backwards;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+
+/* The photo settles from a touch zoomed in. Longer than the text, and it never hides the photo. */
+@keyframes photo-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* From 1280px the photo is a fixed-size picture pinned to the card's right edge (see page.tsx). Its
+   left edge fades into the card's solid navy, so a card wider than the photo shows no seam. */
+@media (min-width: 80rem) {
+  .hero-photo-mask {
+    mask-image: linear-gradient(to right, transparent 0, #000 10rem);
+  }
+}
+
+/* The soft dark side behind the text. It starts where the inner column starts (the card's left
+   edge, or further in on very wide windows), so the text always sits on navy or on this shade. */
+@media (min-width: 80rem) {
+  .hero-shade {
+    --shade-from: max(0px, calc(50% - 45rem));
+    background-image:
+      linear-gradient(to bottom, rgb(11 24 41 / 0.78) 0%, rgb(11 24 41 / 0.66) 10%, transparent 19%),
+      linear-gradient(
+        to right,
+        rgb(11 24 41 / 0.9) var(--shade-from),
+        rgb(11 24 41 / 0.82) calc(var(--shade-from) + 394px),
+        rgb(11 24 41 / 0.5) calc(var(--shade-from) + 620px),
+        transparent calc(var(--shade-from) + 840px)
+      );
+  }
+}
+
+.hero-photo {
+  transform-origin: 75% 50%;
+  animation: photo-settle var(--motion-photo) var(--ease-press) backwards;
+}
+
+/* Below the hero: hidden until scrolled to, only when scripts run (so no-JS visitors still see it). */
+@media (scripting: enabled) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity var(--motion-reveal) var(--ease-press),
+      transform var(--motion-reveal) var(--ease-press);
+    transition-delay: calc(var(--i, 0) * var(--motion-step));
+  }
+
+  [data-reveal][data-in] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A card lifts 2px and its shadow deepens. The deeper shadow is a second layer that fades in,
+   so only transform and opacity animate. Pointer devices only: touch has no hover. */
+.lift {
+  position: relative;
+  transition: transform var(--motion-duration) var(--ease-press);
+}
+
+.lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-card-lift);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration) var(--ease-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-2px);
+  }
+
+  .lift:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Nav links sit straight on the photo. A 2px line draws in from the left under the link on
+   keyboard focus, and on hover for pointer devices only (touch gets no sticky hover). */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 1rem;
+  bottom: 0.5rem;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-duration) var(--ease-calm);
+}
+
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) {
+  .nav-link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+/* Numbered steps. The number is generated, so the page text carries no digits and a screen
+   reader does not read it twice (the list already counts). */
+.steps {
+  counter-reset: step;
+}
+
+.steps > li {
+  counter-increment: step;
+}
+
+.step-number::before {
+  content: counter(step, decimal-leading-zero);
+  content: counter(step, decimal-leading-zero) / "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-enter,
+  .hero-photo {
+    animation: none;
+  }
+
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .nav-link::after {
+    transition: none;
+  }
+
+  .lift,
+  .lift::after {
+    transition: none;
+  }
+
+  .lift:hover {
+    transform: none;
+  }
+}

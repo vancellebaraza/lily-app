@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, Ref } from "react";
+import type { InputHTMLAttributes, ReactNode, Ref } from "react";
 import { useId } from "react";
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
@@ -7,35 +7,58 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
   error?: string;
   /** Short help shown under the label when there is no error. */
   hint?: string;
+  /** A decorative icon at the start of the field. Pass an icon, not text. */
+  icon?: ReactNode;
+  /** Something pressable at the end of the field, such as a show-password button. */
+  trailing?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 };
 
-export function TextField({ label, error, hint, className = "", ref, ...rest }: TextFieldProps) {
+export function TextField({
+  label,
+  error,
+  hint,
+  icon,
+  trailing,
+  className = "",
+  ref,
+  ...rest
+}: TextFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = error ? errorId : hint ? hintId : undefined;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-small font-medium text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        ref={ref}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={
-          "min-h-control w-full rounded-control border bg-surface px-4 text-body text-ink " +
-          "transition-colors duration-(--motion-duration) ease-calm " +
-          (error ? "border-danger " : "border-line ") +
-          className
-        }
-        {...rest}
-      />
+      <div className="relative">
+        {icon ? (
+          <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ink-soft">
+            {icon}
+          </span>
+        ) : null}
+        <input
+          id={id}
+          ref={ref}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={
+            "min-h-control w-full rounded-control border bg-surface px-4 text-body text-ink " +
+            "transition-colors duration-(--motion-duration) ease-calm " +
+            (icon ? "pl-12 " : "") +
+            (trailing ? "pr-14 " : "") +
+            (error ? "border-danger " : "border-line ") +
+            className
+          }
+          {...rest}
+        />
+        {trailing ? <span className="absolute inset-y-0 right-0 flex items-center">{trailing}</span> : null}
+      </div>
       {error ? (
-        <p id={errorId} className="text-small text-danger">
+        <p id={errorId} className="text-small [overflow-wrap:anywhere] text-danger">
           {error}
         </p>
       ) : hint ? (

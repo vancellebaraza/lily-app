@@ -30,7 +30,8 @@ each. Make sure port 3010 is free when you finish. Do not start the real backend
 
 ```
 app/
-  (public)/        landing, login, signup (guest-only layout)
+  (public)/        landing (open to everyone)
+  (auth)/          login and signup: one shared shell and card, guest-only
   (open)/          verify-email, forgot-password, reset-password (work signed in or out, no-referrer header)
   (app)/           signed-in area
     seeker/        home, profile
@@ -40,7 +41,8 @@ app/
   layout.tsx, providers.tsx, globals.css
 components/
   ui/              Button, TextField, SelectField, TextAreaField, Card, Toast
-  layout/          PublicLayout, AppLayout, Wordmark
+  layout/          PublicLayout, AppLayout (the signed-in frame), AuthShell, Wordmark
+  shell/           Sidebar, TopBar, TabBar, HeaderPanels (Messages and Notifications), Avatar, nav.tsx (one nav config per role), initials
 features/
   auth/            LoginForm, SignupForm, session.tsx, guards.tsx, routes.ts, schemas.ts, apiErrors.ts, PendingApproval, RoleHome
   account/         VerifyEmail, ForgotPasswordForm, ResetPasswordForm, VerifyNotice, useUrlToken
@@ -95,19 +97,21 @@ pages, for example `/verify-email?token=mock-1` and `/reset-password?token=mock-
 
 | Route | Screen | Notes |
 | --- | --- | --- |
-| `/` | Landing | Public |
-| `/signup` | Signup | Role choice, fields `email`, `password`, `full_name`, `phone`, `role`. 409 shows under email |
-| `/login` | Login | Wrong password shows "Invalid email or password." at the top. "Forgot your password?" link |
+| `/` | Landing | Open to everyone. Hero with "Find a job" and "Hire talent" (to `/signup?role=...`), how it works, courses line, footer. Signed-in visitors see "Open app" |
+| `/signup`, `/login` | Auth card | One shell and one card with two tabs (Login, Sign Up), switched without a reload. Signup: role segmented control (`?role=employer` pre-selects), fields `email`, `password`, `full_name`, `phone`, `role`, 409 shows under email. Login: show/hide password, wrong password shows "Invalid email or password." at the top of the card |
 | `/verify-email` | Verify email | Reads token once, strips it, calls once (strict-mode safe), success, bad link, retry |
 | `/forgot-password` | Forgot password | Always says "If that account exists…". Friendly message on 429 |
 | `/reset-password` | Reset password | 10 character rule, signs out locally, toast, goes to login |
-| `/seeker` | Seeker home | Link to the profile |
+| `/seeker` | Seeker home | Welcome card (full photo, floating stat strip), "Your profile" ring with the list beside it (`features/seeker/missing.ts`, eight items from plan section 10), "Your CV" card, three "Soon" cards, skeleton and retry states |
 | `/seeker/profile` | Seeker profile | One form, GET to load, PUT whole profile, completeness meter, repeating rows (30 skills, 20 jobs, 10 schools), row-level API errors, leave-page warning |
-| `/employer` | Employer home | Placeholder |
-| `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message |
+| `/employer` | Employer home | Welcome card with photo and stat strip (Approval, Company profile n of 6, Email), "Your company" ring card, "Next step", three Soon cards (`features/employer/EmployerHome.tsx`) |
+| `/employer/company` | Company profile | One form, GET and PUT `/employers/me` (six fields), progress ring with "n of 6" (`features/employer/missing.ts`), approved and pending employers may open it, rejected stay on the waiting screen, leave-page warning, skeleton and retry |
+| `/pending-approval` | Pending or rejected employer | "Checking your account" and a "not approved, contact support" message, in a centred card inside the shell; pending also links to the company profile |
 | `/admin` | Admin home | Placeholder |
 
-Also built: dismissible "verify your email" strip under the header for unverified users.
+Also built: dismissible amber "Verify your email" card at the top of the page area for unverified users ("Resend link", 60 second countdown).
+
+Signed-in frame (all roles): floating dark sidebar from 1024px (nav from `components/shell/nav.tsx`, "Soon" items are not links, user card with Log out), top bar with Messages (not for admins) and Notifications buttons (48px domed buttons with two-tone icons, a count badge component that shows nothing until there is data: `TopBar` takes an optional `unread` prop) and panels (warm card with a nub, header tile, an illustration in the empty state) that take an `items` list and are empty for now, and on phones a compact top bar with an avatar menu plus a bottom tab bar for roles with more than one real page. Rules: `apps/web/DESIGN.md`, "Signed-in app shell" and "Sidebar and top bar polish" (the sidebar collapses to an 84px rail with the toggle, and the choice is remembered).
 
 ### In progress (slice 3)
 
@@ -142,6 +146,7 @@ Tokens, colours and button variants are in `plan.md` section 6 and `src/styles/t
   palette is off, a stray `bg-blue-500` produces nothing. Never hard-code a hex value in a component.
 - Use `Button` and `buttonClass()`. One `primary` button per screen. Use `secondary` and `quiet` for the rest.
 - Touch targets at least 44px. Focus ring 3px accent, set once in `globals.css`.
+- Signed-in pages render inside `AppLayout` (sidebar, top bar, tab bar). A page must not add its own header or `main`; it gets the cream page area, a 1180px column and the enter-only fade. To add a nav item, edit `components/shell/nav.tsx` (an item with no `href` shows as "Soon"). To fill the Messages or Notifications panel, pass `items` to `MessagesPanel` or `NotificationsPanel`.
 - Use our own `Toast` (`useToast().show(message, "success" | ...)`). No toast library.
 - Use `aria-live` for progress and result messages. Use `role="alert"` for form errors.
 - Motion: short fade and rise using `--motion-duration` and `ease-calm`. Respect reduced motion.
@@ -173,7 +178,7 @@ Tokens, colours and button variants are in `plan.md` section 6 and `src/styles/t
 - Lint, typecheck, build, unit tests, Playwright and `check:live-bundle` pass.
 - `PROGRESS.md`, `CONTRACT-ISSUES.md` (open questions for the backend), `DESIGN.md` (skill notes) and
   `plan.md` (section 11 and 12) updated.
-- No console logging, no tokens or presigned URLs kept anywhere, no browser storage outside the mock.
+- No console logging, no tokens or presigned URLs kept anywhere, no browser storage outside the mock. **One exception:** the sidebar's collapsed/expanded choice, a single boolean under `lily-sidebar-collapsed` in `localStorage` (no personal data, try/catch, the page works without it). It is read when the signed-in frame first mounts, so there is no jump on load.
 - Port 3010 free. No stray dev server running.
 - Committed in small steps with plain messages, no AI attribution, pushed to `frontend`.
 

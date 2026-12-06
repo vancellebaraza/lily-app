@@ -1,14 +1,20 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand/Brand";
 
-/** The text wordmark. Swap this one component when the brand is decided. */
-export function Wordmark({ href = "/" }: { href?: string }) {
+const HEIGHTS = { sm: 40, md: 48, lg: 64 } as const;
+
+/**
+ * The Apptitude logo as a home link. `light` is for a dark surface: the logo has dark lettering, so it sits on
+ * a small white plate there.
+ */
+export function Wordmark({ href = "/", tone = "default", size = "md", priority = false }: { href?: string; tone?: "default" | "light"; size?: keyof typeof HEIGHTS; priority?: boolean }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-touch items-center text-headline font-semibold tracking-tight text-ink"
-      aria-label="Lily home"
+      aria-label="Apptitude home"
+      className={`inline-flex min-h-touch min-w-touch items-center ${tone === "light" ? "rounded-squircle bg-surface px-2 py-1" : ""}`}
     >
-      Lily
+      <BrandLogo height={tone === "light" ? HEIGHTS[size] - 8 : HEIGHTS[size]} priority={priority} />
     </Link>
   );
 }
