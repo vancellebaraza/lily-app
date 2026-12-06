@@ -8,7 +8,13 @@ const SIZES = [
 
 async function expectNoAxeViolations(page: Page) {
   // A scan while something is mid-fade reads half-transparent text as low contrast, so let every animation finish first.
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  // The slow glow on the card's edge loops for ever and holds no text, so only animations that end are waited for.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+      .every((a) => a.playState !== "running"),
+  );
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
 }
