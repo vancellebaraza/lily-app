@@ -113,10 +113,101 @@
   }
 }
 
-/* Windows high contrast: the glass is dropped, so give the card a real edge. */
+/*
+ * The edge glow. One soft arc of light travels slowly round the card: a thin ring on the edge and a
+ * faint bloom just outside it. Login glows light blue, signup soft violet, and the colour eases
+ * across when the tab changes. It is decoration only and sits outside the text, so it does not
+ * change any contrast on the card.
+ *
+ * The motion is a rotating gradient (transform only, so the browser just turns a finished layer);
+ * each band is cut out with a mask. One turn takes 14s, far from the 5s rhythm that can bother
+ * people. Reduced motion keeps the glow still.
+ */
+@property --auth-glow-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8ec5ff;
+}
+
+.auth-glass {
+  position: relative;
+  --auth-glow-color: var(--color-hero-accent);
+  transition: --auth-glow-color 600ms var(--ease-calm);
+}
+
+.auth-glass:has(#auth-tab-signup[aria-selected="true"]) {
+  --auth-glow-color: var(--color-tile-violet-from);
+}
+
+.auth-glow {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The thin ring, on top of the card's own 1px border. */
+.auth-glow-ring {
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  opacity: 0.75;
+}
+
+/* The bloom: a 10px band just outside the card, blurred. */
+.auth-glow-halo {
+  inset: -11px;
+  padding: 10px;
+  border-radius: calc(var(--radius-auth-glass) + 10px);
+  opacity: 0.4;
+}
+
+.auth-glow-spin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* A square big enough to cover the band at any angle: the band's diagonal. */
+  width: 300%;
+  width: hypot(100cqw, 100cqh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--auth-glow-color) 40deg,
+    transparent 110deg,
+    transparent 180deg,
+    color-mix(in srgb, var(--auth-glow-color) 45%, transparent) 230deg,
+    transparent 290deg
+  );
+  animation: auth-glow-turn 14s linear infinite;
+}
+
+.auth-glow-halo .auth-glow-spin {
+  filter: blur(6px);
+}
+
+@keyframes auth-glow-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Windows high contrast: the glass is dropped, so give the card a real edge and no glow. */
 @media (forced-colors: active) {
   .auth-glass {
     border-color: CanvasText;
+  }
+
+  .auth-glow {
+    display: none;
   }
 }
 
@@ -162,7 +253,8 @@
   .auth-glass,
   .auth-intro .auth-head,
   .auth-intro .auth-form > *,
-  .auth-intro .auth-foot {
+  .auth-intro .auth-foot,
+  .auth-glow-spin {
     animation: none;
   }
 }

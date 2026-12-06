@@ -40,6 +40,14 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           data-testid="auth-glass"
           className="auth-glass w-full max-w-auth-glass min-w-0 rounded-auth-glass px-5 pt-5 pb-3 sm:px-8 sm:pt-7 sm:pb-5"
         >
+          {/* The slow light on the card's edge: a soft bloom just outside it and a thin ring on it.
+              Decoration only; the colour follows the tab (auth-frame.css). */}
+          <span aria-hidden="true" className="auth-glow auth-glow-halo">
+            <span className="auth-glow-spin" />
+          </span>
+          <span aria-hidden="true" className="auth-glow auth-glow-ring">
+            <span className="auth-glow-spin" />
+          </span>
           <Wordmark size="lg" tone="light" priority />
           <div className="pt-3">{children}</div>
         </div>
