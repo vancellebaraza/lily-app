@@ -169,10 +169,22 @@ describe("review my CV", () => {
   });
 });
 
+/**
+ * The day the monthly allowance starts again, worked out the way the mock API does it (the first of
+ * next month, UTC, from the same clock the test gives the mock: Date.now), so this holds in any month.
+ * It is replaced with the real date at the time each case runs.
+ */
+const NEXT_MONTH = "{next month}";
+function nextMonthStart(): string {
+  const now = new Date(Date.now());
+  const first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(first);
+}
+
 describe("every failure state says it plainly and never blames the seeker", () => {
   const cases: [string, string, string[]][] = [
     ["consent", "We need your OK first", ["Review the terms"]],
-    ["limit", "You have used this month’s turns", ["Your allowance starts again on 01 December", "That is in about"]],
+    ["limit", "You have used this month’s turns", [`Your allowance starts again on ${NEXT_MONTH}`, "That is in about"]],
     ["busy", "One at a time", ["Try again"]],
     ["disabled", "The CV helper isn’t available right now", []],
     ["budget", "The CV helper isn’t available right now", ["It will be back next month"]],
@@ -188,7 +200,7 @@ describe("every failure state says it plainly and never blames the seeker", () =
     await userEvent.click(await screen.findByRole("button", { name: "Review my CV" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(title);
-    for (const extra of extras) expect(alert).toHaveTextContent(extra);
+    for (const extra of extras) expect(alert).toHaveTextContent(extra.replace(NEXT_MONTH, nextMonthStart()));
     expect(alert.textContent).not.toMatch(/you (did|made|should have)|your fault|invalid|error code|ai_/i);
   });
 
